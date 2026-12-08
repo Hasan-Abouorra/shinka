@@ -121,6 +121,15 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
 
+  packages/srs:
+    dependencies:
+      '@shinka/core':
+        specifier: workspace:*
+        version: link:../core
+      ts-fsrs:
+        specifier: 5.4.2
+        version: 5.4.2
+
   packages/ui: {}
 
 packages:
@@ -3264,6 +3273,10 @@ packages:
     engines: {node: '>=18.12'}
     peerDependencies:
       typescript: '>=4.8.4'
+
+  ts-fsrs@5.4.2:
+    resolution: {integrity: sha512-z4qop4pzTcyTzuJ566d9EaX/4bZZzhYfeaPImfVr+xcYT65c5oBgFDijUhCE/D+C78eaolHIhKRZ04/RwF+v2g==}
+    engines: {node: '>=20.0.0'}
 
   tsconfig-paths-webpack-plugin@4.2.0:
     resolution: {integrity: sha512-zbem3rfRS8BgeNK50Zz5SIQgXzLafiHjOwUAvk/38/o1jHn/V5QAgVUcz884or7WYcPaH3N2CIfUc2u0ul7UcA==}
@@ -7174,6 +7187,8 @@ snapshots:
   ts-api-utils@2.5.0(typescript@6.0.3):
     dependencies:
       typescript: 6.0.3
+
+  ts-fsrs@5.4.2: {}
 
   tsconfig-paths-webpack-plugin@4.2.0:
     dependencies:

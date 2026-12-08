@@ -43,6 +43,14 @@ const PROBES = [
     files: { 'packages/lenses/src/__arch_probe__.ts': "export { levelFromXp } from '../../core/src/xp';\n" },
   },
   {
+    rule: 'wiederholung-nur-mit-kern-und-fsrs',
+    files: { 'packages/srs/src/__arch_probe__.ts': "export { View } from 'react-native';\n" },
+  },
+  {
+    rule: 'wiederholung-nur-mit-kern-und-fsrs',
+    files: { 'packages/srs/src/__arch_probe__.ts': "export { rhythmStreak } from '../../core/src/rhythm';\n" },
+  },
+  {
     rule: 'designsystem-ohne-fachschemas',
     files: { 'packages/ui/src/__arch_probe__.ts': "export type { LensId } from '@shinka/lenses';\n" },
   },
