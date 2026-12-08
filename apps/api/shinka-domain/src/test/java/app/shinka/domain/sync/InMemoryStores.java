@@ -136,9 +136,49 @@ final class InMemoryStores implements RowStore, TombstoneStore, EventStore, Payl
         tombstones.remove(key(table, id), userId);
     }
 
+    /** Geräte je Konto, wie {@code device_sync_states}. */
+    final Map<String, DeviceRecord> devices = new LinkedHashMap<>();
+    java.time.Instant now = java.time.Instant.parse("2026-12-08T17:00:00Z");
+
     @Override
     public boolean isRevoked(UUID userId, UUID deviceId) {
-        return revokedDevices.contains(deviceId);
+        DeviceRecord device = devices.get(userId + "|" + deviceId);
+        return revokedDevices.contains(deviceId) || (device != null && device.revokedAt() != null);
+    }
+
+    @Override
+    public boolean touch(UUID userId, UUID deviceId, int pendingUploads) {
+        if (isRevoked(userId, deviceId)) {
+            return false;
+        }
+        DeviceRecord known = devices.get(userId + "|" + deviceId);
+        devices.put(userId + "|" + deviceId, new DeviceRecord(deviceId, known == null ? now : known.firstSeenAt(), now,
+                null, null, null));
+        return true;
+    }
+
+    @Override
+    public List<DeviceRecord> list(UUID userId) {
+        return devices.entrySet().stream().filter(entry -> entry.getKey().startsWith(userId + "|"))
+                .map(Map.Entry::getValue).toList();
+    }
+
+    @Override
+    public boolean revoke(UUID userId, UUID deviceId, RevokeReason reason) {
+        DeviceRecord device = devices.get(userId + "|" + deviceId);
+        if (device == null) {
+            return false;
+        }
+        if (device.revokedAt() == null) {
+            devices.put(userId + "|" + deviceId, new DeviceRecord(deviceId, device.firstSeenAt(), device.lastSeenAt(),
+                    device.expiryWarnedAt(), now, reason));
+        }
+        return true;
+    }
+
+    @Override
+    public void revokeAll(UUID userId, RevokeReason reason) {
+        list(userId).forEach(device -> revoke(userId, device.deviceId(), reason));
     }
 
     @Override

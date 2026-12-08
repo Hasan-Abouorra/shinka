@@ -51,6 +51,10 @@ public final class SchemaCatalog {
                 .filter(type -> type.matches("[a-z][a-z0-9_]{0,62}"));
     }
 
+    public Set<String> tables() {
+        return columns.keySet();
+    }
+
     public Set<String> columnsOf(String table) {
         return columns.getOrDefault(table, Map.of()).keySet();
     }

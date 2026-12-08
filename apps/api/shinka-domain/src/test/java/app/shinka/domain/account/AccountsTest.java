@@ -1,0 +1,152 @@
+package app.shinka.domain.account;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import app.shinka.domain.sync.AccountLockedException;
+import app.shinka.domain.sync.DeviceRegistry;
+import app.shinka.domain.sync.Ids;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/** Konten, Löschanfrage, endgültige Löschung und Export (ADR 0017). */
+class AccountsTest {
+
+    private static final Instant NOW = Instant.parse("2026-12-08T17:00:00Z");
+    private static final Identity HASAN = new Identity("https://auth.example/v1", "a1b2c3");
+    private static final Identity OTHER = new Identity("https://auth.example/v1", "z9y8x7");
+
+    private final List<String> revoked = new ArrayList<>();
+    private final List<Identity> deletedAtProvider = new ArrayList<>();
+    private InMemoryAccounts store;
+    private Accounts accounts;
+    private Clock clock;
+
+    @BeforeEach
+    void setUp() {
+        store = new InMemoryAccounts();
+        clock = Clock.fixed(NOW, ZoneOffset.UTC);
+        accounts = new Accounts(store, revokingDevices(), clock, new Random(1));
+    }
+
+    private DeviceRegistry revokingDevices() {
+        return new DeviceRegistry() {
+            @Override
+            public boolean isRevoked(UUID userId, UUID deviceId) {
+                return false;
+            }
+
+            @Override
+            public boolean touch(UUID userId, UUID deviceId, int pendingUploads) {
+                return true;
+            }
+
+            @Override
+            public List<DeviceRecord> list(UUID userId) {
+                return List.of();
+            }
+
+            @Override
+            public boolean revoke(UUID userId, UUID deviceId, RevokeReason reason) {
+                return false;
+            }
+
+            @Override
+            public void revokeAll(UUID userId, RevokeReason reason) {
+                revoked.add(userId + ":" + reason);
+            }
+        };
+    }
+
+    @Test
+    void legtBeimErstenAnmeldenGenauEinKontoAn() {
+        Account first = accounts.signIn(HASAN);
+        Account again = accounts.signIn(HASAN);
+        assertEquals(first, again);
+        assertTrue(Ids.isUuidV7(first.id()));
+        assertNotEquals(first.id(), accounts.signIn(OTHER).id());
+        assertEquals(2, store.accounts.size());
+    }
+
+    @Test
+    void liefertBeiGleichzeitigerErsterAnmeldungDasVorhandeneKonto() {
+        Account winner = store.createWithIdentity(Ids.newUuidV7(NOW.toEpochMilli(), new Random(2)), HASAN);
+        Account loser = store.createWithIdentity(Ids.newUuidV7(NOW.toEpochMilli(), new Random(3)), HASAN);
+        assertEquals(winner, loser);
+        assertEquals(1, store.accounts.size());
+    }
+
+    @Test
+    void sperrtDasKontoMitDerLoeschanfrageUndMeldetAlleGeraeteAb() {
+        Account account = accounts.signIn(HASAN);
+        Instant requestedAt = accounts.requestDeletion(account.id());
+        assertEquals(NOW, requestedAt);
+        assertThrows(AccountLockedException.class, () -> accounts.requireActive(HASAN));
+        assertEquals(List.of(account.id() + ":ACCOUNT_DELETED"), revoked);
+
+        Accounts later = new Accounts(store, revokingDevices(), Clock.offset(clock, Duration.ofHours(2)), new Random(4));
+        assertEquals(NOW, later.requestDeletion(account.id()), "Eine Wiederholung behält den ersten Zeitpunkt");
+        assertEquals(1, store.accounts.size(), "Bis zur Bereinigung entsteht kein neues Konto");
+    }
+
+    @Test
+    void loeschtErstBeimAnmeldedienstDannAlleDatenUndNurEinmal() {
+        Account account = accounts.signIn(HASAN);
+        accounts.requestDeletion(account.id());
+        Account other = accounts.signIn(OTHER);
+        AccountPurge purge = new AccountPurge(store, deletedAtProvider::add, clock, Duration.ZERO);
+        assertEquals(new AccountPurge.Result(1, 0), purge.run(100));
+        assertEquals(List.of(HASAN), deletedAtProvider);
+        assertFalse(store.find(account.id()).isPresent());
+        assertTrue(store.find(other.id()).isPresent(), "Andere Konten bleiben");
+        assertEquals(new AccountPurge.Result(0, 0), purge.run(100), "Ein zweiter Lauf findet nichts mehr");
+    }
+
+    @Test
+    void versuchtEsSpaeterErneutWennDerAnmeldedienstScheitert() {
+        Account account = accounts.signIn(HASAN);
+        accounts.requestDeletion(account.id());
+        AccountPurge failing = new AccountPurge(store, identity -> {
+            throw new IllegalStateException("Anmeldedienst nicht erreichbar");
+        }, clock, Duration.ZERO);
+        assertEquals(new AccountPurge.Result(0, 1), failing.run(100));
+        assertTrue(store.find(account.id()).isPresent(), "Gesperrt, aber noch nicht gelöscht");
+        assertEquals(new AccountPurge.Result(1, 0), new AccountPurge(store, identity -> { }, clock, Duration.ZERO).run(100));
+    }
+
+    @Test
+    void wartetDieFristAbUndLoeschtNieAktiveKonten() {
+        Account active = accounts.signIn(OTHER);
+        Account requested = accounts.signIn(HASAN);
+        accounts.requestDeletion(requested.id());
+        assertEquals(new AccountPurge.Result(0, 0),
+                new AccountPurge(store, identity -> { }, clock, Duration.ofDays(1)).run(100));
+        assertFalse(store.purge(active.id()), "Ein aktives Konto lässt sich nicht bereinigen");
+    }
+
+    @Test
+    void exportiertNurAktiveKontenMitDerEigenenId() {
+        Account account = accounts.signIn(HASAN);
+        List<UUID> exported = new ArrayList<>();
+        AccountExport export = new AccountExport(userId -> store.find(userId).map(Account::active).orElse(false),
+                (userId, at) -> {
+                    exported.add(userId);
+                    return "{}";
+                }, clock);
+        assertEquals("{}", export.export(account.id()));
+        assertEquals(List.of(account.id()), exported);
+        accounts.requestDeletion(account.id());
+        assertThrows(AccountLockedException.class, () -> export.export(account.id()));
+    }
+}
