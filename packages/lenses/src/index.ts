@@ -10,3 +10,4 @@ export * from './lenses/fitness';
 export * from './lenses/language';
 export * from './lenses/knowledge';
 export * from './lenses/general';
+export * from './capture';

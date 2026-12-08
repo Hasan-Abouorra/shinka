@@ -5,6 +5,7 @@
  */
 import { z } from 'zod';
 import type { LensModule } from '../../lens';
+import { knowledgeCapture } from './capture';
 import { definePayloadFamily } from '../../payload';
 import { singleLineText, uuidV7 } from '../../primitives';
 
@@ -52,4 +53,7 @@ export const knowledgeLens = {
       { version: 1, schema: insightCapturedV1 },
     ]),
   },
+  capture: knowledgeCapture,
 } as const satisfies LensModule;
+
+export * from './capture';

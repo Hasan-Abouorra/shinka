@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 import type { LensModule } from '../../lens';
+import { languageCapture } from './capture';
 import { definePayloadFamily } from '../../payload';
 import { uuidV7 } from '../../primitives';
 
@@ -34,4 +35,7 @@ export const languageLens = {
       { version: 1, schema: cardReviewedV1 },
     ]),
   },
+  capture: languageCapture,
 } as const satisfies LensModule;
+
+export * from './capture';

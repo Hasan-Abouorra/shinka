@@ -1,6 +1,7 @@
 /** Fitness-Lens: Trainingsfokus, geplante Dauer und Sätze. Zahlt auf FIT ein. */
 import { z } from 'zod';
 import type { LensModule } from '../../lens';
+import { fitnessCapture } from './capture';
 import { definePayloadFamily } from '../../payload';
 import { singleLineText, uuidV7 } from '../../primitives';
 
@@ -40,4 +41,7 @@ export const fitnessLens = {
   events: {
     'fitness.set_logged': definePayloadFamily('event.fitness.set_logged', [{ version: 1, schema: setLoggedV1 }]),
   },
+  capture: fitnessCapture,
 } as const satisfies LensModule;
+
+export * from './capture';
