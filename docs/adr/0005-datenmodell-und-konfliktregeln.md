@@ -17,6 +17,9 @@
 6. Eine Löschung gewinnt gegen spätere Feldänderungen. Ereignisse bleiben als Verlauf erhalten.
 7. Abgelehnte Operationen landen in `upload_errors` und blockieren die Upload-Queue nicht.
 8. Welche Lenses und Elementarten es gibt, steht nur im Lens-Katalog (ADR 0010). Die Datenbank prüft lediglich die Form der Namen, damit eine neue Lens keine Migration braucht.
+9. Verweise zwischen Zeilen laufen über `(id, user_id)`. Eine Zeile kann deshalb nie auf die Zeile eines anderen Kontos zeigen, auch wenn deren ID bekannt ist.
+10. Art und Nutzlast gehören zusammen: Eine neue Quest bringt beide mit, und ein PATCH ändert `lens` oder `kind` nur zusammen mit passender Nutzlast.
+11. Fachliche Schlüssel bestehen nur aus Textfeldern, weil Java und JavaScript Zahlen verschieden schreiben.
 
 ## Im Code und geprüft durch
 
@@ -24,4 +27,5 @@
 - `contracts/generated/*.properties`: Konfliktregeln, Upload-Protokoll und Schlüsselvorlagen als Dateien für Java
 - `apps/api/shinka-domain`: `UploadProcessor` mit `UploadProcessorTest`, `DedupKeysTest` und `ContractAlignmentTest`
 - `db/migrations/V1__initial_schema.sql`: eindeutiger Index auf `(user_id, dedup_key)`, Trigger gegen Änderungen an Ereignissen
-- `db/tests/v1_invariants.sql`: doppelte ID, belegter Schlüssel, Unveränderlichkeit, Versionsspalte, Kontolöschung
+- `db/tests/v1_invariants.sql`: doppelte ID, belegter Schlüssel, Unveränderlichkeit, Versionsspalte, keine Verweise auf fremde Konten, Kontolöschung
+- Offene Punkte zu Konflikten nach langer Offline-Zeit und zu Löschvermerken: `docs/bestandsaufnahme.md`, Abschnitt 8

@@ -2,7 +2,7 @@
 
 Personal Productivity Universe: eine adaptive To-do- und Productivity-App für iOS, Android und Web. Produktkonzept, Architektur und Freigaben stehen im [Konzeptdokument](https://claude.ai/artifact/Wr3uVYXp1Vzz7TfKX9h7Tb), die Architekturentscheidungen in [docs/adr](docs/adr).
 
-Dieser Stand ist das Fundament für das MVP: Projektstruktur, Domänenkern, Verträge, Datenbankschema, Backend-Grundgerüst und Architekturtests. Screens und Synchronisierung folgen der Roadmap.
+Dieser Stand ist das Fundament für das MVP: Projektstruktur, Domänenkern mit Typerkennung und Wiederholungsplanung, Verträge, Datenbankschema, Backend-Grundgerüst und Architekturtests. Screens und Synchronisierung folgen der Roadmap. Was davon tatsächlich läuft, was nur ein Gerüst ist und welche Risiken offen sind, steht in der [technischen Bestandsaufnahme](docs/bestandsaufnahme.md).
 
 ## Aufbau
 
@@ -11,7 +11,8 @@ Dieser Stand ist das Fundament für das MVP: Projektstruktur, Domänenkern, Vert
 | `apps/app` | Expo-App für iOS, Android und Web mit Expo Router |
 | `apps/api` | Spring Boot: `shinka-domain` mit reiner Fachlogik, `shinka-app` mit Web, Sicherheit und Datenbank |
 | `packages/core` | Domänenkern ohne UI: IDs, Ereignisse, XP, Wochenrhythmus, Konfliktregeln |
-| `packages/lenses` | Lens-Katalog, eine Lens pro Ordner, mit versionierten Zod-Schemas |
+| `packages/lenses` | Lens-Katalog, eine Lens pro Ordner, mit versionierten Zod-Schemas und Signalen für die Typerkennung |
+| `packages/srs` | Wiederholungsplanung nach FSRS für das Sprachmodul |
 | `packages/ui` | Designsystem: Tokens der Welten Yoru, Asa und Sumi |
 | `contracts` | Erzeugte JSON Schemas, Beispiel-Nutzlasten, Regeldateien für Java, OpenAPI |
 | `db/migrations`, `db/tests` | Flyway-Migrationen und SQL-Prüfungen ihrer Zusagen |
@@ -37,6 +38,7 @@ Dieser Stand ist das Fundament für das MVP: Projektstruktur, Domänenkern, Vert
 | `pnpm --filter @shinka/app export:web` | Web-Build nach `apps/app/dist` |
 | `mvn -f apps/api/pom.xml verify` | Backend bauen und testen, einschließlich Schema-Parität und ArchUnit |
 | `docker compose -f infra/docker-compose.yml up -d` | Lokale PostgreSQL mit logischer Replikation starten |
+| `pnpm --filter @shinka/app start` | Entwicklungsserver; der QR-Code öffnet die App in Expo Go auf dem Telefon (noch ungeprüft) |
 
 Migration und Datenbankprüfungen lokal:
 
@@ -52,14 +54,16 @@ Die Prüfungen laufen in einer Transaktion und hinterlassen keine Daten.
 
 | Bereich | Ergebnis | Wo geprüft |
 | --- | --- | --- |
-| TypeScript | Lint ohne Befund, 5 Projekte ohne Typfehler, 182 Tests grün, Verträge aktuell, OpenAPI gültig | Lokal |
-| Architekturregeln | 12 Regeln ohne Verstoß, alle 14 Proben schlagen an | Lokal |
-| App | Typprüfung, Web-Build mit Metro, Darstellung in Headless Chrome | Lokal; iOS- und Android-Builds noch nicht |
-| Datenbank | Migration V1 und alle Zusagen | Lokal gegen PostgreSQL 16, in der CI gegen 17 |
-| Java-Domäne | 21 JUnit-Tests grün | Lokal mit JDK 25, ohne Maven |
-| Muster in Schemas | Alle exportierten Muster urteilen in JavaScript und Java über 154 Zeichenketten gleich | Lokal, einmalig |
+| TypeScript | Lint ohne Befund, 6 Projekte ohne Typfehler, 413 Tests grün, darunter der feste Testsatz der Typerkennung mit 200 Sätzen | Lokal |
+| Verträge | 16 Schemas und 3 Regeldateien aktuell, Parität Zod/Ajv, OpenAPI gültig | Lokal |
+| Architekturregeln | 13 Regeln ohne Verstoß, alle 16 Proben schlagen an | Lokal |
+| App | Typprüfung, Web-Build mit Metro, Darstellung in Headless Chrome | Lokal; iOS, Android und Expo Go noch nicht |
+| Datenbank | Migration V1 und 8 Zusagen | Lokal gegen PostgreSQL 16, in der CI gegen 17 |
+| Java-Domäne | 25 JUnit-Tests grün | Lokal mit JDK 25, ohne Maven |
+| Muster in Schemas | JavaScript und Java urteilen über 1.078 Kombinationen gleich | Lokal, einmalig |
+| CI-Workflow | actionlint und shellcheck ohne Befund | Lokal; noch nie auf GitHub gelaufen |
 | Spring-Modul, Java-Parität, ArchUnit, Maven-Build | Noch nicht ausgeführt | Nur in der CI, weil die Arbeitsumgebung keinen Zugriff auf Maven Central hatte |
 
 ## Nächste Schritte
 
-Roadmap-Schritt 1 ist bis auf Typerkennung und FSRS umgesetzt; beide kommen als Nächstes in den Kern, jeweils mit Tests. Danach folgt Schritt 2: Konten, Anmeldung, Schreib-Endpunkt, Export und Löschung in der Spring Boot API.
+Roadmap-Schritt 1 ist inhaltlich umgesetzt. Offen sind der erste CI-Lauf, der das Spring-Modul prüft, und die Entscheidungen aus Abschnitt 8 der [Bestandsaufnahme](docs/bestandsaufnahme.md). Danach folgt Schritt 2: Konten, Anmeldung, Schreib-Endpunkt mit Transaktionen, Export und Löschung in der Spring Boot API.
