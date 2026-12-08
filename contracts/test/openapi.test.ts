@@ -51,4 +51,17 @@ describe('OpenAPI-Vertrag', () => {
     expect(property('UploadOperation', 'op').enum).toEqual([...UPLOAD_OPERATIONS]);
     expect(property('UploadResult', 'status').enum).toEqual([...UPLOAD_STATUSES]);
   });
+
+  it('verlangt die Geräte-ID beim Upload, beim Wiederherstellen und beim Token', () => {
+    expect(schemas.UploadRequest?.required).toContain('deviceId');
+    expect(schemas.SyncTokenRequest?.required).toEqual(['deviceId', 'pendingUploads']);
+    const paths = spec.paths as Record<string, Record<string, Json>>;
+    for (const path of ['/v1/sync/upload', '/v1/sync/restore', '/v1/sync/token']) {
+      expect(Object.keys(paths[path]?.post?.responses as Json), path).toContain('409');
+    }
+  });
+
+  it('liefert die Serverzeit für die Uhrkorrektur der App', () => {
+    expect(schemas.SyncToken?.required).toContain('serverTime');
+  });
 });

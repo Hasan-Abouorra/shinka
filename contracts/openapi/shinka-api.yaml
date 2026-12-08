@@ -8,6 +8,8 @@ info:
 
     - Alle Anfragen tragen das Token des Anmeldedienstes; die API ordnet es einer eigenen Nutzer-ID zu (E2).
     - Der Upload ist idempotent: Eine wiederholte Anfrage ändert nichts mehr (R1).
+    - Einfache Felder werden je Feld oder Feldgruppe nach Stempel zusammengeführt (E9, ADR 0011).
+    - Gelöschte Zeilen hinterlassen Löschvermerke; nur `/v1/sync/restore` holt sie zurück (E13, ADR 0015).
     - Nutzlasten prüft die API gegen die JSON Schemas in `contracts/schemas` (R2).
 servers:
   - url: http://localhost:8080
@@ -23,6 +25,7 @@ paths:
         Übernimmt eine Reihe von Operationen in einer Transaktion. Jede Operation bekommt
         ein eigenes Ergebnis. Abgelehnte Operationen brechen die Anfrage nicht ab, damit
         die Upload-Queue nicht hängen bleibt; ihr Grund landet in `upload_errors`.
+        Stempel, die mehr als 5 Minuten nach der Serverzeit liegen, setzt der Server auf die Serverzeit.
       requestBody:
         required: true
         content:
@@ -40,11 +43,51 @@ paths:
           $ref: '#/components/responses/Problem'
         '401':
           $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/DeviceRevoked'
+  /v1/sync/restore:
+    post:
+      operationId: restoreRows
+      summary: Gelöschte Zeilen ausdrücklich wiederherstellen
+      description: |
+        Nur PUT auf Tabellen mit einfachen Feldern. Entfernt den Löschvermerk und legt die Zeile
+        mit den übergebenen Werten neu an. Ein normaler Upload kann das nicht (E13).
+        Kindzeilen, etwa Schritte einer Quest, folgen in derselben Anfrage nach der Elternzeile.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadRequest'
+      responses:
+        '200':
+          description: Jede Operation wurde verarbeitet; Einzelergebnisse in `results`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadResponse'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/DeviceRevoked'
   /v1/sync/token:
     post:
       operationId: issueSyncToken
       summary: Kurzlebiges Token für PowerSync ausstellen
-      description: Das Token gilt höchstens 60 Minuten; PowerSync prüft es über die JWKS der API.
+      description: |
+        Das Token gilt höchstens 60 Minuten; PowerSync prüft es über die JWKS der API.
+        Die App meldet dabei, wie viele Operationen noch auf den Upload warten. Ist die Queue leer,
+        vermerkt der Server das mit seiner eigenen Uhrzeit; erst wenn alle aktiven Geräte nach einer
+        Löschung so gemeldet haben, darf der Löschvermerk entfallen (E13).
+        Die Antwort enthält die Serverzeit, damit die App ihre Uhr für Stempel korrigiert (E9).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SyncTokenRequest'
       responses:
         '200':
           description: Token für den Sync-Dienst.
@@ -54,6 +97,8 @@ paths:
                 $ref: '#/components/schemas/SyncToken'
         '401':
           $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/DeviceRevoked'
   /v1/account/export:
     get:
       operationId: exportAccount
@@ -95,12 +140,22 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    DeviceRevoked:
+      description: |
+        Das Gerät ist abgemeldet oder ausgemustert. Es löscht seine lokalen Daten, meldet sich
+        mit einer neuen Geräte-ID an und lädt alles neu (E10, E13).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
   schemas:
     UploadRequest:
       type: object
       additionalProperties: false
-      required: [operations]
+      required: [deviceId, operations]
       properties:
+        deviceId:
+          $ref: '#/components/schemas/DeviceId'
         operations:
           type: array
           minItems: 1
@@ -125,7 +180,12 @@ components:
           pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
         data:
           type: object
-          description: Bei PUT alle Spalten, bei PATCH nur die geänderten, bei DELETE leer.
+          description: |
+            Bei PUT alle Spalten ohne `null`-Werte, bei PATCH die geänderten, bei DELETE leer.
+            JSON-Spalten wie `payload`, `tags` und `field_versions` stehen als JSON-Objekt, nicht als Text.
+            Tabellen mit einfachen Feldern brauchen `field_versions`: je Feld oder Feldgruppe einen Stempel,
+            oder unter `*` einen für alle Felder. Ein PATCH sendet Feldgruppen vollständig, etwa
+            `due_on`, `due_at` und `due_tz` zusammen.
     UploadResponse:
       type: object
       additionalProperties: false
@@ -144,19 +204,38 @@ components:
           type: string
         status:
           type: string
-          enum: [APPLIED, DUPLICATE, IGNORED_DELETED, REJECTED]
+          enum: [APPLIED, DUPLICATE, IGNORED_DELETED, IGNORED_STALE, REJECTED]
         reason:
           type: string
+    DeviceId:
+      type: string
+      description: Geräte-ID, auf dem Gerät erzeugt und mit den lokalen Daten gelöscht.
+      pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    SyncTokenRequest:
+      type: object
+      additionalProperties: false
+      required: [deviceId, pendingUploads]
+      properties:
+        deviceId:
+          $ref: '#/components/schemas/DeviceId'
+        pendingUploads:
+          type: integer
+          minimum: 0
+          description: Operationen, die auf dem Gerät noch auf den Upload warten.
     SyncToken:
       type: object
       additionalProperties: false
-      required: [token, expiresAt]
+      required: [token, expiresAt, serverTime]
       properties:
         token:
           type: string
         expiresAt:
           type: string
           format: date-time
+        serverTime:
+          type: string
+          format: date-time
+          description: Uhrzeit des Servers; die App gleicht damit ihre Uhr für Stempel ab.
     Problem:
       type: object
       properties:

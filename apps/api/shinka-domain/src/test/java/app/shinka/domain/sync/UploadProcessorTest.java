@@ -3,6 +3,9 @@ package app.shinka.domain.sync;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,15 +18,19 @@ class UploadProcessorTest {
 
     private static final AtomicLong SEQUENCE = new AtomicLong(1);
 
+    static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-08T17:00:00Z"), ZoneOffset.UTC);
+
     private final UUID user = uuidV7();
     private final UUID otherUser = uuidV7();
+    private final UUID device = uuidV7();
+    private long stampSequence;
     private InMemoryStores stores;
     private UploadProcessor processor;
 
     @BeforeEach
     void setUp() {
         stores = new InMemoryStores();
-        processor = new UploadProcessor(stores, stores, stores, stores);
+        processor = new UploadProcessor(stores, stores, stores, stores, stores, stores, CLOCK);
     }
 
     /** Baut eine gültige UUIDv7 mit fortlaufendem Zeitstempel. */
@@ -35,11 +42,25 @@ class UploadProcessorTest {
     }
 
     private UploadResult one(UploadOperation operation) {
-        return processor.process(user, List.of(operation)).getFirst();
+        return processor.process(user, device, List.of(operation)).getFirst();
     }
 
-    private static UploadOperation put(String table, UUID id, Map<String, Object> data) {
-        return new UploadOperation(OpType.PUT, table, id, data);
+    private UploadOperation put(String table, UUID id, Map<String, Object> data) {
+        return stamped(OpType.PUT, table, id, data);
+    }
+
+    private UploadOperation patch(String table, UUID id, Map<String, Object> data) {
+        return stamped(OpType.PATCH, table, id, data);
+    }
+
+    /** Tabellen mit einfachen Feldern brauchen Stempel (E9); jeder neue ist jünger als der vorige. */
+    private UploadOperation stamped(OpType op, String table, UUID id, Map<String, Object> data) {
+        Map<String, Object> copy = new HashMap<>(data);
+        if (SyncTables.policyOf(table).orElse(null) == SyncPolicy.FIELDS_LWW) {
+            FieldStamp stamp = new FieldStamp(CLOCK.millis() - 60_000 + stampSequence++, 0, device.toString());
+            copy.put("field_versions", Map.of(FieldGroups.ROW_KEY, stamp.text()));
+        }
+        return new UploadOperation(op, table, id, copy);
     }
 
     private Map<String, Object> completion(UUID questId, String occurrence) {
@@ -78,7 +99,7 @@ class UploadProcessorTest {
     @Test
     void zaehltEinMehrfachHochgeladenesEreignisGenauEinmal() {
         UploadOperation event = put("events", uuidV7(), completion(uuidV7(), "once"));
-        List<UploadResult> results = processor.process(user, List.of(event, event, event));
+        List<UploadResult> results = processor.process(user, device, List.of(event, event, event));
         assertEquals(List.of(UploadStatus.APPLIED, UploadStatus.DUPLICATE, UploadStatus.DUPLICATE),
                 results.stream().map(UploadResult::status).toList());
         assertEquals(1, stores.events.size());
@@ -139,7 +160,7 @@ class UploadProcessorTest {
         UUID quest = uuidV7();
         one(put("quests", quest, fitnessQuest()));
         one(new UploadOperation(OpType.DELETE, "quests", quest, Map.of()));
-        UploadResult patch = one(new UploadOperation(OpType.PATCH, "quests", quest, Map.of("title", "Pull Day")));
+        UploadResult patch = one(patch("quests", quest, Map.of("title", "Pull Day")));
         assertEquals(UploadStatus.IGNORED_DELETED, patch.status());
         assertTrue(stores.rows.get("quests").isEmpty());
     }
@@ -178,7 +199,7 @@ class UploadProcessorTest {
     void verlangtBeiEinerGeaendertenNutzlastDieArt() {
         UUID quest = uuidV7();
         one(put("quests", quest, fitnessQuest()));
-        UploadResult patch = one(new UploadOperation(OpType.PATCH, "quests", quest, Map.of("payload", Map.of("v", 1))));
+        UploadResult patch = one(patch("quests", quest, Map.of("payload", Map.of("v", 1))));
         assertEquals(UploadStatus.REJECTED, patch.status());
     }
 
@@ -194,9 +215,8 @@ class UploadProcessorTest {
     void wechseltDieLensNurMitPassenderNutzlast() {
         UUID quest = uuidV7();
         one(put("quests", quest, fitnessQuest()));
-        UploadResult withoutPayload = one(new UploadOperation(OpType.PATCH, "quests", quest, Map.of("lens", "dev")));
-        UploadResult withPayload = one(new UploadOperation(OpType.PATCH, "quests", quest,
-                Map.of("lens", "dev", "payload", Map.of("v", 1))));
+        UploadResult withoutPayload = one(patch("quests", quest, Map.of("lens", "dev")));
+        UploadResult withPayload = one(patch("quests", quest, Map.of("lens", "dev", "payload", Map.of("v", 1))));
         assertEquals(UploadStatus.REJECTED, withoutPayload.status());
         assertEquals(UploadStatus.APPLIED, withPayload.status());
         assertEquals("dev", stores.rows.get("quests").get(quest).data().get("lens"));
@@ -214,7 +234,7 @@ class UploadProcessorTest {
 
     @Test
     void haeltAbgelehnteOperationenFestOhneDenRestAufzuhalten() {
-        List<UploadResult> results = processor.process(user, List.of(
+        List<UploadResult> results = processor.process(user, device, List.of(
                 put("secrets", uuidV7(), Map.of()),
                 put("quests", uuidV7(), fitnessQuest())));
         assertEquals(List.of(UploadStatus.REJECTED, UploadStatus.APPLIED),

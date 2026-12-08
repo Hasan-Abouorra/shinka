@@ -1,0 +1,44 @@
+{
+  "$comment": "Beispiel-Nutzlasten für item.prompt.v1. Zod, Ajv und der Java-Validator müssen gleich urteilen.",
+  "valid": [
+    {
+      "v": 1,
+      "text": "Wofür bin ich heute dankbar?"
+    },
+    {
+      "v": 1,
+      "text": "ما الذي تعلمته اليوم؟ 🌱"
+    }
+  ],
+  "invalid": [
+    {
+      "why": "Leere Frage",
+      "payload": {
+        "v": 1,
+        "text": ""
+      }
+    },
+    {
+      "why": "Zeilenumbruch in der Frage",
+      "payload": {
+        "v": 1,
+        "text": "Was lief gut?\nWas nicht?"
+      }
+    },
+    {
+      "why": "Mehr als 300 Zeichen",
+      "payload": {
+        "v": 1,
+        "text": "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"
+      }
+    },
+    {
+      "why": "Unbekanntes Feld",
+      "payload": {
+        "v": 1,
+        "text": "Frage",
+        "answer": "Antwort"
+      }
+    }
+  ]
+}

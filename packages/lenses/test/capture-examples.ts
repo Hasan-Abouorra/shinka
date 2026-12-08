@@ -249,7 +249,6 @@ const general: CaptureExample[] = [
     due: '2026-12-10',
     time: '14:30',
   },
-  { input: 'Journaling heute Abend', lens: 'general', title: 'Journaling', due: '2026-12-08' },
   { input: 'Karten für das Konzert kaufen', lens: 'general' },
   {
     input: 'Müll rausbringen jeden Dienstag',
@@ -259,7 +258,6 @@ const general: CaptureExample[] = [
     due: '2026-12-08',
   },
   { input: 'Miete überweisen monatlich', lens: 'general', title: 'Miete überweisen', recurrence: 'FREQ=MONTHLY' },
-  { input: 'Meditieren jeden Morgen', lens: 'general', title: 'Meditieren', recurrence: 'FREQ=DAILY' },
   { input: 'Paket bei der Post abholen', lens: 'general' },
   { input: 'Friseur Termin machen', lens: 'general' },
   { input: 'Wohnung putzen am Samstag', lens: 'general', title: 'Wohnung putzen', due: '2026-12-12' },
@@ -268,8 +266,6 @@ const general: CaptureExample[] = [
   { input: 'Rechnung vom Handwerker bezahlen', lens: 'general' },
   { input: 'TÜV Termin vereinbaren', lens: 'general' },
   { input: 'Einkaufen: Milch, Eier, Brot', lens: 'general' },
-  { input: 'Weekly Review', lens: 'general' },
-  { input: 'Tagebuch schreiben', lens: 'general' },
   { input: 'Auto waschen', lens: 'general', decision: 'default' },
   { input: 'Ikea Regal aufbauen', lens: 'general' },
   { input: 'Kündigung Fitnessstudio schreiben', lens: 'general', decision: 'suggest' },
@@ -284,10 +280,53 @@ const general: CaptureExample[] = [
   { input: 'Handy Vertrag verlängern', lens: 'general', decision: 'default' },
   { input: 'Oma besuchen am Sonntag', lens: 'general', title: 'Oma besuchen', due: '2026-12-13' },
   { input: 'Backen für die Weihnachtsfeier', lens: 'general' },
-  { input: 'Morgenroutine aufschreiben', lens: 'general', due: null },
   { input: 'Bewerbung nachfassen', lens: 'general' },
   { input: 'Danke-Karte schreiben', lens: 'general', decision: 'default' },
   { input: 'Steuerberater anrufen dringend', lens: 'general', title: 'Steuerberater anrufen', priority: 3 },
+  { input: 'Routineuntersuchung beim Arzt', lens: 'general' },
+];
+
+/**
+ * Rituale (E11). Die ersten fünf Sätze standen bis E11 bei „Allgemein“; mit der Ritual-Lens
+ * gehören sie bewusst hierher. Die Erwartung bleibt so streng wie vorher: direkte Wahl.
+ */
+const ritual: CaptureExample[] = [
+  { input: 'Journaling heute Abend', lens: 'ritual', title: 'Journaling', due: '2026-12-08', details: { practice: 'journaling' } },
+  {
+    input: 'Meditieren jeden Morgen',
+    lens: 'ritual',
+    title: 'Meditieren',
+    recurrence: 'FREQ=DAILY',
+    details: { practice: 'meditation' },
+  },
+  { input: 'Weekly Review', lens: 'ritual', recurrence: 'FREQ=WEEKLY', details: { practice: 'review' } },
+  { input: 'Tagebuch schreiben', lens: 'ritual', details: { practice: 'journaling' } },
+  { input: 'Morgenroutine aufschreiben', lens: 'ritual', due: null, details: { practice: 'routine' } },
+  { input: '10 Minuten meditieren', lens: 'ritual', durationMinutes: 10, details: { practice: 'meditation' } },
+  { input: 'Tagesreflexion vor dem Schlafen', lens: 'ritual', details: { practice: 'reflection' } },
+  {
+    input: 'Wochenrückblick am Sonntag',
+    lens: 'ritual',
+    title: 'Wochenrückblick',
+    due: '2026-12-13',
+    details: { practice: 'review' },
+  },
+  {
+    input: 'Dankbarkeitstagebuch jeden Abend',
+    lens: 'ritual',
+    title: 'Dankbarkeitstagebuch',
+    recurrence: 'FREQ=DAILY',
+    details: { practice: 'journaling' },
+  },
+  { input: 'Abendroutine durchgehen', lens: 'ritual', details: { practice: 'routine' } },
+  { input: 'Achtsamkeitsübung in der Mittagspause', lens: 'ritual', details: { practice: 'meditation' } },
+  { input: 'Monatsreview vorbereiten', lens: 'ritual', details: { practice: 'review' } },
+  { input: 'Atemübung 5 Minuten', lens: 'ritual', durationMinutes: 5, details: { practice: 'meditation' } },
+  { input: 'Über die Woche reflektieren', lens: 'ritual', details: { practice: 'reflection' } },
+  { input: 'Journal: Drei Dinge, für die ich dankbar bin', lens: 'ritual', details: { practice: 'journaling' } },
+  { input: 'Morgenritual ohne Handy', lens: 'ritual', details: { practice: 'routine' } },
+  { input: 'Jahresrückblick schreiben', lens: 'ritual', details: { practice: 'review' } },
+  { input: 'Selbstreflexion nach dem Meeting', lens: 'ritual', details: { practice: 'reflection' } },
 ];
 
 const mixed: CaptureExample[] = [
@@ -306,6 +345,14 @@ const mixed: CaptureExample[] = [
   { input: 'Spanisch nächste Woche', lens: 'language', title: 'Spanisch', due: '2026-12-14' },
   { input: 'Paper in 3 Tagen abgeben', lens: 'knowledge', title: 'Paper abgeben', due: '2026-12-11' },
   { input: 'Steuer am 3.1. erledigen', lens: 'general', title: 'Steuer erledigen', due: '2027-01-03' },
+  {
+    input: 'Meditate 15 minutes every morning',
+    lens: 'ritual',
+    durationMinutes: 15,
+    recurrence: 'FREQ=DAILY',
+    details: { practice: 'meditation' },
+  },
+  { input: 'Gratitude journal tonight', lens: 'ritual', title: 'Gratitude journal', due: '2026-12-08' },
 ];
 
 export const CAPTURE_EXAMPLES: readonly CaptureExample[] = [
@@ -313,6 +360,7 @@ export const CAPTURE_EXAMPLES: readonly CaptureExample[] = [
   ...fitness,
   ...language,
   ...knowledge,
+  ...ritual,
   ...general,
   ...mixed,
 ];

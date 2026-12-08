@@ -17,5 +17,6 @@ export const LENS_VIEWS = {
   fitness: { label: 'Fitness', color: 'fit' },
   language: { label: 'Sprachen', color: 'lng' },
   knowledge: { label: 'Wissen', color: 'knw' },
+  ritual: { label: 'Rituale', color: 'grw' },
   general: { label: 'Allgemein', color: 'muted' },
 } as const satisfies Record<LensId, LensView>;

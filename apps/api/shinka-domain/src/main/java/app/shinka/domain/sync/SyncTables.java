@@ -30,7 +30,9 @@ public final class SyncTables {
             entry("review_logs", APPEND_ONLY),
             entry("events", APPEND_ONLY),
             entry("adaptations", FIELDS_LWW),
-            entry("upload_errors", SERVER_MANAGED));
+            entry("upload_errors", SERVER_MANAGED),
+            entry("tombstones", SERVER_MANAGED),
+            entry("device_sync_states", SERVER_MANAGED));
 
     private SyncTables() {
     }

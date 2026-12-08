@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { dueOf } from '@shinka/core';
 import { captureQuest, learnFromCorrection, MAX_VOCABULARY_SIZE, parseWhen } from '../src';
 import { CAPTURE_EXAMPLES, CAPTURE_TODAY, type CaptureExample } from './capture-examples';
 
@@ -142,5 +143,25 @@ describe('learnFromCorrection', () => {
     expect(keys).toHaveLength(MAX_VOCABULARY_SIZE);
     expect(keys.at(-1)).toBe(`wort${MAX_VOCABULARY_SIZE + 19}x`);
     expect(keys).not.toContain('wort0x');
+  });
+});
+
+describe('Fälligkeit aus der Schnellerfassung (E12)', () => {
+  it('macht aus Tag und Uhrzeit einen Termin in der Zeitzone des Profils', () => {
+    const result = captureQuest('Zahnarzt morgen um 18 Uhr', context);
+    expect(dueOf(result.due?.day ?? null, result.due?.time ?? null, 'Europe/Berlin')).toEqual({
+      kind: 'appointment',
+      at: '2026-12-09T17:00:00.000Z',
+      timeZone: 'Europe/Berlin',
+      day: '2026-12-09',
+    });
+  });
+
+  it('macht aus einem Tag ohne Uhrzeit eine ganztägige Aufgabe', () => {
+    const result = captureQuest('Wohnung putzen am Samstag', context);
+    expect(dueOf(result.due?.day ?? null, result.due?.time ?? null, 'Europe/Berlin')).toEqual({
+      kind: 'day',
+      day: '2026-12-12',
+    });
   });
 });

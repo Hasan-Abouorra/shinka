@@ -4,3 +4,7 @@ export * from './events';
 export * from './xp';
 export * from './rhythm';
 export * from './sync-policy';
+export * from './hlc';
+export * from './due';
+export * from './log-safety';
+export * from './local-data';

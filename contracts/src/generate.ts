@@ -1,13 +1,21 @@
 /**
  * Erzeugt die Verträge aus den Quellen im Code:
  * - `schemas/<id>.schema.json` aus den Zod-Schemas in `@shinka/lenses`,
- * - `generated/sync-policies.properties` und `generated/sync-protocol.properties`
- *   aus den Konfliktregeln und dem Upload-Protokoll in `@shinka/core`,
+ * - `generated/sync-policies.properties`, `generated/sync-protocol.properties` und
+ *   `generated/field-groups.properties` aus den Konfliktregeln, dem Upload-Protokoll
+ *   und den Feldgruppen in `@shinka/core`,
+ * - `generated/stamp-examples.properties` mit Grenzfällen der Stempel-Reihenfolge,
  * - `generated/dedup-keys.properties` aus den Vorlagen der fachlichen Schlüssel.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { dedupKeyTemplatesAsProperties, syncPoliciesAsProperties, syncProtocolAsProperties } from '@shinka/core';
+import {
+  dedupKeyTemplatesAsProperties,
+  fieldGroupsAsProperties,
+  stampExamplesAsProperties,
+  syncPoliciesAsProperties,
+  syncProtocolAsProperties,
+} from '@shinka/core';
 import { exportableSchemas } from '@shinka/lenses';
 import { toContractSchema } from './contract-schema';
 import { GENERATED_DIR, SCHEMAS_DIR, schemaFile } from './paths';
@@ -26,6 +34,8 @@ export function generateContractFiles(): GeneratedFile[] {
     ...schemas,
     { path: join(GENERATED_DIR, 'sync-policies.properties'), content: syncPoliciesAsProperties() },
     { path: join(GENERATED_DIR, 'sync-protocol.properties'), content: syncProtocolAsProperties() },
+    { path: join(GENERATED_DIR, 'field-groups.properties'), content: fieldGroupsAsProperties() },
+    { path: join(GENERATED_DIR, 'stamp-examples.properties'), content: stampExamplesAsProperties() },
     { path: join(GENERATED_DIR, 'dedup-keys.properties'), content: dedupKeyTemplatesAsProperties() },
   ];
 }
