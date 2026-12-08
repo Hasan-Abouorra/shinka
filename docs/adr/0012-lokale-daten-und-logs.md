@@ -6,7 +6,7 @@
 ## Entscheidung
 
 1. Auf iOS und Android ist die lokale Datenbank verschlüsselt: SQLCipher über `@powersync/op-sqlite`. Der Schlüssel entsteht zufällig auf dem Gerät und liegt im Schlüsselbund bzw. im Keystore, nur für dieses Gerät.
-2. Im Web bleibt die lokale Datenbank im MVP unverschlüsselt. Die App öffnet sie trotzdem über denselben Weg mit optionalem Schlüssel (`LOCAL_ENCRYPTION` im Kern). Das Web-SDK von PowerSync kann verschlüsseln (SQLite3MultipleCiphers); offen ist ein sicherer Ort für den Schlüssel im Browser.
+2. Im Web bleibt die lokale Datenbank im MVP unverschlüsselt. Die App öffnet sie trotzdem über denselben Weg mit optionalem Schlüssel (`LOCAL_ENCRYPTION` im Kern). Das Web-SDK von PowerSync kann verschlüsseln (ChaCha20 als Standard); offen ist ein sicherer Ort für den Schlüssel im Browser. Achtung beim späteren Einschalten: Seit `@powersync/web` 2.0 gehört der Schlüssel in die `database`-Optionen. Ein Schlüssel auf oberster Ebene wird ignoriert, und die Datenbank bleibt unverschlüsselt.
 3. Beim Abmelden, beim Kontowechsel und wenn der Server das Gerät abgemeldet hat, verschwinden alle lokalen Daten: Sync-Verbindung, Schlüssel, Datenbank samt Upload-Queue, Geräte-ID, Sitzung, Caches und temporäre Dateien. Zuerst geht der Schlüssel, damit die Datenbank sofort unlesbar ist, auch wenn das Löschen unterbrochen wird.
 4. Vor dem Löschen nennt die App nicht übertragene Änderungen und bietet beim Abmelden und Kontowechsel an, sie erst hochzuladen. Beim Server meldet sie das Gerät ab, damit es keine Löschvermerke mehr festhält (ADR 0015).
 5. Gehört die lokale Datenbank einem anderen Konto als die Sitzung, etwa nach einem abgebrochenen Kontowechsel, löscht die App alles, bevor sie etwas öffnet. Daten zweier Konten kommen nie zusammen.
@@ -28,3 +28,7 @@
 - `packages/core/src/local-data.ts` (Verschlüsselung je Plattform, Löschplan, Schutz vor gemischten Konten) und `log-safety.ts`, jeweils mit Vitest-Tests
 - `apps/api/shinka-domain`: `UploadOperation.toString()`, Test `UploadOperationTest`
 - `apps/api/shinka-app`: Kommentar in `SecurityConfig`; ein Test der Header folgt mit den Endpunkten in Schritt 2
+
+## Quellen
+
+- PowerSync, Data Encryption: https://docs.powersync.com/client-sdks/advanced/data-encryption
