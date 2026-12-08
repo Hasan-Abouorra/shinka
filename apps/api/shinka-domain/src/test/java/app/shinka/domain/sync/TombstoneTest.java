@@ -41,8 +41,7 @@ class TombstoneTest {
     @BeforeEach
     void setUp() {
         stores = new InMemoryStores();
-        processor = new UploadProcessor(stores, stores, stores, stores, stores, stores, OperationBoundary.DIRECT,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+        processor = new UploadProcessor(stores.ports(), Clock.fixed(NOW, ZoneOffset.UTC));
         upload(user, put(quest, newQuest(user), all(stamp(-DAY, 0, PHONE))));
         assertEquals(UploadStatus.APPLIED, upload(user, delete(quest)).status());
     }

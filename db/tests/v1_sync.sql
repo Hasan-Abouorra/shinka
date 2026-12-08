@@ -182,6 +182,33 @@ BEGIN
     ASSERT remaining = 1, 'Die Kontolöschung hat fremde Vermerke entfernt';
 END $$;
 
+-- 12. Nach 150 Tagen ohne Kontakt gibt es einmal einen Hinweis mit Ablaufdatum; meldet sich das Gerät, endet er.
+DO $$
+DECLARE warned integer; expires timestamptz;
+BEGIN
+    INSERT INTO device_sync_states (user_id, device_id, last_seen_at)
+    VALUES ('0193a5b0-7c00-7000-8000-00000000bbbb', '0193a5b0-7c00-7000-8000-00000000d104', now() - interval '160 days');
+    SELECT count(*), max(expires_at) INTO warned, expires FROM mark_expiring_devices();
+    ASSERT warned = 1, format('Erwartet: ein Hinweis, gefunden: %s', warned);
+    ASSERT expires = now() - interval '160 days' + interval '180 days', 'Ablauf 180 Tage nach dem letzten Kontakt';
+    SELECT count(*) INTO warned FROM mark_expiring_devices();
+    ASSERT warned = 0, 'Der Hinweis kommt nur einmal';
+    ASSERT touch_device('0193a5b0-7c00-7000-8000-00000000bbbb', '0193a5b0-7c00-7000-8000-00000000d104', 0),
+        'Ein gewarntes Gerät ist noch aktiv';
+    ASSERT (SELECT expiry_warned_at FROM device_sync_states WHERE device_id = '0193a5b0-7c00-7000-8000-00000000d104') IS NULL,
+        'Mit dem Kontakt endet der Hinweis';
+END $$;
+
+-- 13. Korrekturen von Zeitstempeln gehören zum Konto und gehen mit ihm.
+DO $$
+BEGIN
+    INSERT INTO stamp_corrections (user_id, original_stamp, table_name, row_id, device_id, corrected_stamp)
+    VALUES ('0193a5b0-7c00-7000-8000-00000000bbbb', 'o', 'quests', '0193a5b0-7c00-7000-8000-000000000c40',
+            '0193a5b0-7c00-7000-8000-00000000d104', 'k');
+    DELETE FROM users WHERE id = '0193a5b0-7c00-7000-8000-00000000bbbb';
+    ASSERT NOT EXISTS (SELECT 1 FROM stamp_corrections), 'Korrekturen überleben die Kontolöschung nicht';
+END $$;
+
 ROLLBACK;
 
 \echo 'V1-Sync: alle Prüfungen bestanden'

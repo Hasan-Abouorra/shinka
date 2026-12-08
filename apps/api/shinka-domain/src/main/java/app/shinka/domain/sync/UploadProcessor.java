@@ -2,6 +2,7 @@ package app.shinka.domain.sync;
 
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,30 +28,22 @@ import java.util.UUID;
  *       nur {@link #restore} stellt eine Zeile ausdrücklich wieder her.</li>
  *   <li>Jede Operation läuft in einer eigenen {@link OperationBoundary}. Lehnt der Speicher sie ab
  *       ({@link StoreRejection}), wird nur sie zurückgenommen und REJECTED.</li>
+ *   <li>Ein gesperrtes Konto oder ein abgemeldetes Gerät darf nichts schreiben. Eine Änderung, deren
+ *       Stempel von einem abgemeldeten Gerät stammt, wird auch unter anderer Geräte-ID abgelehnt,
+ *       sobald sie etwas ändern würde (E13-Auflage).</li>
  * </ul>
  */
 public final class UploadProcessor {
 
     private enum Mode { UPLOAD, RESTORE }
 
-    private final RowStore rows;
-    private final TombstoneStore tombstones;
-    private final EventStore events;
-    private final PayloadValidator payloads;
-    private final UploadErrorLog errors;
-    private final DeviceRegistry devices;
-    private final OperationBoundary boundary;
+    private static final String CORRECTED_NOTE = "Zeitstempel korrigiert: Geräteuhr geht mehr als 5 Minuten vor";
+
+    private final UploadPorts ports;
     private final Clock clock;
 
-    public UploadProcessor(RowStore rows, TombstoneStore tombstones, EventStore events, PayloadValidator payloads,
-            UploadErrorLog errors, DeviceRegistry devices, OperationBoundary boundary, Clock clock) {
-        this.rows = Objects.requireNonNull(rows, "rows");
-        this.tombstones = Objects.requireNonNull(tombstones, "tombstones");
-        this.events = Objects.requireNonNull(events, "events");
-        this.payloads = Objects.requireNonNull(payloads, "payloads");
-        this.errors = Objects.requireNonNull(errors, "errors");
-        this.devices = Objects.requireNonNull(devices, "devices");
-        this.boundary = Objects.requireNonNull(boundary, "boundary");
+    public UploadProcessor(UploadPorts ports, Clock clock) {
+        this.ports = Objects.requireNonNull(ports, "ports");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
@@ -71,27 +64,48 @@ public final class UploadProcessor {
     private List<UploadResult> run(UUID userId, UUID deviceId, List<UploadOperation> operations, Mode mode) {
         Objects.requireNonNull(userId, "userId");
         Objects.requireNonNull(deviceId, "deviceId");
-        if (devices.isRevoked(userId, deviceId)) {
+        if (!ports.accounts().isActive(userId)) {
+            throw new AccountLockedException();
+        }
+        if (ports.devices().isRevoked(userId, deviceId)) {
             throw new DeviceRevokedException(deviceId);
         }
-        StampClock stamps = new StampClock(clock.millis());
-        return operations.stream().map(operation -> processOne(userId, operation, stamps, mode)).toList();
+        Request request = new Request(userId, new StampClock(clock.millis(), userId, ports.corrections()));
+        return operations.stream().map(operation -> processOne(request, operation, mode)).toList();
     }
 
-    private UploadResult processOne(UUID userId, UploadOperation operation, StampClock stamps, Mode mode) {
+    /** Was für eine Anfrage gilt: Konto, Zeitkorrektur und welche Geräte schon geprüft sind. */
+    private final class Request {
+
+        private final UUID userId;
+        private final StampClock stamps;
+        private final Map<String, Boolean> revokedDevices = new HashMap<>();
+
+        private Request(UUID userId, StampClock stamps) {
+            this.userId = userId;
+            this.stamps = stamps;
+        }
+
+        private boolean revoked(String deviceId) {
+            return revokedDevices.computeIfAbsent(deviceId,
+                    id -> ports.devices().isRevoked(userId, UUID.fromString(id)));
+        }
+    }
+
+    private UploadResult processOne(Request request, UploadOperation operation, Mode mode) {
         UploadResult result;
         try {
-            result = boundary.run(() -> evaluate(userId, operation, stamps, mode));
+            result = ports.boundary().run(() -> evaluate(request, operation, mode));
         } catch (StoreRejection rejection) {
             result = UploadResult.rejected(operation.id(), rejection.reason());
         }
         if (result.status() == UploadStatus.REJECTED) {
-            errors.record(userId, operation, result.reason());
+            ports.errors().record(request.userId, operation, result.reason());
         }
         return result;
     }
 
-    private UploadResult evaluate(UUID userId, UploadOperation operation, StampClock stamps, Mode mode) {
+    private UploadResult evaluate(Request request, UploadOperation operation, Mode mode) {
         UUID id = operation.id();
         if (!Ids.isUuidV7(id)) {
             return UploadResult.rejected(id, "id ist keine UUIDv7");
@@ -107,7 +121,7 @@ public final class UploadProcessor {
             return UploadResult.rejected(id, "Wiederherstellen geht nur mit PUT auf Tabellen mit einfachen Feldern");
         }
         Object owner = operation.data().get("user_id");
-        if (owner != null && !sameUser(userId, owner)) {
+        if (owner != null && !sameUser(request.userId, owner)) {
             return UploadResult.rejected(id, "user_id gehört zu einem anderen Konto");
         }
         Optional<String> payloadProblem = checkPayload(operation);
@@ -115,8 +129,8 @@ public final class UploadProcessor {
             return UploadResult.rejected(id, payloadProblem.get());
         }
         return switch (policy.get()) {
-            case APPEND_ONLY -> append(userId, operation);
-            case FIELDS_LWW -> applyFields(userId, operation, stamps, mode);
+            case APPEND_ONLY -> append(request.userId, operation);
+            case FIELDS_LWW -> applyFields(request, operation, mode);
             case SERVER_MANAGED, LOCAL_ONLY -> throw new IllegalStateException("Von allows() ausgeschlossen");
         };
     }
@@ -143,7 +157,7 @@ public final class UploadProcessor {
         return switch (PayloadTarget.resolve(operation.op(), operation.table(), operation.data())) {
             case PayloadTarget.None none -> Optional.empty();
             case PayloadTarget.Invalid invalid -> Optional.of(invalid.reason());
-            case PayloadTarget.Schema schema -> payloads.validate(schema.id(), operation.data().get("payload"))
+            case PayloadTarget.Schema schema -> ports.payloads().validate(schema.id(), operation.data().get("payload"))
                     .map(problem -> "Nutzlast passt nicht zu " + schema.id() + ": " + problem);
         };
     }
@@ -170,51 +184,56 @@ public final class UploadProcessor {
             }
             dedupKey = expected;
         }
-        return switch (events.append(operation.table(), id, userId, dedupKey, operation.data())) {
+        return switch (ports.events().append(operation.table(), id, userId, dedupKey, operation.data())) {
             case APPENDED -> UploadResult.applied(id);
             case DUPLICATE_ID -> UploadResult.duplicate(id, "Ereignis-ID bereits gespeichert");
             case DUPLICATE_KEY -> UploadResult.duplicate(id, "Fachlicher Schlüssel bereits belegt");
         };
     }
 
-    private UploadResult applyFields(UUID userId, UploadOperation operation, StampClock stamps, Mode mode) {
+    private UploadResult applyFields(Request request, UploadOperation operation, Mode mode) {
         UUID id = operation.id();
         String table = operation.table();
         // Erst sperren, dann den Vermerk lesen: Wer auf eine gleichzeitige Löschung warten musste,
         // sieht danach deren Vermerk.
-        Optional<RowStore.StoredRow> stored = rows.find(table, id);
-        Optional<UUID> deletedBy = tombstones.ownerOf(table, id);
-        if (deletedBy.filter(owner -> !owner.equals(userId)).isPresent()
-                || stored.filter(row -> !row.userId().equals(userId)).isPresent()) {
+        Optional<RowStore.StoredRow> stored = ports.rows().find(table, id);
+        Optional<UUID> deletedBy = ports.tombstones().ownerOf(table, id);
+        if (deletedBy.filter(owner -> !owner.equals(request.userId)).isPresent()
+                || stored.filter(row -> !row.userId().equals(request.userId)).isPresent()) {
             return UploadResult.rejected(id, "ID gehört zu einem anderen Konto");
         }
         if (operation.op() == OpType.DELETE) {
             if (stored.isPresent()) {
-                rows.delete(table, id, userId);
+                ports.rows().delete(table, id, request.userId);
             }
             return UploadResult.applied(id);
         }
-        return switch (FieldWrites.of(operation, stamps)) {
+        return switch (FieldWrites.of(operation, request.stamps)) {
             case FieldWrites.Invalid invalid -> UploadResult.rejected(id, invalid.reason());
-            case FieldWrites.Valid valid -> mode == Mode.RESTORE
-                    ? restoreRow(table, id, userId, valid.writes(), deletedBy.isPresent(), stored.isPresent())
-                    : writeRow(operation, userId, valid.writes(), deletedBy.isPresent(), stored);
+            case FieldWrites.Valid valid -> withCorrectionNote(valid.writes(), mode == Mode.RESTORE
+                    ? restoreRow(request, operation, valid.writes(), deletedBy.isPresent(), stored.isPresent())
+                    : writeRow(request, operation, valid.writes(), deletedBy.isPresent(), stored));
         };
     }
 
-    private UploadResult restoreRow(String table, UUID id, UUID userId, List<FieldWrites.Write> writes,
+    private UploadResult restoreRow(Request request, UploadOperation operation, List<FieldWrites.Write> writes,
             boolean deleted, boolean exists) {
+        UUID id = operation.id();
         if (exists) {
             return UploadResult.rejected(id, "Zeile ist nicht gelöscht; ändern statt wiederherstellen");
         }
-        if (deleted) {
-            tombstones.remove(table, id, userId);
+        Optional<String> revoked = revokedOrigin(request, writes);
+        if (revoked.isPresent()) {
+            return UploadResult.rejected(id, revoked.get());
         }
-        rows.insert(table, id, userId, fieldsOf(writes), stampsOf(writes));
+        if (deleted) {
+            ports.tombstones().remove(operation.table(), id, request.userId);
+        }
+        ports.rows().insert(operation.table(), id, request.userId, fieldsOf(writes), stampsOf(writes));
         return UploadResult.applied(id);
     }
 
-    private UploadResult writeRow(UploadOperation operation, UUID userId, List<FieldWrites.Write> writes,
+    private UploadResult writeRow(Request request, UploadOperation operation, List<FieldWrites.Write> writes,
             boolean deleted, Optional<RowStore.StoredRow> stored) {
         UUID id = operation.id();
         if (deleted) {
@@ -224,34 +243,62 @@ public final class UploadProcessor {
             if (operation.op() == OpType.PATCH) {
                 return UploadResult.ignoredDeleted(id, "Zeile existiert nicht (mehr)");
             }
-            rows.insert(operation.table(), id, userId, fieldsOf(writes), stampsOf(writes));
+            Optional<String> revoked = revokedOrigin(request, writes);
+            if (revoked.isPresent()) {
+                return UploadResult.rejected(id, revoked.get());
+            }
+            ports.rows().insert(operation.table(), id, request.userId, fieldsOf(writes), stampsOf(writes));
             return UploadResult.applied(id);
         }
-        return merge(operation.table(), id, userId, stored.get(), writes);
+        return merge(request, operation, stored.get(), writes);
     }
 
     /** Übernimmt je Stempelschlüssel nur, was neuer ist als der Stand auf dem Server. */
-    private UploadResult merge(String table, UUID id, UUID userId, RowStore.StoredRow stored,
+    private UploadResult merge(Request request, UploadOperation operation, RowStore.StoredRow stored,
             List<FieldWrites.Write> writes) {
+        UUID id = operation.id();
         Map<String, FieldStamp> versions = new TreeMap<>(stored.versions());
-        Map<String, Object> fields = new LinkedHashMap<>();
+        List<FieldWrites.Write> accepted = new ArrayList<>();
         List<String> older = new ArrayList<>();
         for (FieldWrites.Write write : writes) {
             FieldStamp current = versions.get(write.stampKey());
             if (current == null || write.stamp().isNewerThan(current)) {
-                fields.putAll(write.fields());
-                versions.put(write.stampKey(), write.stamp());
+                accepted.add(write);
             } else {
                 older.add(write.stampKey());
             }
         }
-        if (fields.isEmpty()) {
+        if (accepted.isEmpty()) {
             return UploadResult.ignoredStale(id, "Jedes Feld ist auf dem Server gleich alt oder neuer");
         }
-        rows.update(table, id, userId, fields, versions);
+        Optional<String> revoked = revokedOrigin(request, accepted);
+        if (revoked.isPresent()) {
+            return UploadResult.rejected(id, revoked.get());
+        }
+        accepted.forEach(write -> versions.put(write.stampKey(), write.stamp()));
+        ports.rows().update(operation.table(), id, request.userId, fieldsOf(accepted), versions);
         return older.isEmpty()
                 ? UploadResult.applied(id)
                 : UploadResult.applied(id, "Teilweise übernommen; auf dem Server neuer: " + String.join(", ", older));
+    }
+
+    /**
+     * Änderungen einer früheren Gerätegeneration (E13-Auflage): Stammt ein Stempel, der etwas ändern
+     * würde, von einem abgemeldeten Gerät, wird die Operation abgelehnt, auch unter neuer Geräte-ID.
+     */
+    private static Optional<String> revokedOrigin(Request request, List<FieldWrites.Write> writes) {
+        return writes.stream()
+                .map(write -> write.stamp().deviceId())
+                .distinct()
+                .filter(request::revoked)
+                .findFirst()
+                .map(device -> "Änderung stammt von einem abgemeldeten Gerät; nach dem Neuabgleich bitte neu erfassen");
+    }
+
+    private static UploadResult withCorrectionNote(List<FieldWrites.Write> writes, UploadResult result) {
+        boolean corrected = writes.stream().anyMatch(FieldWrites.Write::corrected);
+        boolean kept = result.status() == UploadStatus.APPLIED || result.status() == UploadStatus.IGNORED_STALE;
+        return corrected && kept ? result.withNote(CORRECTED_NOTE) : result;
     }
 
     private static Map<String, Object> fieldsOf(List<FieldWrites.Write> writes) {

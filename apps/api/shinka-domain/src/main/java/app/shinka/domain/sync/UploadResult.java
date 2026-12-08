@@ -14,6 +14,11 @@ public record UploadResult(UUID id, UploadStatus status, String reason) {
         Objects.requireNonNull(status, "status");
     }
 
+    /** Derselbe Status mit einem Zusatz zum Grund, etwa einer Korrektur des Stempels. */
+    UploadResult withNote(String note) {
+        return new UploadResult(id, status, reason == null ? note : reason + "; " + note);
+    }
+
     static UploadResult applied(UUID id) {
         return new UploadResult(id, UploadStatus.APPLIED, null);
     }

@@ -24,8 +24,11 @@ final class FieldWrites {
     private FieldWrites() {
     }
 
-    /** Felder hinter einem Stempelschlüssel und ihr Stempel nach der Begrenzung durch {@link StampClock}. */
-    record Write(String stampKey, Map<String, Object> fields, FieldStamp stamp) {
+    /**
+     * Felder hinter einem Stempelschlüssel und ihr Stempel nach der Begrenzung durch {@link StampClock};
+     * {@code corrected} sagt, ob der Server ihn zurückgesetzt hat.
+     */
+    record Write(String stampKey, Map<String, Object> fields, FieldStamp stamp, boolean corrected) {
     }
 
     sealed interface Outcome permits Valid, Invalid {
@@ -72,8 +75,9 @@ final class FieldWrites {
             if (stamp.isEmpty()) {
                 return new Invalid("Stempel für " + entry.getKey() + " fehlt oder ist ungültig");
             }
-            writes.add(new Write(entry.getKey(), Collections.unmodifiableMap(entry.getValue()),
-                    clock.normalize(stamp.get())));
+            FieldStamp normalized = clock.normalize(stamp.get(), operation.table(), operation.id());
+            writes.add(new Write(entry.getKey(), Collections.unmodifiableMap(entry.getValue()), normalized,
+                    !normalized.equals(stamp.get())));
         }
         return new Valid(List.copyOf(writes));
     }

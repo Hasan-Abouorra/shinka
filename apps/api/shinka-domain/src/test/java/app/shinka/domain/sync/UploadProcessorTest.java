@@ -1,6 +1,7 @@
 package app.shinka.domain.sync;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Clock;
@@ -30,7 +31,7 @@ class UploadProcessorTest {
     @BeforeEach
     void setUp() {
         stores = new InMemoryStores();
-        processor = new UploadProcessor(stores, stores, stores, stores, stores, stores, OperationBoundary.DIRECT, CLOCK);
+        processor = new UploadProcessor(stores.ports(), CLOCK);
     }
 
     /** Baut eine gültige UUIDv7 mit fortlaufendem Zeitstempel. */
@@ -265,5 +266,13 @@ class UploadProcessorTest {
         assertTrue(Ids.isUuidV7(first) && Ids.isUuidV7(second));
         assertEquals(CLOCK.millis(), first.getMostSignificantBits() >>> 16);
         assertTrue(first.toString().compareTo(second.toString()) < 0, "Spätere IDs sortieren danach");
+    }
+
+    @Test
+    void sperrtKontenNachDerLoeschanfrage() {
+        stores.lockedAccounts.add(user);
+        assertThrows(AccountLockedException.class,
+                () -> processor.process(user, device, List.of(put("quests", uuidV7(), fitnessQuest()))));
+        assertTrue(stores.rows.isEmpty());
     }
 }

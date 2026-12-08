@@ -8,10 +8,21 @@ describe('Lokale Verschlüsselung', () => {
 });
 
 describe('wipePlan', () => {
-  it('löscht bei jedem Anlass alle lokalen Daten', () => {
-    for (const reason of ['sign-out', 'account-switch', 'device-revoked'] as const) {
+  it('löscht beim Abmelden und Kontowechsel alle lokalen Daten', () => {
+    for (const reason of ['sign-out', 'account-switch'] as const) {
       expect(wipePlan(reason, 0).erase).toEqual(LOCAL_DATA);
     }
+  });
+
+  it('löscht bei einem abgemeldeten Gerät alles außer dem Rettungspaket', () => {
+    expect(wipePlan('device-revoked', 0).erase).toEqual(LOCAL_DATA.filter((data) => data !== 'rescue-bundle'));
+  });
+
+  it('gibt nicht übertragene Änderungen nie stillschweigend auf', () => {
+    expect(wipePlan('sign-out', 0).rescue).toBe('none');
+    expect(wipePlan('sign-out', 2).rescue).toBe('offer-export');
+    expect(wipePlan('account-switch', 2).rescue).toBe('offer-export');
+    expect(wipePlan('device-revoked', 2).rescue).toBe('keep-for-restore');
   });
 
   it('macht die Datenbank zuerst unlesbar und trennt davor die Verbindung', () => {

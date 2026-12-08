@@ -58,30 +58,49 @@ class FieldStampTest {
         }
     }
 
+    private static final java.util.UUID USER = java.util.UUID.fromString("0193a5b0-7c00-7000-8000-00000000aaaa");
+    private static final java.util.UUID ROW = java.util.UUID.fromString("0193a5b0-7c00-7000-8000-000000000c01");
+
     @Test
     void laesstStempelInnerhalbDerAbweichungUnveraendert() {
-        StampClock clock = new StampClock(NOW);
+        InMemoryStores stores = new InMemoryStores();
+        StampClock clock = new StampClock(NOW, USER, stores);
         FieldStamp ahead = new FieldStamp(NOW + FieldStamp.MAX_FUTURE_SKEW_MS, 3, PHONE);
-        assertSame(ahead, clock.normalize(ahead));
+        assertSame(ahead, clock.normalize(ahead, "quests", ROW));
+        assertTrue(stores.corrections.isEmpty(), "Nichts zu korrigieren, nichts festzuhalten");
     }
 
     @Test
-    void setztStempelAusDerZukunftInReihenfolgeAufDieServerzeit() {
-        StampClock clock = new StampClock(NOW);
-        FieldStamp first = clock.normalize(new FieldStamp(NOW + 86_400_000L, 0, PHONE));
-        FieldStamp second = clock.normalize(new FieldStamp(NOW + 86_400_001L, 0, PHONE));
+    void setztStempelAusDerZukunftInReihenfolgeAufDieServerzeitUndHaeltSieFest() {
+        InMemoryStores stores = new InMemoryStores();
+        StampClock clock = new StampClock(NOW, USER, stores);
+        FieldStamp first = clock.normalize(new FieldStamp(NOW + 86_400_000L, 0, PHONE), "quests", ROW);
+        FieldStamp second = clock.normalize(new FieldStamp(NOW + 86_400_001L, 0, PHONE), "quests", ROW);
         assertEquals(new FieldStamp(NOW, 0, PHONE), first);
         assertEquals(new FieldStamp(NOW, 1, PHONE), second);
+        assertEquals(2, stores.corrections.size());
+    }
+
+    @Test
+    void gibtDemselbenStempelImmerDieselbeKorrektur() {
+        InMemoryStores stores = new InMemoryStores();
+        FieldStamp original = new FieldStamp(NOW + 86_400_000L, 0, PHONE);
+        FieldStamp now = new StampClock(NOW, USER, stores).normalize(original, "quests", ROW);
+        FieldStamp later = new StampClock(NOW + 3_600_000L, USER, stores).normalize(original, "quests", ROW);
+        assertEquals(now, later, "Ein wiederholter Upload eine Stunde später bekommt dieselbe Korrektur");
+    }
+
+    @Test
+    void sortiertKorrekturenEinesGeraetsUeberAnfragenHinwegAufsteigend() {
+        InMemoryStores stores = new InMemoryStores();
+        FieldStamp first = new StampClock(NOW, USER, stores).normalize(new FieldStamp(NOW + 86_400_000L, 0, PHONE), "quests", ROW);
+        FieldStamp second = new StampClock(NOW, USER, stores).normalize(new FieldStamp(NOW + 86_400_001L, 0, PHONE), "quests", ROW);
+        assertTrue(second.isNewerThan(first), "Zweite Anfrage in derselben Millisekunde sortiert danach");
     }
 
     @Test
     void wechseltDieMillisekundeWennDerZaehlerVollIst() {
-        StampClock clock = new StampClock(NOW);
-        FieldStamp future = new FieldStamp(NOW + 86_400_000L, 0, PHONE);
-        FieldStamp last = null;
-        for (int index = 0; index <= FieldStamp.MAX_COUNTER + 1; index++) {
-            last = clock.normalize(future);
-        }
-        assertEquals(new FieldStamp(NOW + 1, 0, PHONE), last);
+        assertEquals(new FieldStamp(NOW + 1, 0, PHONE), StampClock.successor(new FieldStamp(NOW, FieldStamp.MAX_COUNTER, PHONE)));
+        assertEquals(new FieldStamp(NOW, 8, PHONE), StampClock.successor(new FieldStamp(NOW, 7, PHONE)));
     }
 }

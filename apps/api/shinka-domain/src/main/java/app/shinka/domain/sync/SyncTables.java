@@ -32,7 +32,8 @@ public final class SyncTables {
             entry("adaptations", FIELDS_LWW),
             entry("upload_errors", SERVER_MANAGED),
             entry("tombstones", SERVER_MANAGED),
-            entry("device_sync_states", SERVER_MANAGED));
+            entry("device_sync_states", SERVER_MANAGED),
+            entry("stamp_corrections", SERVER_MANAGED));
 
     private SyncTables() {
     }

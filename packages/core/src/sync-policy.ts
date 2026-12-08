@@ -38,6 +38,7 @@ export const SYNC_TABLES = {
   upload_errors: 'server-managed',
   tombstones: 'server-managed',
   device_sync_states: 'server-managed',
+  stamp_corrections: 'server-managed',
 } as const satisfies Record<string, SyncPolicy>;
 
 export type SyncTable = keyof typeof SYNC_TABLES;

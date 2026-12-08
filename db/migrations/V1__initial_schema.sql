@@ -275,8 +275,10 @@ CREATE TABLE device_sync_states (
     first_seen_at   timestamptz NOT NULL DEFAULT now(),
     last_seen_at    timestamptz NOT NULL DEFAULT now(),
     last_drained_at timestamptz,
+    -- Hinweis nach 150 Tagen ohne Kontakt; endet, sobald sich das Gerät wieder meldet.
+    expiry_warned_at timestamptz,
     revoked_at      timestamptz,
-    revoke_reason   text        CHECK (revoke_reason IN ('signed_out', 'removed', 'inactive')),
+    revoke_reason   text        CHECK (revoke_reason IN ('signed_out', 'removed', 'inactive', 'account_deleted')),
     PRIMARY KEY (user_id, device_id),
     CONSTRAINT device_sync_states_revocation CHECK ((revoked_at IS NULL) = (revoke_reason IS NULL))
 );
@@ -293,7 +295,8 @@ BEGIN
     VALUES (p_user_id, p_device_id, drained)
     ON CONFLICT (user_id, device_id) DO UPDATE
         SET last_seen_at = now(),
-            last_drained_at = coalesce(drained, state.last_drained_at)
+            last_drained_at = coalesce(drained, state.last_drained_at),
+            expiry_warned_at = NULL
         WHERE state.revoked_at IS NULL;
     RETURN NOT EXISTS (SELECT 1 FROM device_sync_states
                        WHERE user_id = p_user_id AND device_id = p_device_id AND revoked_at IS NOT NULL);
@@ -318,6 +321,20 @@ $$
     SELECT count(*)::integer FROM purged;
 $$;
 
+-- Nach warn_after ohne Kontakt bekommt ein Gerät einen Hinweis auf seinen Ablauf (E13-Auflage). Die Funktion
+-- vermerkt ihn einmalig und liefert, wen die Wartungsaufgabe benachrichtigen soll: das Gerät per Push, sobald
+-- es Push gibt, und die anderen Geräte des Kontos über die Geräteverwaltung.
+CREATE FUNCTION mark_expiring_devices(warn_after interval DEFAULT interval '150 days',
+                                      expire_after interval DEFAULT interval '180 days')
+    RETURNS TABLE (user_id uuid, device_id uuid, expires_at timestamptz)
+    LANGUAGE sql AS
+$$
+    UPDATE device_sync_states AS state
+    SET expiry_warned_at = now()
+    WHERE state.revoked_at IS NULL AND state.expiry_warned_at IS NULL AND state.last_seen_at < now() - warn_after
+    RETURNING state.user_id, state.device_id, state.last_seen_at + expire_after;
+$$;
+
 -- Ein Gerät ohne Kontakt seit max_idle gilt als verloren und wird ausgemustert: Es darf nichts
 -- mehr hochladen und hält keine Vermerke mehr fest. Meldet es sich doch, löscht es seine
 -- lokalen Daten und lädt alles neu; dort noch nicht übertragene Änderungen gehen verloren.
@@ -331,3 +348,18 @@ $$
         RETURNING 1)
     SELECT count(*)::integer FROM retired;
 $$;
+
+-- Korrigierte Zeitstempel (E9-Auflage, ADR 0011). Der Server ändert nur den Stempel, nie den Inhalt, und hält
+-- jede Korrektur fest. Derselbe ursprüngliche Stempel bekommt immer dieselbe Korrektur, damit ein wiederholter
+-- Upload denselben Stand ergibt; Korrekturen eines Geräts steigen streng an.
+CREATE TABLE stamp_corrections (
+    user_id         uuid        NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    original_stamp  text        NOT NULL,
+    table_name      text        NOT NULL,
+    row_id          uuid        NOT NULL,
+    device_id       uuid        NOT NULL,
+    corrected_stamp text        NOT NULL,
+    corrected_at    timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, original_stamp, table_name, row_id)
+);
+CREATE INDEX stamp_corrections_device_idx ON stamp_corrections (user_id, device_id, corrected_stamp);

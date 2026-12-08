@@ -1,6 +1,7 @@
 package app.shinka.domain.sync;
 
 import static app.shinka.domain.sync.QuestUploads.DAY;
+import static app.shinka.domain.sync.QuestUploads.HOUR;
 import static app.shinka.domain.sync.QuestUploads.LAPTOP;
 import static app.shinka.domain.sync.QuestUploads.MINUTE;
 import static app.shinka.domain.sync.QuestUploads.NOW;
@@ -45,8 +46,7 @@ class FieldMergeTest {
     /** Neuer Server mit derselben Quest, angelegt vor 30 Tagen. */
     private void fresh() {
         stores = new InMemoryStores();
-        processor = new UploadProcessor(stores, stores, stores, stores, stores, stores, OperationBoundary.DIRECT,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+        processor = new UploadProcessor(stores.ports(), Clock.fixed(NOW, ZoneOffset.UTC));
         assertEquals(UploadStatus.APPLIED, upload(put(quest, newQuest(user), all(stamp(-30 * DAY, 0, PHONE)))).status());
     }
 
@@ -237,6 +237,39 @@ class FieldMergeTest {
         assertEquals(UploadStatus.IGNORED_STALE, result.status());
         assertFalse(row().containsKey("updated_at"));
         assertFalse(row().containsKey("payload_version"));
+    }
+
+    @Test
+    void ergibtBeiWiederholtemUploadMitVorgehenderUhrDenselbenStand() {
+        UploadOperation ahead = patch(quest, fields("title", "Uhr geht vor"), Map.of("title", stamp(DAY, 0, PHONE)));
+        upload(ahead);
+        upload(patch(quest, fields("title", "Später korrekt"), Map.of("title", stamp(2 * MINUTE, 0, LAPTOP))));
+        processor = new UploadProcessor(stores.ports(), Clock.fixed(NOW.plusSeconds(3_600), ZoneOffset.UTC));
+        UploadResult retry = upload(ahead);
+        assertEquals(UploadStatus.IGNORED_STALE, retry.status());
+        assertEquals("Später korrekt", row().get("title"), "Die Wiederholung überschreibt die spätere Änderung nicht");
+    }
+
+    @Test
+    void haeltJedeKorrekturFestUndAendertNurDenStempel() {
+        UploadResult result = upload(patch(quest, fields("title", "Inhalt bleibt"), Map.of("title", stamp(DAY, 0, PHONE))));
+        assertTrue(result.reason().contains("Zeitstempel korrigiert"), result.reason());
+        assertEquals("Inhalt bleibt", row().get("title"));
+        assertEquals(1, stores.corrections.size());
+        StampCorrections.Correction correction = stores.corrections.getFirst();
+        assertEquals(stamp(DAY, 0, PHONE), correction.original().text());
+        assertEquals(versions().get("title"), correction.corrected());
+        assertEquals(quest, correction.rowId());
+    }
+
+    @Test
+    void laesstEineNachgehendeUhrGewinnenSobaldSieDenNeuerenStempelGesehenHat() {
+        FieldStamp laptop = FieldStamp.parse(stamp(-HOUR, 0, LAPTOP)).orElseThrow();
+        upload(patch(quest, fields("title", "Vom Laptop"), Map.of("title", laptop.text())));
+        FieldStamp phoneAfterSync = new FieldStamp(laptop.wallMs(), laptop.counter() + 1, PHONE);
+        upload(patch(quest, fields("title", "Vom Telefon danach"), Map.of("title", phoneAfterSync.text())));
+        assertEquals("Vom Telefon danach", row().get("title"),
+                "Die hybride Uhr zieht am gesehenen Stempel nach, auch wenn die Geräteuhr Tage nachgeht");
     }
 
     private static <T> List<List<T>> permutations(List<T> items) {

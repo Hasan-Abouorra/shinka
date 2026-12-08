@@ -1,6 +1,6 @@
 # 0015 Löschvermerke und ausdrückliche Wiederherstellung
 
-- Status: angenommen am 8. Dezember 2026 als E13
+- Status: angenommen am 8. Dezember 2026 als E13; der Ablauf von Geräten mit Auflagen freigegeben am selben Tag
 - Grundlage: Bestandsaufnahme, Abschnitte 2.2 und 8, Punkt 5; ergänzt Regel 6 aus ADR 0005
 
 ## Kontext
@@ -17,17 +17,22 @@ Eine Löschung gewann bisher nur gegen spätere Feldänderungen. Ein verspätete
 6. Ein Gerät ohne Kontakt seit 180 Tagen wird ausgemustert (`retire_inactive_devices`), damit ein verlorenes Telefon Vermerke nicht für immer festhält.
 7. Löschvermerke und Gerätezustände bleiben auf dem Server; Geräte bekommen sie nicht. Eine Kontolöschung entfernt beide.
 
-## Bewusste Grenze
+## Auflagen zum Ablauf von Geräten
 
-Meldet sich ein Gerät nach über 180 Tagen wieder, gehen seine dort noch nicht übertragenen Änderungen verloren; die App nennt sie vorher. Die Frist ist ein Startwert und lässt sich ändern.
+1. Nach 150 Tagen ohne Kontakt bekommt ein Gerät einen Hinweis mit Ablaufdatum (`mark_expiring_devices`): per Push an das Gerät, sobald es Push gibt, und in der Geräteverwaltung aller anderen Geräte des Kontos. Meldet es sich, endet der Hinweis.
+2. Nach 180 Tagen ist die Sync-Berechtigung ungültig, durchgesetzt auf dem Server: kein Sync-Token, kein Upload, keine Wiederherstellung (`409`). Eine abgemeldete Geräte-ID wird nie wieder aktiv.
+3. Meldet sich das Gerät später, gleicht es vollständig neu ab, mit neuer Geräte-ID.
+4. Uploads der vorherigen Gerätegeneration werden abgelehnt: Anfragen mit der alten Geräte-ID scheitern ganz, und jede Änderung, deren Stempel von einem abgemeldeten Gerät stammt und etwas ändern würde, wird abgelehnt, auch unter einer neuen Geräte-ID. Gelöschtes bleibt gelöscht. Veraltete Stempel, die ohnehin nichts ändern, gelten nicht als Fehler.
+5. Nicht übertragene Änderungen gehen nie stillschweigend verloren: Die App sichert sie vor dem Löschen in einem Rettungspaket und bietet nach dem Neuabgleich an, sie als neue Änderungen zu übernehmen oder zu exportieren (ADR 0012).
+6. Ein Löschvermerk entfällt erst, wenn ihn kein gültiges Gerät mehr braucht (Punkt 4 oben).
 
 ## Offen für Roadmap-Schritt 2
 
-- `purge_tombstones` und `retire_inactive_devices` regelmäßig ausführen (geplante Aufgabe im Backend).
+- `purge_tombstones`, `mark_expiring_devices` und `retire_inactive_devices` regelmäßig ausführen (geplante Aufgaben im Backend).
 - Abmelden eines Geräts als Endpunkt und in den Einstellungen („Gerät entfernen“).
 
 ## Im Code und geprüft durch
 
-- `apps/api/shinka-domain`: Ports `TombstoneStore` und `DeviceRegistry`, `UploadProcessor.restore`; Test `TombstoneTest`
+- `apps/api/shinka-domain`: Ports `TombstoneStore` und `DeviceRegistry`, `UploadProcessor.restore`; Tests `TombstoneTest` und `DeviceGenerationTest` (alte Geräte-ID, alte Generation unter neuer ID, Gelöschtes und nie Übertragenes, veraltete Stempel, Neuerfassung)
 - `db/migrations/V1__initial_schema.sql`: `tombstones`, `device_sync_states`, Trigger und Funktionen; `db/tests/v1_sync.sql` mit Kaskade, gesperrtem Einfügen, Wiederherstellung, Aufräumregel und Ausmusterung
 - `contracts/openapi/shinka-api.yaml`: Geräte-ID bei Upload und Token, Endpunkt für die Wiederherstellung, Antwort `409`

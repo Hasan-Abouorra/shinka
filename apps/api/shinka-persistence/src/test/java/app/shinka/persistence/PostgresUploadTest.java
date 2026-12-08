@@ -11,6 +11,8 @@ import app.shinka.domain.sync.FieldStamp;
 import app.shinka.domain.sync.Ids;
 import app.shinka.domain.sync.OpType;
 import app.shinka.domain.sync.UploadOperation;
+import app.shinka.domain.sync.AccountLockedException;
+import app.shinka.domain.sync.UploadPorts;
 import app.shinka.domain.sync.UploadProcessor;
 import app.shinka.domain.sync.UploadResult;
 import app.shinka.domain.sync.UploadStatus;
@@ -75,12 +77,16 @@ class PostgresUploadTest {
         connection = database.connect();
         user = newId();
         execute(connection, "INSERT INTO users (id) VALUES (?)", user);
+        processor = processorAt(CLOCK);
+    }
+
+    private UploadProcessor processorAt(Clock clock) throws SQLException {
         ConnectionSource source = () -> connection;
         SchemaCatalog catalog = SchemaCatalog.load(connection);
-        processor = new UploadProcessor(new JdbcRowStore(source, catalog), new JdbcTombstoneStore(source),
+        return new UploadProcessor(new UploadPorts(new JdbcRowStore(source, catalog), new JdbcTombstoneStore(source),
                 new JdbcEventStore(source, catalog), (schemaId, payload) -> Optional.empty(),
-                new JdbcUploadErrorLog(source, CLOCK), new JdbcDeviceRegistry(source), new SavepointBoundary(source),
-                CLOCK);
+                new JdbcUploadErrorLog(source, clock), new JdbcDeviceRegistry(source), new JdbcAccountGate(source),
+                new JdbcStampCorrections(source), new SavepointBoundary(source)), clock);
     }
 
     @AfterEach
@@ -226,6 +232,47 @@ class PostgresUploadTest {
                 + "VALUES (?, ?, now(), 'removed')", user, device);
         UUID quest = newId();
         assertThrows(DeviceRevokedException.class,
+                () -> processor.process(user, device, List.of(put("quests", quest, quest("Push Day"), stamp(0, 0, PHONE)))));
+        assertEquals(0, count("SELECT count(*) FROM quests WHERE id = ?", quest));
+    }
+
+    @Test
+    void korrigiertVorgehendeUhrenNachvollziehbarUndBeiWiederholungGleich() throws SQLException {
+        UUID quest = newId();
+        upload(put("quests", quest, quest("Push Day"), stamp(-HOUR, 0, PHONE)));
+        UploadOperation ahead = patch(quest, Map.of("title", "Uhr geht vor"), Map.of("title", stamp(24 * HOUR, 0, PHONE)));
+        UploadResult first = upload(ahead);
+        assertTrue(first.reason().contains("Zeitstempel korrigiert"), first.reason());
+        String corrected = new FieldStamp(NOW.toEpochMilli(), 0, PHONE).text();
+        assertEquals(corrected, text("SELECT field_versions ->> 'title' FROM quests WHERE id = ?", quest));
+        assertEquals(corrected, text("SELECT corrected_stamp FROM stamp_corrections WHERE row_id = ?", quest));
+        assertEquals("Uhr geht vor", text("SELECT title FROM quests WHERE id = ?", quest), "Nur der Stempel ändert sich");
+
+        upload(patch(quest, Map.of("title", "Später korrekt"), Map.of("title", stamp(2 * MINUTE, 0, LAPTOP))));
+        processor = processorAt(Clock.fixed(NOW.plusSeconds(3_600), ZoneOffset.UTC));
+        assertEquals(UploadStatus.IGNORED_STALE, upload(ahead).status(), "Die Wiederholung bekommt dieselbe Korrektur");
+        assertEquals("Später korrekt", text("SELECT title FROM quests WHERE id = ?", quest));
+        assertEquals(1, count("SELECT count(*) FROM stamp_corrections WHERE user_id = ?", user));
+    }
+
+    @Test
+    void lehntAenderungenAbgemeldeterGeraeteAuchUnterNeuerIdAb() throws SQLException {
+        UUID quest = newId();
+        UUID newDevice = UUID.fromString(LAPTOP);
+        processor.process(user, newDevice, List.of(put("quests", quest, quest("Push Day"), stamp(-HOUR, 0, LAPTOP))));
+        execute(connection, "INSERT INTO device_sync_states (user_id, device_id, revoked_at, revoke_reason) "
+                + "VALUES (?, ?, now(), 'inactive')", user, device);
+        UploadResult old = processor.process(user, newDevice,
+                List.of(patch(quest, Map.of("title", "Alte Queue"), Map.of("title", stamp(-MINUTE, 0, PHONE))))).getFirst();
+        assertEquals(UploadStatus.REJECTED, old.status());
+        assertEquals("Push Day", text("SELECT title FROM quests WHERE id = ?", quest));
+    }
+
+    @Test
+    void sperrtKontenNachDerLoeschanfrage() throws SQLException {
+        execute(connection, "UPDATE users SET status = 'deletion_requested', deletion_requested_at = now() WHERE id = ?", user);
+        UUID quest = newId();
+        assertThrows(AccountLockedException.class,
                 () -> processor.process(user, device, List.of(put("quests", quest, quest("Push Day"), stamp(0, 0, PHONE)))));
         assertEquals(0, count("SELECT count(*) FROM quests WHERE id = ?", quest));
     }

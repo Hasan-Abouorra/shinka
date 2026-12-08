@@ -6,8 +6,11 @@
  * - Im Web bleibt die Datenbank im MVP unverschlüsselt. Die App öffnet sie trotzdem über
  *   denselben Weg mit optionalem Schlüssel; Verschlüsselung ist später eine Einstellung hier.
  * - Beim Abmelden, beim Kontowechsel und wenn der Server das Gerät abgemeldet hat, verschwinden
- *   alle lokalen Daten. Die App setzt die Schritte mit ihren Adaptern um (Roadmap-Schritt 3);
+ *   die lokalen Daten. Die App setzt die Schritte mit ihren Adaptern um (Roadmap-Schritt 3);
  *   ein Test dort prüft, dass es für jeden Eintrag in `LOCAL_DATA` einen Adapter gibt.
+ * - Nicht übertragene Änderungen gehen dabei nie stillschweigend verloren (E13-Auflage): Die App
+ *   bietet vorher Upload oder Export an. Hat der Server das Gerät abgemeldet, sichert sie die
+ *   Änderungen in einem Rettungspaket und bietet nach dem Neuabgleich Wiederherstellung oder Export an.
  */
 
 export type Platform = 'ios' | 'android' | 'web';
@@ -32,18 +35,29 @@ export const LOCAL_DATA = [
   'auth-session',
   'app-cache',
   'temp-files',
+  'rescue-bundle',
 ] as const;
 export type LocalData = (typeof LOCAL_DATA)[number];
 
 export type WipeReason = 'sign-out' | 'account-switch' | 'device-revoked';
+
+/**
+ * Was mit nicht übertragenen Änderungen geschieht:
+ * - `none`: Es gibt keine.
+ * - `offer-export`: Vor dem Löschen Upload oder Export anbieten; danach bleibt nichts zurück.
+ * - `keep-for-restore`: Vor dem Löschen in ein Rettungspaket sichern, das den Neuabgleich übersteht.
+ *   Nach dem Neuabgleich bietet die App an, die Änderungen als neue Änderungen zu übernehmen oder zu exportieren.
+ */
+export type RescueMode = 'none' | 'offer-export' | 'keep-for-restore';
 
 export interface WipePlan {
   /** Gerät beim Server abmelden, damit es keine Löschvermerke mehr festhält; ohne Netz entfällt das. */
   readonly revokeOnServer: boolean;
   /** Abmelden und Kontowechsel dürfen erst hochladen; ein abgemeldetes Gerät darf es nicht mehr. */
   readonly canUploadFirst: boolean;
-  /** Änderungen, die verloren gehen, wenn jetzt gelöscht wird; die App nennt sie vorher. */
+  /** Änderungen, die noch nicht übertragen sind; die App nennt sie vorher. */
   readonly unsentChanges: number;
+  readonly rescue: RescueMode;
   readonly erase: readonly LocalData[];
 }
 
@@ -52,11 +66,14 @@ export function wipePlan(reason: WipeReason, pendingUploads: number): WipePlan {
     throw new RangeError(`Ungültige Zahl wartender Uploads: ${pendingUploads}`);
   }
   const revoked = reason === 'device-revoked';
+  const rescue: RescueMode = pendingUploads === 0 ? 'none' : revoked ? 'keep-for-restore' : 'offer-export';
   return {
     revokeOnServer: !revoked,
     canUploadFirst: !revoked,
     unsentChanges: pendingUploads,
-    erase: LOCAL_DATA,
+    rescue,
+    // Ein abgemeldetes Gerät behält nur das Rettungspaket; beim Abmelden und Kontowechsel geht auch das.
+    erase: revoked ? LOCAL_DATA.filter((data) => data !== 'rescue-bundle') : LOCAL_DATA,
   };
 }
 
