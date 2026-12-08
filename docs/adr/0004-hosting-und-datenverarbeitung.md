@@ -23,3 +23,7 @@ EU-Hosting gilt nicht automatisch als DSGVO-konform. Supabase, PowerSync, Apple,
 
 - Logs ohne Inhalte von Nutzlasten, IP-Adressen mit festgelegter Löschfrist
 - Auswahl der Hoster für API und PostgreSQL sowie der Anbieter für E-Mail-Codes und Absturzberichte
+
+## Daten auf dem Gerät
+
+Wie die App Daten auf dem Gerät verschlüsselt, beim Abmelden löscht und aus Logs heraushält, regelt ADR 0012.
