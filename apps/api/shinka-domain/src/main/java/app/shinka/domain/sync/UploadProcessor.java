@@ -59,20 +59,27 @@ public final class UploadProcessor {
             return UploadResult.rejected(id, notAllowedReason(policy.get(), operation));
         }
         Object owner = operation.data().get("user_id");
-        if (owner != null && !userId.toString().equals(owner.toString())) {
+        if (owner != null && !sameUser(userId, owner)) {
             return UploadResult.rejected(id, "user_id gehört zu einem anderen Konto");
         }
-        if (operation.op() != OpType.DELETE) {
-            Optional<String> payloadProblem = checkPayload(operation);
-            if (payloadProblem.isPresent()) {
-                return UploadResult.rejected(id, payloadProblem.get());
-            }
+        Optional<String> payloadProblem = checkPayload(operation);
+        if (payloadProblem.isPresent()) {
+            return UploadResult.rejected(id, payloadProblem.get());
         }
         return switch (policy.get()) {
             case APPEND_ONLY -> append(userId, operation);
             case FIELDS_LWW -> applyFields(userId, operation);
             case SERVER_MANAGED, LOCAL_ONLY -> throw new IllegalStateException("Von allows() ausgeschlossen");
         };
+    }
+
+    /** Vergleicht als UUID, damit Groß- und Kleinschreibung keine Rolle spielt. */
+    private static boolean sameUser(UUID userId, Object owner) {
+        try {
+            return userId.equals(UUID.fromString(owner.toString()));
+        } catch (IllegalArgumentException notAUuid) {
+            return false;
+        }
     }
 
     private static String notAllowedReason(SyncPolicy policy, UploadOperation operation) {
@@ -85,7 +92,7 @@ public final class UploadProcessor {
     }
 
     private Optional<String> checkPayload(UploadOperation operation) {
-        return switch (PayloadTarget.resolve(operation.table(), operation.data())) {
+        return switch (PayloadTarget.resolve(operation.op(), operation.table(), operation.data())) {
             case PayloadTarget.None none -> Optional.empty();
             case PayloadTarget.Invalid invalid -> Optional.of(invalid.reason());
             case PayloadTarget.Schema schema -> payloads.validate(schema.id(), operation.data().get("payload"))

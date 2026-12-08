@@ -183,6 +183,36 @@ class UploadProcessorTest {
     }
 
     @Test
+    void lehntEineNeueQuestOhneNutzlastAb() {
+        Map<String, Object> data = fitnessQuest();
+        data.remove("payload");
+        assertEquals(UploadStatus.REJECTED, one(put("quests", uuidV7(), data)).status());
+        assertTrue(stores.rows.getOrDefault("quests", Map.of()).isEmpty());
+    }
+
+    @Test
+    void wechseltDieLensNurMitPassenderNutzlast() {
+        UUID quest = uuidV7();
+        one(put("quests", quest, fitnessQuest()));
+        UploadResult withoutPayload = one(new UploadOperation(OpType.PATCH, "quests", quest, Map.of("lens", "dev")));
+        UploadResult withPayload = one(new UploadOperation(OpType.PATCH, "quests", quest,
+                Map.of("lens", "dev", "payload", Map.of("v", 1))));
+        assertEquals(UploadStatus.REJECTED, withoutPayload.status());
+        assertEquals(UploadStatus.APPLIED, withPayload.status());
+        assertEquals("dev", stores.rows.get("quests").get(quest).data().get("lens"));
+    }
+
+    @Test
+    void vergleichtNutzerIdsAlsUuid() {
+        Map<String, Object> upperCase = fitnessQuest();
+        upperCase.put("user_id", user.toString().toUpperCase());
+        Map<String, Object> malformed = fitnessQuest();
+        malformed.put("user_id", "kein-konto");
+        assertEquals(UploadStatus.APPLIED, one(put("quests", uuidV7(), upperCase)).status());
+        assertEquals(UploadStatus.REJECTED, one(put("quests", uuidV7(), malformed)).status());
+    }
+
+    @Test
     void haeltAbgelehnteOperationenFestOhneDenRestAufzuhalten() {
         List<UploadResult> results = processor.process(user, List.of(
                 put("secrets", uuidV7(), Map.of()),

@@ -2,6 +2,10 @@
 -- Jede Tabelle mit Nutzerdaten trägt user_id und hängt am Konto: Eine Kontolöschung
 -- entfernt alle Daten (E7). IDs sind UUIDv7 und entstehen auf dem Gerät.
 -- Sprachtabellen und Row Level Security folgen mit den Roadmap-Schritten 2 und 6.
+--
+-- Verweise zwischen Zeilen laufen über (id, user_id). So kann eine Zeile nie auf die
+-- Zeile eines anderen Kontos zeigen, auch wenn deren ID bekannt ist. Optionale Verweise
+-- nutzen ON DELETE SET NULL (spalte), das ab PostgreSQL 15 nur die Verweisspalte leert.
 
 CREATE TABLE users (
     id                    uuid        PRIMARY KEY,
@@ -49,19 +53,22 @@ CREATE TABLE campaigns (
     title      text        NOT NULL CHECK (char_length(title) BETWEEN 1 AND 200),
     stat       text        CHECK (stat IN ('DEV', 'FIT', 'LNG', 'KNW', 'GRW')),
     created_at timestamptz NOT NULL DEFAULT now(),
-    updated_at timestamptz NOT NULL DEFAULT now()
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (id, user_id)
 );
 CREATE INDEX campaigns_user_idx ON campaigns (user_id);
 
 CREATE TABLE missions (
     id          uuid        PRIMARY KEY,
     user_id     uuid        NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    campaign_id uuid        REFERENCES campaigns (id) ON DELETE SET NULL,
+    campaign_id uuid,
     title       text        NOT NULL CHECK (char_length(title) BETWEEN 1 AND 200),
     status      text        NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'done', 'archived')),
     due_on      date,
     created_at  timestamptz NOT NULL DEFAULT now(),
-    updated_at  timestamptz NOT NULL DEFAULT now()
+    updated_at  timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (id, user_id),
+    FOREIGN KEY (campaign_id, user_id) REFERENCES campaigns (id, user_id) ON DELETE SET NULL (campaign_id)
 );
 CREATE INDEX missions_user_idx ON missions (user_id);
 
@@ -72,7 +79,7 @@ CREATE INDEX missions_user_idx ON missions (user_id);
 CREATE TABLE quests (
     id              uuid        PRIMARY KEY,
     user_id         uuid        NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    mission_id      uuid        REFERENCES missions (id) ON DELETE SET NULL,
+    mission_id      uuid,
     title           text        NOT NULL CHECK (char_length(title) BETWEEN 1 AND 200),
     lens            text        NOT NULL CHECK (lens ~ '^[a-z][a-z0-9_]*$'),
     status          text        NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'done', 'archived')),
@@ -84,7 +91,9 @@ CREATE TABLE quests (
     payload_version integer     NOT NULL,
     created_at      timestamptz NOT NULL DEFAULT now(),
     updated_at      timestamptz NOT NULL DEFAULT now(),
-    CONSTRAINT quests_payload_version_matches CHECK (payload_version = (payload ->> 'v')::integer)
+    CONSTRAINT quests_payload_version_matches CHECK (payload_version = (payload ->> 'v')::integer),
+    UNIQUE (id, user_id),
+    FOREIGN KEY (mission_id, user_id) REFERENCES missions (id, user_id) ON DELETE SET NULL (mission_id)
 );
 CREATE INDEX quests_user_idx ON quests (user_id);
 
@@ -92,7 +101,7 @@ CREATE INDEX quests_user_idx ON quests (user_id);
 CREATE TABLE quest_items (
     id              uuid        PRIMARY KEY,
     user_id         uuid        NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    quest_id        uuid        NOT NULL REFERENCES quests (id) ON DELETE CASCADE,
+    quest_id        uuid        NOT NULL,
     kind            text        NOT NULL CHECK (kind ~ '^[a-z][a-z0-9_]*$'),
     position        integer     NOT NULL DEFAULT 0,
     done            boolean     NOT NULL DEFAULT false,
@@ -100,7 +109,9 @@ CREATE TABLE quest_items (
     payload_version integer     NOT NULL,
     created_at      timestamptz NOT NULL DEFAULT now(),
     updated_at      timestamptz NOT NULL DEFAULT now(),
-    CONSTRAINT quest_items_payload_version_matches CHECK (payload_version = (payload ->> 'v')::integer)
+    CONSTRAINT quest_items_payload_version_matches CHECK (payload_version = (payload ->> 'v')::integer),
+    UNIQUE (id, user_id),
+    FOREIGN KEY (quest_id, user_id) REFERENCES quests (id, user_id) ON DELETE CASCADE
 );
 CREATE INDEX quest_items_user_idx ON quest_items (user_id);
 CREATE INDEX quest_items_quest_idx ON quest_items (quest_id);
@@ -108,12 +119,14 @@ CREATE INDEX quest_items_quest_idx ON quest_items (quest_id);
 CREATE TABLE notes (
     id             uuid        PRIMARY KEY,
     user_id        uuid        NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    quest_id       uuid        REFERENCES quests (id) ON DELETE SET NULL,
-    source_item_id uuid        REFERENCES quest_items (id) ON DELETE SET NULL,
+    quest_id       uuid,
+    source_item_id uuid,
     body           text        NOT NULL CHECK (char_length(body) BETWEEN 1 AND 10000),
     page           text,
     created_at     timestamptz NOT NULL DEFAULT now(),
-    updated_at     timestamptz NOT NULL DEFAULT now()
+    updated_at     timestamptz NOT NULL DEFAULT now(),
+    FOREIGN KEY (quest_id, user_id) REFERENCES quests (id, user_id) ON DELETE SET NULL (quest_id),
+    FOREIGN KEY (source_item_id, user_id) REFERENCES quest_items (id, user_id) ON DELETE SET NULL (source_item_id)
 );
 CREATE INDEX notes_user_idx ON notes (user_id);
 
