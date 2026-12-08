@@ -9,7 +9,7 @@ Dieser Stand ist das Fundament für das MVP: Projektstruktur, Domänenkern mit T
 | Pfad | Inhalt |
 | --- | --- |
 | `apps/app` | Expo-App für iOS, Android und Web mit Expo Router |
-| `apps/api` | Spring Boot: `shinka-domain` mit reiner Fachlogik, `shinka-app` mit Web, Sicherheit und Datenbank |
+| `apps/api` | Backend: `shinka-domain` mit reiner Fachlogik, `shinka-persistence` mit Datenbankzugriff über JDBC, `shinka-app` mit Spring Boot für Web und Sicherheit |
 | `packages/core` | Domänenkern ohne UI: IDs, Ereignisse, XP, Wochenrhythmus, Konfliktregeln |
 | `packages/lenses` | Lens-Katalog, eine Lens pro Ordner, mit versionierten Zod-Schemas und Signalen für die Typerkennung |
 | `packages/srs` | Wiederholungsplanung nach FSRS für das Sprachmodul |
@@ -62,8 +62,9 @@ V1 wurde mit den Entscheidungen E9 bis E13 geändert, solange es noch nirgends a
 | Architekturregeln | 13 Regeln ohne Verstoß, alle 16 Proben schlagen an | Lokal |
 | App | Typprüfung, Web-Build mit Metro, Darstellung in Headless Chrome mit allen sechs Lenses | Lokal; iOS, Android und Expo Go noch nicht |
 | Datenbank | Migration V1, 8 Zusagen in `v1_invariants.sql` und 11 in `v1_sync.sql` | Lokal gegen PostgreSQL 16, in der CI gegen 17 |
-| Java-Domäne | 59 JUnit-Tests grün | Lokal mit JDK 25, ohne Maven |
-| Aussagekraft der Tests | 4 absichtlich eingebaute Fehler im Schema und 5 in der Java-Logik werden alle erkannt | Lokal, einmalig |
+| Java-Domäne | 61 JUnit-Tests grün | Lokal mit JDK 25, ohne Maven |
+| Datenbankzugriff | 12 JUnit-Tests grün, davon 9 gegen PostgreSQL mit den echten Migrationen | Lokal gegen PostgreSQL 16, ohne Maven; in der CI gegen 17 |
+| Aussagekraft der Tests | Absichtlich eingebaute Fehler werden alle erkannt: 4 im Schema, 5 in der Java-Logik, 4 im Datenbankzugriff | Lokal, einmalig |
 | Muster in Schemas | JavaScript und Java urteilen über 1.078 Kombinationen gleich | Lokal, einmalig |
 | CI-Workflow | actionlint und shellcheck ohne Befund | Lokal; noch nie auf GitHub gelaufen |
 | Spring-Modul, Java-Parität, ArchUnit, Maven-Build | Noch nicht ausgeführt | Nur in der CI, weil die Arbeitsumgebung keinen Zugriff auf Maven Central hatte |

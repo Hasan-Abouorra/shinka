@@ -13,7 +13,8 @@ apps/app ──► packages/lenses ──► packages/core
     ├──► packages/srs ──► packages/core, ts-fsrs
     └──► packages/ui
 contracts (nur Build und CI) ──► packages/lenses, packages/core
-apps/api/shinka-app ──► apps/api/shinka-domain
+apps/api/shinka-app ──► apps/api/shinka-persistence ──► apps/api/shinka-domain
+                   └──────────────────────────────► apps/api/shinka-domain
 ```
 
 - `packages/core` hängt von nichts ab: kein npm-Paket, kein Node-Modul, keine UI.
@@ -21,7 +22,7 @@ apps/api/shinka-app ──► apps/api/shinka-domain
 - `packages/srs` kennt nur den Kern und ts-fsrs (ADR 0008).
 - `packages/ui` kennt weder Lens-Schemas noch Verträge noch die App.
 - `contracts` erzeugt und prüft Verträge beim Bauen; zur Laufzeit importiert es niemand.
-- Im Backend hat `shinka-domain` keine Abhängigkeiten außer für Tests; Spring, Jackson und die Datenbank stecken in `shinka-app` hinter Ports der Domäne.
+- Im Backend hat `shinka-domain` keine Abhängigkeiten außer für Tests. Der Datenbankzugriff steckt in `shinka-persistence` (reines JDBC, ohne Spring, ADR 0016), Spring und Jackson in `shinka-app`; beide erfüllen Ports der Domäne.
 
 ## Durchsetzung
 
@@ -30,7 +31,7 @@ apps/api/shinka-app ──► apps/api/shinka-domain
 | TypeScript | dependency-cruiser, `pnpm arch:check` | 13 Regeln in `.dependency-cruiser.cjs`, unter anderem keine Zyklen, Kern ohne Abhängigkeiten, Pakete nur über ihren Einstieg, keine Entwicklungsabhängigkeiten im Produktivcode, nur deklarierte Pakete |
 | Regeln selbst | `pnpm arch:selftest` | Legt für jede Regel eine Probedatei mit einem verbotenen Import an und erwartet genau diese Meldung; eine Regel ohne Probe lässt den Test scheitern |
 | App | TypeScript | `LENS_VIEWS satisfies Record<LensId, LensView>`: Fehlt die Ansicht einer Lens, bricht die Typprüfung |
-| Backend-Module | Maven Enforcer | `shinka-domain` darf nur Testabhängigkeiten haben |
+| Backend-Module | Maven Enforcer | `shinka-domain` darf nur Testabhängigkeiten haben; `shinka-persistence` kein Spring |
 | Backend-Klassen | ArchUnit, `ArchitectureTest` | Domäne ohne Spring, Jackson, JSON-Schema-Bibliothek, JDBC und ohne Abhängigkeit auf die Anwendung; die JSON-Schema-Bibliothek nur im Paket `schema`; keine Zyklen |
 
 ## Eine neue Lens hinzufügen

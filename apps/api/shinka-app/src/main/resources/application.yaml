@@ -5,6 +5,10 @@ spring:
     url: ${SHINKA_DB_URL:jdbc:postgresql://localhost:5432/shinka}
     username: ${SHINKA_DB_USER:shinka}
     password: ${SHINKA_DB_PASSWORD}
+    hikari:
+      data-source-properties:
+        # Fehlermeldungen der Datenbank ohne Detail: Es kann die ganze Zeile samt Inhalten enthalten (E10).
+        logServerErrorDetail: false
   flyway:
     locations: classpath:db/migration
   security:

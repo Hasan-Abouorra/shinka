@@ -24,6 +24,8 @@ final class InMemoryStores
     final Map<String, Map<UUID, Row>> rows = new HashMap<>();
     final Map<String, UUID> tombstones = new HashMap<>();
     final Set<UUID> revokedDevices = new HashSet<>();
+    /** Titel, bei denen der Speicher ablehnt, wie eine verletzte Prüfung in PostgreSQL. */
+    final Set<String> rejectedTitles = new HashSet<>();
     final Map<UUID, Map<String, Object>> events = new LinkedHashMap<>();
     final Set<String> dedupKeys = new HashSet<>();
     final List<String> errors = new ArrayList<>();
@@ -45,8 +47,15 @@ final class InMemoryStores
         return row == null ? Optional.empty() : Optional.of(new StoredRow(row.userId(), row.versions()));
     }
 
+    private void checkConstraints(Map<String, Object> fields) {
+        if (rejectedTitles.contains(fields.get("title"))) {
+            throw new StoreRejection("Prüfung nicht erfüllt: quests_title_check");
+        }
+    }
+
     @Override
     public void insert(String table, UUID id, UUID userId, Map<String, Object> fields, Map<String, FieldStamp> versions) {
+        checkConstraints(fields);
         if (tombstones.containsKey(key(table, id))) {
             throw new IllegalStateException("Löschvermerk vorhanden; der Trigger würde das Einfügen verhindern");
         }
@@ -59,6 +68,7 @@ final class InMemoryStores
 
     @Override
     public void update(String table, UUID id, UUID userId, Map<String, Object> fields, Map<String, FieldStamp> versions) {
+        checkConstraints(fields);
         Row existing = row(table, id);
         if (existing == null || !existing.userId().equals(userId)) {
             throw new IllegalStateException("Nur eigene, vorhandene Zeilen lassen sich ändern");

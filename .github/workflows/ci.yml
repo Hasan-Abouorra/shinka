@@ -33,9 +33,28 @@ jobs:
           EXPO_NO_TELEMETRY: 1
 
   java:
-    name: Backend mit Schema-Parität und ArchUnit
+    name: Backend mit Schema-Parität, ArchUnit und Datenbankzugriff
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: shinka
+          POSTGRES_USER: shinka
+          POSTGRES_PASSWORD: shinka-ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U shinka -d shinka"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Die Integrationstests in shinka-persistence legen je Testklasse ein eigenes Schema an.
+      SHINKA_TEST_JDBC_URL: jdbc:postgresql://localhost:5432/shinka
+      SHINKA_TEST_DB_USER: shinka
+      SHINKA_TEST_DB_PASSWORD: shinka-ci
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5

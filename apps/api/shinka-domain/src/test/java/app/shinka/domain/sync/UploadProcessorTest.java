@@ -30,7 +30,7 @@ class UploadProcessorTest {
     @BeforeEach
     void setUp() {
         stores = new InMemoryStores();
-        processor = new UploadProcessor(stores, stores, stores, stores, stores, stores, CLOCK);
+        processor = new UploadProcessor(stores, stores, stores, stores, stores, stores, OperationBoundary.DIRECT, CLOCK);
     }
 
     /** Baut eine gültige UUIDv7 mit fortlaufendem Zeitstempel. */
@@ -240,5 +240,30 @@ class UploadProcessorTest {
         assertEquals(List.of(UploadStatus.REJECTED, UploadStatus.APPLIED),
                 results.stream().map(UploadResult::status).toList());
         assertEquals(1, stores.errors.size());
+    }
+
+    @Test
+    void uebersetztAblehnungenDesSpeichersInEinzelneErgebnisse() {
+        stores.rejectedTitles.add("Verletzt eine Prüfung");
+        Map<String, Object> rejected = fitnessQuest();
+        rejected.put("title", "Verletzt eine Prüfung");
+        List<UploadResult> results = processor.process(user, device, List.of(
+                put("quests", uuidV7(), rejected),
+                put("quests", uuidV7(), fitnessQuest())));
+        assertEquals(List.of(UploadStatus.REJECTED, UploadStatus.APPLIED),
+                results.stream().map(UploadResult::status).toList());
+        assertEquals("Prüfung nicht erfüllt: quests_title_check", results.getFirst().reason());
+        assertEquals(1, stores.errors.size());
+        assertEquals(1, stores.rows.get("quests").size());
+    }
+
+    @Test
+    void erzeugtGueltigeUuidV7FuerZeilenDesServers() {
+        java.util.Random random = new java.util.Random(42);
+        UUID first = Ids.newUuidV7(CLOCK.millis(), random);
+        UUID second = Ids.newUuidV7(CLOCK.millis() + 1, random);
+        assertTrue(Ids.isUuidV7(first) && Ids.isUuidV7(second));
+        assertEquals(CLOCK.millis(), first.getMostSignificantBits() >>> 16);
+        assertTrue(first.toString().compareTo(second.toString()) < 0, "Spätere IDs sortieren danach");
     }
 }

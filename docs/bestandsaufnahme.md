@@ -146,9 +146,10 @@ Alle fünf am 8. Dezember 2026 entschieden; Umsetzung und Prüfung in Abschnitt 
 Erledigt: Typerkennung und FSRS mit Tests; die Entscheidungen E9 bis E13 (Abschnitt 11).
 
 1. CI zum ersten Mal ausführen und Spring-Modul, Java-Parität und ArchUnit grün bekommen. Blockiert, bis das Repository auf GitHub liegt.
-2. Schritt 2: Adapter für die Ports der Domäne in PostgreSQL, Upload in einer Transaktion je Anfrage mit Sicherungspunkt je Operation, Sperre der Zeile beim Lesen der Stempel.
-3. Schritt 2: `purge_tombstones` und `retire_inactive_devices` als geplante Aufgaben; Endpunkt zum Abmelden eines Geräts; Test der Cache-Header.
-4. Schritt 3: Upload-Adapter der App nach `sync/README.md`, Uhrkorrektur mit der Serverzeit, Löschadapter für jeden Eintrag in `LOCAL_DATA`.
+2. Schritt 2: Spring verdrahtet die Adapter aus `shinka-persistence` (Abschnitt 12) und bekommt die Endpunkte für Upload, Wiederherstellung und Sync-Token.
+3. Schritt 2: Konten (Zuordnung der Anmeldung zur eigenen Nutzer-ID), Export und Kontolöschung.
+4. Schritt 2: `purge_tombstones` und `retire_inactive_devices` als geplante Aufgaben; Endpunkt zum Abmelden eines Geräts; Test der Cache-Header.
+5. Schritt 3: Upload-Adapter der App nach `sync/README.md`, Uhrkorrektur mit der Serverzeit, Löschadapter für jeden Eintrag in `LOCAL_DATA`.
 
 ## Quellen
 
@@ -215,3 +216,17 @@ Keine Prüfung wurde entfernt oder abgeschwächt.
 ### Weiterhin nicht lokal prüfbar
 
 Spring-Modul, Java-Parität der Nutzlasten (jetzt mit drei neuen Schemas), ArchUnit und der Maven-Build laufen erst in der CI.
+
+## 12. Roadmap-Schritt 2, erster Teil: Datenbankzugriff
+
+Geprüft am 8. Dezember 2026. Spring Boot lässt sich in dieser Umgebung nicht bauen, deshalb kommt zuerst der Teil, der sich vollständig lokal prüfen lässt: die Adapter für die Ports der Domäne, mit reinem JDBC gegen PostgreSQL (ADR 0016).
+
+| Bereich | Ergebnis |
+| --- | --- |
+| Domäne | Jede Operation läuft in einer eigenen Klammer; lehnt der Speicher sie ab, wird nur sie `REJECTED`. Erst sperren, dann den Löschvermerk lesen. 61 Tests grün. |
+| Datenbankzugriff | Neues Modul `shinka-persistence` mit Adaptern für Zeilen, Löschvermerke, Ereignisse, abgelehnte Operationen und Geräte sowie Sicherungspunkten. 12 Tests grün, 9 davon gegen PostgreSQL 16 mit den echten Migrationen. |
+| Aussagekraft | Sicherungspunkt ohne Rücknahme, Lesen ohne Sperre, Meldung der Datenbank als Grund und ungeprüfte Spaltennamen werden alle erkannt. Ohne Datenbank werden die Integrationstests übersprungen, nicht rot. |
+| Sicherheit | Spaltennamen nur aus dem Schema; ein Versuch, SQL über einen Spaltennamen einzuschleusen, wird abgelehnt und erreicht die Datenbank nicht. Gründe ohne Inhalte, `logServerErrorDetail` aus. |
+| CI | Der Java-Job bekommt eine eigene PostgreSQL 17; `actionlint` ohne Befund. Maven-POMs sind gültiges XML, gebaut werden sie erst in der CI. |
+
+Noch nicht verdrahtet: `shinka-app` hängt noch nicht von `shinka-persistence` ab. Das folgt mit den Endpunkten.

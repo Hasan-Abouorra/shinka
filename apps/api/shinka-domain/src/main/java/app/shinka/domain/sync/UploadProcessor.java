@@ -25,6 +25,8 @@ import java.util.UUID;
  *       Stempeln ab, nicht von der Reihenfolge der Uploads.</li>
  *   <li>Eine Löschung hinterlässt einen Löschvermerk. Normale Uploads kommen dagegen nicht an;
  *       nur {@link #restore} stellt eine Zeile ausdrücklich wieder her.</li>
+ *   <li>Jede Operation läuft in einer eigenen {@link OperationBoundary}. Lehnt der Speicher sie ab
+ *       ({@link StoreRejection}), wird nur sie zurückgenommen und REJECTED.</li>
  * </ul>
  */
 public final class UploadProcessor {
@@ -37,16 +39,18 @@ public final class UploadProcessor {
     private final PayloadValidator payloads;
     private final UploadErrorLog errors;
     private final DeviceRegistry devices;
+    private final OperationBoundary boundary;
     private final Clock clock;
 
     public UploadProcessor(RowStore rows, TombstoneStore tombstones, EventStore events, PayloadValidator payloads,
-            UploadErrorLog errors, DeviceRegistry devices, Clock clock) {
+            UploadErrorLog errors, DeviceRegistry devices, OperationBoundary boundary, Clock clock) {
         this.rows = Objects.requireNonNull(rows, "rows");
         this.tombstones = Objects.requireNonNull(tombstones, "tombstones");
         this.events = Objects.requireNonNull(events, "events");
         this.payloads = Objects.requireNonNull(payloads, "payloads");
         this.errors = Objects.requireNonNull(errors, "errors");
         this.devices = Objects.requireNonNull(devices, "devices");
+        this.boundary = Objects.requireNonNull(boundary, "boundary");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
@@ -75,7 +79,12 @@ public final class UploadProcessor {
     }
 
     private UploadResult processOne(UUID userId, UploadOperation operation, StampClock stamps, Mode mode) {
-        UploadResult result = evaluate(userId, operation, stamps, mode);
+        UploadResult result;
+        try {
+            result = boundary.run(() -> evaluate(userId, operation, stamps, mode));
+        } catch (StoreRejection rejection) {
+            result = UploadResult.rejected(operation.id(), rejection.reason());
+        }
         if (result.status() == UploadStatus.REJECTED) {
             errors.record(userId, operation, result.reason());
         }
@@ -171,8 +180,10 @@ public final class UploadProcessor {
     private UploadResult applyFields(UUID userId, UploadOperation operation, StampClock stamps, Mode mode) {
         UUID id = operation.id();
         String table = operation.table();
-        Optional<UUID> deletedBy = tombstones.ownerOf(table, id);
+        // Erst sperren, dann den Vermerk lesen: Wer auf eine gleichzeitige Löschung warten musste,
+        // sieht danach deren Vermerk.
         Optional<RowStore.StoredRow> stored = rows.find(table, id);
+        Optional<UUID> deletedBy = tombstones.ownerOf(table, id);
         if (deletedBy.filter(owner -> !owner.equals(userId)).isPresent()
                 || stored.filter(row -> !row.userId().equals(userId)).isPresent()) {
             return UploadResult.rejected(id, "ID gehört zu einem anderen Konto");

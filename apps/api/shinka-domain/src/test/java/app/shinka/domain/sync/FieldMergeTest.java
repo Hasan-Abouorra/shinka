@@ -45,7 +45,7 @@ class FieldMergeTest {
     /** Neuer Server mit derselben Quest, angelegt vor 30 Tagen. */
     private void fresh() {
         stores = new InMemoryStores();
-        processor = new UploadProcessor(stores, stores, stores, stores, stores, stores,
+        processor = new UploadProcessor(stores, stores, stores, stores, stores, stores, OperationBoundary.DIRECT,
                 Clock.fixed(NOW, ZoneOffset.UTC));
         assertEquals(UploadStatus.APPLIED, upload(put(quest, newQuest(user), all(stamp(-30 * DAY, 0, PHONE)))).status());
     }
