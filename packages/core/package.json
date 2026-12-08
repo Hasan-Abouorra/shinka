@@ -1,0 +1,13 @@
+{
+  "name": "@shinka/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Domänenkern ohne UI und ohne Infrastruktur: IDs, Ereignisse, Sync-Regeln, XP und Wochenrhythmus.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

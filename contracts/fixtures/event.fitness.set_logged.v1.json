@@ -1,0 +1,41 @@
+{
+  "$comment": "Beispiel-Nutzlasten für event.fitness.set_logged.v1. Zod, Ajv und der Java-Validator müssen gleich urteilen.",
+  "valid": [
+    {
+      "v": 1,
+      "questId": "0193a5b0-7c00-7000-8000-000000000001",
+      "itemId": "0193a5b0-7c00-7000-8000-000000000002",
+      "reps": 8,
+      "weightKg": 82.5
+    },
+    {
+      "v": 1,
+      "questId": "0193a5b0-7c00-7000-8000-000000000001",
+      "itemId": "0193a5b0-7c00-7000-8000-000000000003",
+      "reps": 12,
+      "weightKg": null
+    }
+  ],
+  "invalid": [
+    {
+      "why": "Null Wiederholungen",
+      "payload": {
+        "v": 1,
+        "questId": "0193a5b0-7c00-7000-8000-000000000001",
+        "itemId": "0193a5b0-7c00-7000-8000-000000000002",
+        "reps": 0,
+        "weightKg": 80
+      }
+    },
+    {
+      "why": "Gewicht über 1000 kg",
+      "payload": {
+        "v": 1,
+        "questId": "0193a5b0-7c00-7000-8000-000000000001",
+        "itemId": "0193a5b0-7c00-7000-8000-000000000002",
+        "reps": 1,
+        "weightKg": 1000.5
+      }
+    }
+  ]
+}

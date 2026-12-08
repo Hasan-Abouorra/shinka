@@ -1,0 +1,60 @@
+{
+  "$comment": "Beispiel-Nutzlasten für quest.language.v1. Zod, Ajv und der Java-Validator müssen gleich urteilen.",
+  "valid": [
+    {
+      "v": 1,
+      "languageId": "0193a5b0-7c00-7000-8000-000000000001"
+    },
+    {
+      "v": 1,
+      "languageId": "0193a5b0-7c00-7000-8000-000000000001",
+      "deckId": "0193a5b0-7c00-7000-8000-000000000002",
+      "newCardsPerDay": 10
+    }
+  ],
+  "invalid": [
+    {
+      "why": "Sprache fehlt",
+      "payload": {
+        "v": 1
+      }
+    },
+    {
+      "why": "UUID in Großbuchstaben",
+      "payload": {
+        "v": 1,
+        "languageId": "0193A5B0-7C00-7000-8000-000000000001"
+      }
+    },
+    {
+      "why": "UUID der Version 4",
+      "payload": {
+        "v": 1,
+        "languageId": "3b241101-e2bb-4255-8caf-4136c566a962"
+      }
+    },
+    {
+      "why": "UUID mit Zeilenumbruch am Ende",
+      "payload": {
+        "v": 1,
+        "languageId": "0193a5b0-7c00-7000-8000-000000000001\n"
+      }
+    },
+    {
+      "why": "Negative Kartenzahl",
+      "payload": {
+        "v": 1,
+        "languageId": "0193a5b0-7c00-7000-8000-000000000001",
+        "newCardsPerDay": -1
+      }
+    },
+    {
+      "why": "Deck darf nicht null sein",
+      "payload": {
+        "v": 1,
+        "languageId": "0193a5b0-7c00-7000-8000-000000000001",
+        "deckId": null
+      }
+    }
+  ]
+}

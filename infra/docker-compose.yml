@@ -1,0 +1,24 @@
+# Lokale Datenbank für die Entwicklung.
+# Start: docker compose -f infra/docker-compose.yml up -d
+# wal_level=logical, damit PowerSync später per logischer Replikation lesen kann (ADR 0001).
+services:
+  postgres:
+    image: postgres:17
+    command: ["postgres", "-c", "wal_level=logical"]
+    environment:
+      POSTGRES_DB: shinka
+      POSTGRES_USER: shinka
+      # Nur für die lokale Entwicklung; der Port ist nur auf diesem Rechner erreichbar.
+      POSTGRES_PASSWORD: ${SHINKA_DB_PASSWORD:-shinka-local}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - shinka-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shinka -d shinka"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  shinka-db:

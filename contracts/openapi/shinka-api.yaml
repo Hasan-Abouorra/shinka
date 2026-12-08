@@ -1,0 +1,170 @@
+openapi: 3.1.0
+info:
+  title: SHINKA API
+  version: 0.1.0
+  summary: Schreib-API des Backends. Geräte lesen über PowerSync und schreiben nur hier.
+  description: |
+    Entwurf aus der Vorbereitung des MVP. Die Endpunkte entstehen in Roadmap-Schritt 2.
+
+    - Alle Anfragen tragen das Token des Anmeldedienstes; die API ordnet es einer eigenen Nutzer-ID zu (E2).
+    - Der Upload ist idempotent: Eine wiederholte Anfrage ändert nichts mehr (R1).
+    - Nutzlasten prüft die API gegen die JSON Schemas in `contracts/schemas` (R2).
+servers:
+  - url: http://localhost:8080
+    description: Lokale Entwicklung
+security:
+  - bearerAuth: []
+paths:
+  /v1/sync/upload:
+    post:
+      operationId: uploadChanges
+      summary: Änderungen aus der Upload-Queue übernehmen
+      description: |
+        Übernimmt eine Reihe von Operationen in einer Transaktion. Jede Operation bekommt
+        ein eigenes Ergebnis. Abgelehnte Operationen brechen die Anfrage nicht ab, damit
+        die Upload-Queue nicht hängen bleibt; ihr Grund landet in `upload_errors`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadRequest'
+      responses:
+        '200':
+          description: Jede Operation wurde verarbeitet; Einzelergebnisse in `results`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadResponse'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+  /v1/sync/token:
+    post:
+      operationId: issueSyncToken
+      summary: Kurzlebiges Token für PowerSync ausstellen
+      description: Das Token gilt höchstens 60 Minuten; PowerSync prüft es über die JWKS der API.
+      responses:
+        '200':
+          description: Token für den Sync-Dienst.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncToken'
+        '401':
+          $ref: '#/components/responses/Problem'
+  /v1/account/export:
+    get:
+      operationId: exportAccount
+      summary: Alle eigenen Daten exportieren
+      description: Liefert alle Daten des angemeldeten Nutzers als JSON (DSGVO Art. 20).
+      responses:
+        '200':
+          description: Export aller Tabellen des Nutzers.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: array
+                  items:
+                    type: object
+        '401':
+          $ref: '#/components/responses/Problem'
+  /v1/account:
+    delete:
+      operationId: deleteAccount
+      summary: Konto und alle zugehörigen Daten löschen
+      description: Löscht Konto, Identitäten und alle Nutzerdaten; auch über die Lösch-Webseite erreichbar (E7).
+      responses:
+        '202':
+          description: Löschung angenommen.
+        '401':
+          $ref: '#/components/responses/Problem'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    Problem:
+      description: Fehler nach RFC 9457.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    UploadRequest:
+      type: object
+      additionalProperties: false
+      required: [operations]
+      properties:
+        operations:
+          type: array
+          minItems: 1
+          maxItems: 500
+          description: Startwert für die Obergrenze je Anfrage; die App teilt größere Mengen auf.
+          items:
+            $ref: '#/components/schemas/UploadOperation'
+    UploadOperation:
+      type: object
+      additionalProperties: false
+      required: [op, table, id]
+      properties:
+        op:
+          type: string
+          enum: [PUT, PATCH, DELETE]
+        table:
+          type: string
+          pattern: '^[a-z][a-z_]{1,62}$'
+        id:
+          type: string
+          description: UUIDv7, auf dem Gerät erzeugt.
+          pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+        data:
+          type: object
+          description: Bei PUT alle Spalten, bei PATCH nur die geänderten, bei DELETE leer.
+    UploadResponse:
+      type: object
+      additionalProperties: false
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/UploadResult'
+    UploadResult:
+      type: object
+      additionalProperties: false
+      required: [id, status]
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [APPLIED, DUPLICATE, IGNORED_DELETED, REJECTED]
+        reason:
+          type: string
+    SyncToken:
+      type: object
+      additionalProperties: false
+      required: [token, expiresAt]
+      properties:
+        token:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string

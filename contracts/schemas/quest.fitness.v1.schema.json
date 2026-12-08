@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:shinka:schema:quest.fitness.v1",
+  "title": "quest.fitness.v1",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "number",
+      "const": 1
+    },
+    "focus": {
+      "type": "string",
+      "enum": [
+        "strength",
+        "hypertrophy",
+        "endurance",
+        "mobility"
+      ]
+    },
+    "plannedDurationMinutes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 600
+    }
+  },
+  "required": [
+    "v"
+  ],
+  "additionalProperties": false
+}

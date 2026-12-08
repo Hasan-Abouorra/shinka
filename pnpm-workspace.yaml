@@ -1,0 +1,8 @@
+packages:
+  - apps/app
+  - packages/*
+  - contracts
+
+# Abhängigkeiten, deren Installationsskripte laufen dürfen.
+onlyBuiltDependencies:
+  - esbuild

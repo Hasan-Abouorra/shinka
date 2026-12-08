@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:shinka:schema:item.step.v1",
+  "title": "item.step.v1",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "number",
+      "const": 1
+    },
+    "title": {
+      "type": "string",
+      "pattern": "^[^\\r\\n]{1,200}(?![\\s\\S])"
+    }
+  },
+  "required": [
+    "v",
+    "title"
+  ],
+  "additionalProperties": false
+}

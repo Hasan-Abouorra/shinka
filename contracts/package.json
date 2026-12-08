@@ -1,0 +1,21 @@
+{
+  "name": "@shinka/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Verträge zwischen App und Backend: exportierte JSON Schemas, Beispiel-Nutzlasten, Konfliktregeln und OpenAPI.",
+  "scripts": {
+    "export": "tsx src/export.ts",
+    "check": "tsx src/export.ts --check",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@shinka/core": "workspace:*",
+    "@shinka/lenses": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "ajv": "8.20.0",
+    "yaml": "2.9.1"
+  }
+}

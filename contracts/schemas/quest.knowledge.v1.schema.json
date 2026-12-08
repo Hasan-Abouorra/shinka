@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:shinka:schema:quest.knowledge.v1",
+  "title": "quest.knowledge.v1",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "number",
+      "const": 1
+    },
+    "researchQuestion": {
+      "type": "string",
+      "pattern": "^[^\\r\\n]{1,300}(?![\\s\\S])"
+    }
+  },
+  "required": [
+    "v",
+    "researchQuestion"
+  ],
+  "additionalProperties": false
+}

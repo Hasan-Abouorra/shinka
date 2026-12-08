@@ -1,0 +1,70 @@
+{
+  "$comment": "Beispiel-Nutzlasten für event.quest.completed.v1. Zod, Ajv und der Java-Validator müssen gleich urteilen.",
+  "valid": [
+    {
+      "v": 1,
+      "questId": "0193a5b0-7c00-7000-8000-000000000001",
+      "occurrence": "once",
+      "stat": "FIT",
+      "effortMinutes": 45
+    },
+    {
+      "v": 1,
+      "questId": "0193a5b0-7c00-7000-8000-000000000001",
+      "occurrence": "2026-12-08",
+      "stat": null,
+      "effortMinutes": 0
+    }
+  ],
+  "invalid": [
+    {
+      "why": "Termin im falschen Format",
+      "payload": {
+        "v": 1,
+        "questId": "0193a5b0-7c00-7000-8000-000000000001",
+        "occurrence": "08.12.2026",
+        "stat": "FIT",
+        "effortMinutes": 45
+      }
+    },
+    {
+      "why": "Unbekannte Stat",
+      "payload": {
+        "v": 1,
+        "questId": "0193a5b0-7c00-7000-8000-000000000001",
+        "occurrence": "once",
+        "stat": "XYZ",
+        "effortMinutes": 45
+      }
+    },
+    {
+      "why": "Mehr als ein Tag Aufwand",
+      "payload": {
+        "v": 1,
+        "questId": "0193a5b0-7c00-7000-8000-000000000001",
+        "occurrence": "once",
+        "stat": "FIT",
+        "effortMinutes": 1441
+      }
+    },
+    {
+      "why": "Stat fehlt; ohne Stat ist sie null",
+      "payload": {
+        "v": 1,
+        "questId": "0193a5b0-7c00-7000-8000-000000000001",
+        "occurrence": "once",
+        "effortMinutes": 10
+      }
+    },
+    {
+      "why": "Negativer Aufwand",
+      "payload": {
+        "v": 1,
+        "questId": "0193a5b0-7c00-7000-8000-000000000001",
+        "occurrence": "once",
+        "stat": "DEV",
+        "effortMinutes": -1
+      }
+    }
+  ]
+}

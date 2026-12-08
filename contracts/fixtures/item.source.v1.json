@@ -1,0 +1,51 @@
+{
+  "$comment": "Gelesene Seiten über der Gesamtzahl sind hier gültig: Regeln über mehrere Felder prüft die Domänenlogik, nicht das Schema (ADR 0006).",
+  "valid": [
+    {
+      "v": 1,
+      "title": "Die Weimarer Republik",
+      "author": "Eberhard Kolb",
+      "sourceType": "book",
+      "pagesTotal": 320,
+      "pagesRead": 120
+    },
+    {
+      "v": 1,
+      "title": "Artikel zur Inflation 1923",
+      "sourceType": "web"
+    },
+    {
+      "v": 1,
+      "title": "Grenzfall",
+      "sourceType": "book",
+      "pagesTotal": 10,
+      "pagesRead": 50
+    }
+  ],
+  "invalid": [
+    {
+      "why": "Unbekannter Quellentyp",
+      "payload": {
+        "v": 1,
+        "title": "x",
+        "sourceType": "podcast"
+      }
+    },
+    {
+      "why": "Null Seiten insgesamt",
+      "payload": {
+        "v": 1,
+        "title": "x",
+        "sourceType": "book",
+        "pagesTotal": 0
+      }
+    },
+    {
+      "why": "Titel fehlt",
+      "payload": {
+        "v": 1,
+        "sourceType": "book"
+      }
+    }
+  ]
+}

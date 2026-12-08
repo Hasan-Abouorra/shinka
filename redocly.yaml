@@ -1,0 +1,8 @@
+# Regeln für den OpenAPI-Vertrag (ADR 0006). Lauf: pnpm contracts:lint
+extends:
+  - recommended
+rules:
+  # Privates Projekt ohne Open-Source-Lizenz.
+  info-license: off
+  # Bisher gibt es nur die lokale Entwicklung als Server; echte Umgebungen kommen mit Schritt 2.
+  no-server-example.com: off

@@ -1,0 +1,19 @@
+{
+  "$comment": "Beispiel-Nutzlasten für event.knowledge.insight_captured.v1. Zod, Ajv und der Java-Validator müssen gleich urteilen.",
+  "valid": [
+    {
+      "v": 1,
+      "questId": "0193a5b0-7c00-7000-8000-000000000001",
+      "noteId": "0193a5b0-7c00-7000-8000-000000000002"
+    }
+  ],
+  "invalid": [
+    {
+      "why": "Notiz fehlt",
+      "payload": {
+        "v": 1,
+        "questId": "0193a5b0-7c00-7000-8000-000000000001"
+      }
+    }
+  ]
+}

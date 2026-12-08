@@ -1,0 +1,49 @@
+{
+  "$comment": "Beispiel-Nutzlasten für quest.fitness.v1. Zod, Ajv und der Java-Validator müssen gleich urteilen.",
+  "valid": [
+    {
+      "v": 1
+    },
+    {
+      "v": 1,
+      "focus": "strength",
+      "plannedDurationMinutes": 75
+    }
+  ],
+  "invalid": [
+    {
+      "why": "Unbekannter Fokus",
+      "payload": {
+        "v": 1,
+        "focus": "cardio"
+      }
+    },
+    {
+      "why": "Dauer 0",
+      "payload": {
+        "v": 1,
+        "plannedDurationMinutes": 0
+      }
+    },
+    {
+      "why": "Dauer über 600 Minuten",
+      "payload": {
+        "v": 1,
+        "plannedDurationMinutes": 601
+      }
+    },
+    {
+      "why": "Dauer als Text",
+      "payload": {
+        "v": 1,
+        "plannedDurationMinutes": "60"
+      }
+    },
+    {
+      "why": "Version als Text",
+      "payload": {
+        "v": "1"
+      }
+    }
+  ]
+}

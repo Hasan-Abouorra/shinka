@@ -1,0 +1,35 @@
+{
+  "$comment": "Beispiel-Nutzlasten für item.subquestion.v1. Zod, Ajv und der Java-Validator müssen gleich urteilen.",
+  "valid": [
+    {
+      "v": 1,
+      "text": "Welche Rolle spielte die Inflation 1923?",
+      "answered": false
+    }
+  ],
+  "invalid": [
+    {
+      "why": "Wahrheitswert als Text",
+      "payload": {
+        "v": 1,
+        "text": "x",
+        "answered": "false"
+      }
+    },
+    {
+      "why": "Beantwortet fehlt",
+      "payload": {
+        "v": 1,
+        "text": "x"
+      }
+    },
+    {
+      "why": "Leerer Text",
+      "payload": {
+        "v": 1,
+        "text": "",
+        "answered": true
+      }
+    }
+  ]
+}

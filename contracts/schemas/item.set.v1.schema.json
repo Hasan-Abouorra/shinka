@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:shinka:schema:item.set.v1",
+  "title": "item.set.v1",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "number",
+      "const": 1
+    },
+    "exercise": {
+      "type": "string",
+      "pattern": "^[^\\r\\n]{1,80}(?![\\s\\S])"
+    },
+    "reps": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+    },
+    "weightKg": {
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "rpe": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 10,
+      "multipleOf": 0.5
+    }
+  },
+  "required": [
+    "v",
+    "exercise",
+    "reps",
+    "weightKg"
+  ],
+  "additionalProperties": false
+}

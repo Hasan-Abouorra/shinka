@@ -1,0 +1,21 @@
+{
+  "$comment": "Beispiel-Nutzlasten für quest.general.v1. Zod, Ajv und der Java-Validator müssen gleich urteilen.",
+  "valid": [
+    {
+      "v": 1
+    }
+  ],
+  "invalid": [
+    {
+      "why": "Version fehlt",
+      "payload": {}
+    },
+    {
+      "why": "Unbekanntes Feld",
+      "payload": {
+        "v": 1,
+        "lens": "general"
+      }
+    }
+  ]
+}

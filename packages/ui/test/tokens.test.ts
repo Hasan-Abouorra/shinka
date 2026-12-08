@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest';
+import { COLORS, contrastRatio, WORLDS } from '../src';
+
+describe('Design-Tokens', () => {
+  it('geben jeder Welt dieselben Rollen', () => {
+    const roles = Object.keys(COLORS.yoru).sort();
+    for (const world of WORLDS) {
+      expect(Object.keys(COLORS[world]).sort()).toEqual(roles);
+    }
+  });
+
+  it.each(WORLDS)('erreichen in %s für Text mindestens 4,5:1 nach WCAG AA', (world) => {
+    const colors = COLORS[world];
+    for (const background of [colors.bg, colors.surface, colors.surface2]) {
+      expect(contrastRatio(colors.ink, background)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(colors.muted, background)).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(contrastRatio(colors.buttonText, colors.button)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('berechnet bekannte Kontraste korrekt', () => {
+    expect(contrastRatio('#000000', '#FFFFFF')).toBeCloseTo(21, 5);
+    expect(contrastRatio('#FFFFFF', '#FFFFFF')).toBeCloseTo(1, 5);
+  });
+});

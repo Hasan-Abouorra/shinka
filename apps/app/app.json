@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "SHINKA",
+    "slug": "shinka",
+    "scheme": "shinka",
+    "version": "0.1.0",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "platforms": ["ios", "android", "web"],
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": ["expo-router", "expo-status-bar"]
+  }
+}

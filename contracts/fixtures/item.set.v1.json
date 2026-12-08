@@ -1,0 +1,75 @@
+{
+  "$comment": "Beispiel-Nutzlasten für item.set.v1. Zod, Ajv und der Java-Validator müssen gleich urteilen.",
+  "valid": [
+    {
+      "v": 1,
+      "exercise": "Bankdrücken",
+      "reps": 8,
+      "weightKg": 80
+    },
+    {
+      "v": 1,
+      "exercise": "Klimmzug",
+      "reps": 10,
+      "weightKg": null,
+      "rpe": 8.5
+    }
+  ],
+  "invalid": [
+    {
+      "why": "Null Wiederholungen",
+      "payload": {
+        "v": 1,
+        "exercise": "Kniebeuge",
+        "reps": 0,
+        "weightKg": 100
+      }
+    },
+    {
+      "why": "Wiederholungen nicht ganzzahlig",
+      "payload": {
+        "v": 1,
+        "exercise": "Kniebeuge",
+        "reps": 8.5,
+        "weightKg": 100
+      }
+    },
+    {
+      "why": "Gewicht fehlt; Körpergewicht ist null, nicht leer",
+      "payload": {
+        "v": 1,
+        "exercise": "Dips",
+        "reps": 12
+      }
+    },
+    {
+      "why": "RPE nur in halben Schritten",
+      "payload": {
+        "v": 1,
+        "exercise": "Kniebeuge",
+        "reps": 5,
+        "weightKg": 120,
+        "rpe": 8.3
+      }
+    },
+    {
+      "why": "RPE über 10",
+      "payload": {
+        "v": 1,
+        "exercise": "Kniebeuge",
+        "reps": 5,
+        "weightKg": 120,
+        "rpe": 11
+      }
+    },
+    {
+      "why": "Negatives Gewicht",
+      "payload": {
+        "v": 1,
+        "exercise": "Kniebeuge",
+        "reps": 5,
+        "weightKg": -5
+      }
+    }
+  ]
+}

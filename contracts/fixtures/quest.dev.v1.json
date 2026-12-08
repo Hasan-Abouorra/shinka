@@ -1,0 +1,96 @@
+{
+  "$comment": "Beispiel-Nutzlasten für quest.dev.v1. Zod, Ajv und der Java-Validator müssen gleich urteilen.",
+  "valid": [
+    {
+      "v": 1
+    },
+    {
+      "v": 1,
+      "branch": "feature/sync-upload",
+      "pullRequestUrl": "https://github.com/example/shinka/pull/12",
+      "environment": "preview",
+      "storyPoints": 5
+    },
+    {
+      "v": 1,
+      "branch": "🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀"
+    }
+  ],
+  "invalid": [
+    {
+      "why": "Version fehlt",
+      "payload": {
+        "branch": "main"
+      }
+    },
+    {
+      "why": "Unbekannte Version",
+      "payload": {
+        "v": 2
+      }
+    },
+    {
+      "why": "Unbekanntes Feld",
+      "payload": {
+        "v": 1,
+        "owner": "hasan"
+      }
+    },
+    {
+      "why": "Leerer Branch",
+      "payload": {
+        "v": 1,
+        "branch": ""
+      }
+    },
+    {
+      "why": "Zeilenumbruch am Ende; Java-Regex würde mit $ zustimmen",
+      "payload": {
+        "v": 1,
+        "branch": "main\n"
+      }
+    },
+    {
+      "why": "201 Emojis sind 201 Zeichen, auch wenn JavaScript 402 Einheiten zählt",
+      "payload": {
+        "v": 1,
+        "branch": "🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀"
+      }
+    },
+    {
+      "why": "Nur HTTPS erlaubt",
+      "payload": {
+        "v": 1,
+        "pullRequestUrl": "http://example.com/pull/1"
+      }
+    },
+    {
+      "why": "Leerzeichen in der Adresse",
+      "payload": {
+        "v": 1,
+        "pullRequestUrl": "https://example.com/a b"
+      }
+    },
+    {
+      "why": "Story Points müssen ganzzahlig sein",
+      "payload": {
+        "v": 1,
+        "storyPoints": 2.5
+      }
+    },
+    {
+      "why": "Story Points über 100",
+      "payload": {
+        "v": 1,
+        "storyPoints": 101
+      }
+    },
+    {
+      "why": "Unbekannte Umgebung",
+      "payload": {
+        "v": 1,
+        "environment": "staging"
+      }
+    }
+  ]
+}

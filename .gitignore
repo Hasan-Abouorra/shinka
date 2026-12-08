@@ -1,0 +1,27 @@
+node_modules/
+dist/
+coverage/
+.expo/
+web-build/
+apps/app/dist/
+*.log
+.DS_Store
+
+# Java
+target/
+*.class
+.idea/
+*.iml
+
+# Lokale Umgebungen
+.env
+.env.*
+!.env.example
+
+# Expo: native Ordner entstehen beim Build (Continuous Native Generation), Typen beim Start
+apps/app/ios/
+apps/app/android/
+apps/app/expo-env.d.ts
+
+# Probedateien von tools/arch-selftest.mjs, falls ein Lauf abbricht
+**/__arch_probe*

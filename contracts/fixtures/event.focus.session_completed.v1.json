@@ -1,0 +1,32 @@
+{
+  "$comment": "Beispiel-Nutzlasten für event.focus.session_completed.v1. Zod, Ajv und der Java-Validator müssen gleich urteilen.",
+  "valid": [
+    {
+      "v": 1,
+      "questId": null,
+      "minutes": 25
+    },
+    {
+      "v": 1,
+      "questId": "0193a5b0-7c00-7000-8000-000000000001",
+      "minutes": 50
+    }
+  ],
+  "invalid": [
+    {
+      "why": "Null Minuten",
+      "payload": {
+        "v": 1,
+        "questId": null,
+        "minutes": 0
+      }
+    },
+    {
+      "why": "Quest fehlt; ohne Quest ist sie null",
+      "payload": {
+        "v": 1,
+        "minutes": 25
+      }
+    }
+  ]
+}

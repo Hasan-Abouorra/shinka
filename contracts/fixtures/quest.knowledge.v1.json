@@ -1,0 +1,42 @@
+{
+  "$comment": "Beispiel-Nutzlasten für quest.knowledge.v1. Zod, Ajv und der Java-Validator müssen gleich urteilen.",
+  "valid": [
+    {
+      "v": 1,
+      "researchQuestion": "Warum scheiterte die Weimarer Republik?"
+    },
+    {
+      "v": 1,
+      "researchQuestion": "لماذا فشلت جمهورية فايمار؟"
+    }
+  ],
+  "invalid": [
+    {
+      "why": "Forschungsfrage fehlt",
+      "payload": {
+        "v": 1
+      }
+    },
+    {
+      "why": "Leere Forschungsfrage",
+      "payload": {
+        "v": 1,
+        "researchQuestion": ""
+      }
+    },
+    {
+      "why": "Zeilenumbruch in einzeiligem Text",
+      "payload": {
+        "v": 1,
+        "researchQuestion": "Frage eins\nFrage zwei"
+      }
+    },
+    {
+      "why": "301 Zeichen",
+      "payload": {
+        "v": 1,
+        "researchQuestion": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  ]
+}

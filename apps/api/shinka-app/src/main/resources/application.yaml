@@ -1,0 +1,24 @@
+spring:
+  application:
+    name: shinka-api
+  datasource:
+    url: ${SHINKA_DB_URL:jdbc:postgresql://localhost:5432/shinka}
+    username: ${SHINKA_DB_USER:shinka}
+    password: ${SHINKA_DB_PASSWORD}
+  flyway:
+    locations: classpath:db/migration
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Öffentliche Schlüssel des Anmeldedienstes, etwa https://<projekt>.supabase.co/auth/v1/.well-known/jwks.json
+          jwk-set-uri: ${SHINKA_AUTH_JWKS_URI}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+server:
+  shutdown: graceful

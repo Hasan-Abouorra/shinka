@@ -1,0 +1,55 @@
+{
+  "$comment": "Beispiel-Nutzlasten für event.language.card_reviewed.v1. Zod, Ajv und der Java-Validator müssen gleich urteilen.",
+  "valid": [
+    {
+      "v": 1,
+      "cardId": "0193a5b0-7c00-7000-8000-000000000001",
+      "rating": 1,
+      "method": "flashcard"
+    },
+    {
+      "v": 1,
+      "cardId": "0193a5b0-7c00-7000-8000-000000000001",
+      "rating": 4,
+      "method": "typing"
+    }
+  ],
+  "invalid": [
+    {
+      "why": "Bewertung 0",
+      "payload": {
+        "v": 1,
+        "cardId": "0193a5b0-7c00-7000-8000-000000000001",
+        "rating": 0,
+        "method": "cloze"
+      }
+    },
+    {
+      "why": "Bewertung 5",
+      "payload": {
+        "v": 1,
+        "cardId": "0193a5b0-7c00-7000-8000-000000000001",
+        "rating": 5,
+        "method": "cloze"
+      }
+    },
+    {
+      "why": "Bewertung nicht ganzzahlig",
+      "payload": {
+        "v": 1,
+        "cardId": "0193a5b0-7c00-7000-8000-000000000001",
+        "rating": 2.5,
+        "method": "cloze"
+      }
+    },
+    {
+      "why": "Multiple Choice verändert den Plan nicht und ist kein Abruf",
+      "payload": {
+        "v": 1,
+        "cardId": "0193a5b0-7c00-7000-8000-000000000001",
+        "rating": 3,
+        "method": "multiple_choice"
+      }
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "$comment": "Beispiel-Nutzlasten für item.step.v1. Zod, Ajv und der Java-Validator müssen gleich urteilen.",
+  "valid": [
+    {
+      "v": 1,
+      "title": "Upload-Endpunkt bauen"
+    }
+  ],
+  "invalid": [
+    {
+      "why": "Leerer Titel",
+      "payload": {
+        "v": 1,
+        "title": ""
+      }
+    },
+    {
+      "why": "Titel fehlt",
+      "payload": {
+        "v": 1
+      }
+    },
+    {
+      "why": "Erledigt-Status gehört in die Spalte done, nicht in die Nutzlast",
+      "payload": {
+        "v": 1,
+        "title": "x",
+        "done": true
+      }
+    }
+  ]
+}
