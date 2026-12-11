@@ -15,6 +15,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Random;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -118,6 +119,16 @@ class AccountsTest {
                 new Random(4));
         assertEquals(NOW, later.requestDeletion(account.id()), "Eine Wiederholung behält den ersten Zeitpunkt");
         assertEquals(1, store.accounts.size(), "Bis zur Bereinigung entsteht kein neues Konto");
+    }
+
+    @Test
+    void legtFuerEineLoeschanfrageKeinKontoAn() {
+        assertEquals(Optional.empty(), accounts.requestDeletion(HASAN));
+        assertTrue(store.accounts.isEmpty());
+        Account account = accounts.signIn(HASAN);
+        assertEquals(Optional.of(NOW), accounts.requestDeletion(HASAN));
+        assertEquals(Optional.of(NOW), accounts.requestDeletion(HASAN), "Eine Wiederholung ändert nichts");
+        assertFalse(store.find(account.id()).orElseThrow().active());
     }
 
     @Test

@@ -57,7 +57,7 @@
                     </execution>
                 </executions>
             </plugin>
-            <!-- Integrationstests laufen gegen PostgreSQL, wenn SHINKA_TEST_JDBC_URL gesetzt ist; sonst überspringen sie. -->
+            <!-- Integrationstests laufen gegen PostgreSQL, wenn SHINKA_TEST_JDBC_URL gesetzt ist; sonst überspringen sie, in der CI schlagen sie fehl. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>

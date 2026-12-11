@@ -5,7 +5,9 @@
  *   `generated/field-groups.properties` aus den Konfliktregeln, dem Upload-Protokoll
  *   und den Feldgruppen in `@shinka/core`,
  * - `generated/stamp-examples.properties` mit Grenzfällen der Stempel-Reihenfolge,
- * - `generated/dedup-keys.properties` aus den Vorlagen der fachlichen Schlüssel.
+ * - `generated/dedup-keys.properties` aus den Vorlagen der fachlichen Schlüssel,
+ * - `generated/openapi.json` aus `openapi/shinka-api.yaml`, damit die Spring-Tests den Vertrag ohne
+ *   YAML-Bibliothek lesen.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -17,8 +19,9 @@ import {
   syncProtocolAsProperties,
 } from '@shinka/core';
 import { exportableSchemas } from '@shinka/lenses';
+import { parse } from 'yaml';
 import { toContractSchema } from './contract-schema';
-import { GENERATED_DIR, SCHEMAS_DIR, schemaFile } from './paths';
+import { CONTRACTS_DIR, GENERATED_DIR, SCHEMAS_DIR, schemaFile } from './paths';
 
 export interface GeneratedFile {
   readonly path: string;
@@ -37,7 +40,13 @@ export function generateContractFiles(): GeneratedFile[] {
     { path: join(GENERATED_DIR, 'field-groups.properties'), content: fieldGroupsAsProperties() },
     { path: join(GENERATED_DIR, 'stamp-examples.properties'), content: stampExamplesAsProperties() },
     { path: join(GENERATED_DIR, 'dedup-keys.properties'), content: dedupKeyTemplatesAsProperties() },
+    { path: join(GENERATED_DIR, 'openapi.json'), content: openApiAsJson() },
   ];
+}
+
+function openApiAsJson(): string {
+  const source = readFileSync(join(CONTRACTS_DIR, 'openapi', 'shinka-api.yaml'), 'utf8');
+  return `${JSON.stringify(parse(source), null, 2)}\n`;
 }
 
 /** Abweichungen zwischen erzeugten und vorhandenen Dateien, einschließlich verwaister Schemas. */

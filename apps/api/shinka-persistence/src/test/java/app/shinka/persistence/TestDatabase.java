@@ -19,7 +19,7 @@ import java.util.stream.Stream;
 /**
  * Eigenes Schema je Testklasse mit den echten Migrationen aus {@code db/migrations}.
  * Ohne Datenbank (weder {@code shinka.test.jdbcUrl} noch {@code SHINKA_TEST_JDBC_URL}) gibt es keins,
- * und die Tests werden übersprungen.
+ * und die Tests werden übersprungen, außer in der CI: Dort schlagen sie fehl.
  */
 final class TestDatabase {
 
@@ -35,6 +35,10 @@ final class TestDatabase {
     static Optional<TestDatabase> fromEnvironment() {
         String url = setting("shinka.test.jdbcUrl", "SHINKA_TEST_JDBC_URL");
         if (url == null || url.isBlank()) {
+            // In der CI (GitHub setzt CI=true) ist eine fehlende Datenbank ein Fehler, kein stilles Überspringen.
+            if ("true".equalsIgnoreCase(System.getenv("CI"))) {
+                throw new IllegalStateException("In der CI muss SHINKA_TEST_JDBC_URL gesetzt sein");
+            }
             return Optional.empty();
         }
         Properties credentials = new Properties();

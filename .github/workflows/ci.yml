@@ -33,7 +33,7 @@ jobs:
           EXPO_NO_TELEMETRY: 1
 
   java:
-    name: Backend mit Schema-Parität, ArchUnit und Datenbankzugriff
+    name: Backend mit Schema-Parität, ArchUnit, Datenbankzugriff und HTTP-Tests
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
@@ -51,7 +51,9 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      # Die Integrationstests in shinka-persistence legen je Testklasse ein eigenes Schema an.
+      # Die Integrationstests in shinka-persistence legen je Testklasse ein eigenes Schema an, die HTTP-Tests
+      # in shinka-app je Lauf eines, in das Flyway beim Start migriert. Fehlt die Datenbank, schlagen beide
+      # in der CI fehl, statt still zu überspringen.
       SHINKA_TEST_JDBC_URL: jdbc:postgresql://localhost:5432/shinka
       SHINKA_TEST_DB_USER: shinka
       SHINKA_TEST_DB_PASSWORD: shinka-ci
@@ -63,6 +65,14 @@ jobs:
           java-version: 25
           cache: maven
       - run: mvn -B -ntp -f apps/api/pom.xml verify
+      - name: Kein Test darf übersprungen worden sein
+        run: |
+          skipped=$(grep -ho 'skipped="[0-9]*"' apps/api/*/target/surefire-reports/TEST-*.xml | grep -v 'skipped="0"' || true)
+          if [ -n "$skipped" ]; then
+            echo "::error::Übersprungene Tests: $skipped"
+            exit 1
+          fi
+          echo "Ausgeführte Testklassen: $(ls apps/api/*/target/surefire-reports/TEST-*.xml | wc -l)"
 
   database:
     name: Migrationen und Zusagen der Datenbank

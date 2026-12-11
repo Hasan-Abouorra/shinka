@@ -58,6 +58,14 @@ class ArchitectureTest {
     }
 
     @Test
+    void nurDieKonfigurationKenntDieJdbcAdapter() {
+        noClasses().that().resideInAPackage("app.shinka.api..").and().resideOutsideOfPackage("app.shinka.api.config..")
+                .should().dependOnClassesThat().resideInAPackage("app.shinka.persistence..")
+                .because("Controller und Dienste arbeiten mit den Ports der Domäne (ADR 0016)")
+                .check(classes);
+    }
+
+    @Test
     void anwendungspaketeHabenKeineZyklen() {
         slices().matching("app.shinka.api.(*)..").should().beFreeOfCycles().check(classes);
     }

@@ -66,4 +66,12 @@ public final class Accounts {
         devices.revokeAll(userId, DeviceRegistry.RevokeReason.ACCOUNT_DELETED);
         return requestedAt;
     }
+
+    /**
+     * Löschanfrage zur Anmeldung, ohne vorher ein Konto anzulegen. Leer, wenn es kein Konto gibt: Es ist
+     * schon gelöscht oder wurde nie angelegt. Wiederholungen liefern den ersten Zeitpunkt.
+     */
+    public Optional<Instant> requestDeletion(Identity identity) {
+        return store.findByIdentity(identity).map(account -> requestDeletion(account.id()));
+    }
 }

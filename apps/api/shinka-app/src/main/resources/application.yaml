@@ -11,16 +11,38 @@ spring:
         logServerErrorDetail: false
   flyway:
     locations: classpath:db/migration
-  security:
-    oauth2:
-      resourceserver:
-        jwt:
-          # Öffentliche Schlüssel des Anmeldedienstes, etwa https://<projekt>.supabase.co/auth/v1/.well-known/jwks.json
-          jwk-set-uri: ${SHINKA_AUTH_JWKS_URI}
-          # Nur Tokens dieses Anmeldedienstes (iss) für angemeldete Nutzer (aud), ADR 0002.
-          # Mit jwk-set-uri fragt die API den Anmeldedienst beim Start nicht ab, prüft iss aber trotzdem.
-          issuer-uri: ${SHINKA_AUTH_ISSUER}
-          audiences: ${SHINKA_AUTH_AUDIENCE:authenticated}
+
+shinka:
+  auth:
+    # Öffentliche Schlüssel des Anmeldedienstes, etwa https://<projekt>.supabase.co/auth/v1/.well-known/jwks.json.
+    # Geholt werden sie mit dem ersten Token, nicht beim Start (ADR 0002).
+    jwks-uri: ${SHINKA_AUTH_JWKS_URI}
+    # Nur Tokens dieses Anmeldedienstes (iss) für angemeldete Nutzer (aud), ADR 0002.
+    issuer: ${SHINKA_AUTH_ISSUER}
+    audience: ${SHINKA_AUTH_AUDIENCE:authenticated}
+    # Neue Supabase-Projekte signieren mit ES256, ältere wahlweise mit RS256. Symmetrische Verfahren sind ausgeschlossen.
+    algorithms: ${SHINKA_AUTH_ALGORITHMS:ES256,RS256}
+  supabase:
+    # Secret Key (sb_secret_…) für die Admin-API: prüft vor dem Anlegen eines Kontos, ob es den Nutzer noch gibt,
+    # und löscht ihn mit dem Konto (ADR 0017). Nur in der Umgebung, nie in Dateien.
+    secret-key: ${SHINKA_SUPABASE_SECRET_KEY}
+  sync:
+    # Zielgruppe der Sync-Tokens: die URL der PowerSync-Instanz. Aussteller: die öffentliche URL dieser API.
+    audience: ${SHINKA_SYNC_AUDIENCE}
+    issuer: ${SHINKA_SYNC_ISSUER}
+    # Privater Schlüssel als JWK (EC P-256 mit kid); erzeugen mit: node tools/generate-sync-key.mjs
+    signing-key: ${SHINKA_SYNC_SIGNING_KEY}
+    # Beim Schlüsselwechsel: weitere öffentliche Schlüssel als JWK Set, die das JWKS mit veröffentlicht.
+    additional-public-keys: ${SHINKA_SYNC_ADDITIONAL_PUBLIC_KEYS:}
+    # Höchstens 60 Minuten (ADR 0002). Kürzer heißt: Ein abgemeldetes Gerät lädt höchstens so lange noch herunter.
+    token-lifetime: ${SHINKA_SYNC_TOKEN_LIFETIME:PT15M}
+  accounts:
+    # Frist zwischen Löschanfrage und endgültiger Löschung. Ohne Widerrufsmöglichkeit gibt es keinen Grund zu warten.
+    deletion-grace: ${SHINKA_ACCOUNT_DELETION_GRACE:PT0S}
+    purge-batch-size: 50
+  maintenance:
+    # Spring-Cron mit Sekunden, in UTC; "-" schaltet die Wartungsaufgaben ab.
+    cron: ${SHINKA_MAINTENANCE_CRON:0 */15 * * * *}
 
 management:
   endpoints:

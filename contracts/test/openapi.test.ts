@@ -64,4 +64,38 @@ describe('OpenAPI-Vertrag', () => {
   it('liefert die Serverzeit für die Uhrkorrektur der App', () => {
     expect(schemas.SyncToken?.required).toContain('serverTime');
   });
+
+  it('verlangt außer für die öffentlichen Schlüssel überall eine Anmeldung', () => {
+    const paths = spec.paths as Record<string, Record<string, Json>>;
+    for (const [path, methods] of Object.entries(paths)) {
+      for (const [method, operation] of Object.entries(methods)) {
+        const responses = Object.keys(operation.responses as Json);
+        if (path === '/.well-known/jwks.json') {
+          expect(operation.security, `${method} ${path}`).toEqual([]);
+        } else {
+          expect(operation.security, `${method} ${path}`).toBeUndefined();
+          expect(responses, `${method} ${path}`).toContain('401');
+        }
+      }
+    }
+  });
+
+  it('meldet gesperrte Konten überall dort, wo synchronisiert, exportiert oder verwaltet wird', () => {
+    const paths = spec.paths as Record<string, Record<string, Json>>;
+    const guarded = Object.entries(paths).flatMap(([path, methods]) =>
+      Object.entries(methods)
+        .filter(() => path.startsWith('/v1/sync/') || path.startsWith('/v1/devices') || path === '/v1/account/export')
+        .map(([method, operation]) => [`${method} ${path}`, Object.keys(operation.responses as Json)] as const),
+    );
+    expect(guarded.length).toBeGreaterThan(0);
+    for (const [name, responses] of guarded) {
+      expect(responses, name).toContain('403');
+      expect(responses, name).toContain('503');
+    }
+  });
+
+  it('beschreibt den Export so, wie der Server ihn schreibt', () => {
+    expect(schemas.AccountExport?.required).toEqual(['format', 'version', 'exportedAt', 'userId', 'tables']);
+    expect(property('AccountExport', 'format').enum).toEqual(['shinka-export']);
+  });
 });

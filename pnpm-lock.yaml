@@ -99,6 +99,9 @@ importers:
       '@shinka/lenses':
         specifier: workspace:*
         version: link:../packages/lenses
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -106,9 +109,6 @@ importers:
       ajv:
         specifier: 8.20.0
         version: 8.20.0
-      yaml:
-        specifier: 2.9.1
-        version: 2.9.1
 
   packages/core: {}
 

@@ -4,9 +4,13 @@ info:
   version: 0.1.0
   summary: Schreib-API des Backends. Geräte lesen über PowerSync und schreiben nur hier.
   description: |
-    Entwurf aus der Vorbereitung des MVP. Die Endpunkte entstehen in Roadmap-Schritt 2.
+    Vertrag der API aus Roadmap-Schritt 2. Spring-Tests gleichen Endpunkte und Antworten damit ab.
 
-    - Alle Anfragen tragen das Token des Anmeldedienstes; die API ordnet es einer eigenen Nutzer-ID zu (E2).
+    - Alle Anfragen außer `/.well-known/jwks.json` tragen das Token des Anmeldedienstes; die API ordnet es
+      einer eigenen Nutzer-ID zu (E2). Die Nutzer-ID kommt nie aus der Anfrage.
+    - Das Konto entsteht beim ersten Aufruf, nur wenn der Anmeldedienst den Nutzer noch kennt (ADR 0017).
+      Jeder Endpunkt mit Anmeldung kann deshalb beim ersten Kontakt `503` liefern.
+    - Nach einer Löschanfrage ist das Konto gesperrt (`403`), bis die Wartungsaufgabe es endgültig löscht.
     - Der Upload ist idempotent: Eine wiederholte Anfrage ändert nichts mehr (R1).
     - Einfache Felder werden je Feld oder Feldgruppe nach Stempel zusammengeführt (E9, ADR 0011).
     - Gelöschte Zeilen hinterlassen Löschvermerke; nur `/v1/sync/restore` holt sie zurück (E13, ADR 0015).
@@ -25,7 +29,10 @@ paths:
         Übernimmt eine Reihe von Operationen in einer Transaktion. Jede Operation bekommt
         ein eigenes Ergebnis. Abgelehnte Operationen brechen die Anfrage nicht ab, damit
         die Upload-Queue nicht hängen bleibt; ihr Grund landet in `upload_errors`.
+        Verstößt die Anfrage selbst gegen diesen Vertrag, kommt `400`.
         Stempel, die mehr als 5 Minuten nach der Serverzeit liegen, setzt der Server auf die Serverzeit.
+        Er ändert dabei nur den Stempel, hält die Korrektur fest und nennt sie im Ergebnis; ein wiederholter
+        Upload ergibt denselben Stand (E9-Auflage).
       requestBody:
         required: true
         content:
@@ -43,8 +50,12 @@ paths:
           $ref: '#/components/responses/Problem'
         '401':
           $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/AccountLocked'
         '409':
           $ref: '#/components/responses/DeviceRevoked'
+        '503':
+          $ref: '#/components/responses/Problem'
   /v1/sync/restore:
     post:
       operationId: restoreRows
@@ -70,8 +81,12 @@ paths:
           $ref: '#/components/responses/Problem'
         '401':
           $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/AccountLocked'
         '409':
           $ref: '#/components/responses/DeviceRevoked'
+        '503':
+          $ref: '#/components/responses/Problem'
   /v1/sync/token:
     post:
       operationId: issueSyncToken
@@ -95,45 +110,171 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SyncToken'
+        '400':
+          $ref: '#/components/responses/Problem'
         '401':
           $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/AccountLocked'
         '409':
           $ref: '#/components/responses/DeviceRevoked'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/account:
+    post:
+      operationId: signIn
+      summary: Konto zur Anmeldung holen oder beim ersten Mal anlegen
+      description: |
+        Wiederholungen und gleichzeitige Aufrufe ergeben dasselbe Konto. Angelegt wird nur, wenn der
+        Anmeldedienst den Nutzer noch kennt: Ein Token aus der Zeit vor einer Kontolöschung bringt kein
+        Konto zurück (`401`). Ein gesperrtes Konto antwortet hier mit seinem Status.
+      responses:
+        '200':
+          description: Das Konto zur Anmeldung.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteAccount
+      summary: Löschung des Kontos mit allen Daten anfragen
+      description: |
+        Das Konto ist sofort gesperrt, alle Geräte sind abgemeldet. Nach `purgeAfter` löscht die
+        Wartungsaufgabe die Identität beim Anmeldedienst und danach Konto und alle Daten (E7, ADR 0017).
+        Eine Wiederholung liefert denselben Zeitpunkt; ohne Konto kommt `404`.
+      responses:
+        '202':
+          description: Löschung angenommen.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountDeletion'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
   /v1/account/export:
     get:
       operationId: exportAccount
       summary: Alle eigenen Daten exportieren
-      description: Liefert alle Daten des angemeldeten Nutzers als JSON (DSGVO Art. 20).
+      description: |
+        Alle Daten des Kontos als JSON-Datei (DSGVO Art. 15 und 20): jede Tabelle mit eigenen Zeilen,
+        jede Zeile genau einmal, keine Zeile eines anderen Kontos. Wiederholte Exporte liefern dieselben Daten.
       responses:
         '200':
-          description: Export aller Tabellen des Nutzers.
+          description: Export aller Tabellen des Kontos.
+          headers:
+            Content-Disposition:
+              description: '`attachment; filename="shinka-export-<Datum>.json"`'
+              schema:
+                type: string
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties:
-                  type: array
-                  items:
-                    type: object
+                $ref: '#/components/schemas/AccountExport'
         '401':
           $ref: '#/components/responses/Problem'
-  /v1/account:
-    delete:
-      operationId: deleteAccount
-      summary: Konto und alle zugehörigen Daten löschen
-      description: Löscht Konto, Identitäten und alle Nutzerdaten; auch über die Lösch-Webseite erreichbar (E7).
+        '403':
+          $ref: '#/components/responses/AccountLocked'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/devices:
+    get:
+      operationId: listDevices
+      summary: Eigene Geräte mit Zustand und Ablauf
+      description: |
+        Ein Gerät läuft 180 Tage nach dem letzten Kontakt ab; ab 150 Tagen steht es auf `EXPIRING` (E13).
+        Abgemeldete Geräte bleiben mit Grund sichtbar.
       responses:
-        '202':
-          description: Löschung angenommen.
+        '200':
+          description: Alle Geräte des Kontos, zuletzt aktive zuerst.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Device'
         '401':
           $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/AccountLocked'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/devices/{deviceId}:
+    delete:
+      operationId: removeDevice
+      summary: Ein eigenes Gerät entfernen
+      description: Etwa ein verlorenes Gerät. Es kann danach nichts mehr hochladen. Wiederholungen ändern nichts.
+      parameters:
+        - $ref: '#/components/parameters/DeviceIdPath'
+      responses:
+        '204':
+          description: Gerät entfernt.
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/AccountLocked'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/devices/{deviceId}/sign-out:
+    post:
+      operationId: signOutDevice
+      summary: Dieses Gerät abmelden
+      description: |
+        Die App sichert vorher, was noch nicht übertragen ist, und bietet den Export an (E10, E13-Auflage).
+        Wiederholungen ändern nichts.
+      parameters:
+        - $ref: '#/components/parameters/DeviceIdPath'
+      responses:
+        '204':
+          description: Gerät abgemeldet.
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/AccountLocked'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /.well-known/jwks.json:
+    get:
+      operationId: getSyncJwks
+      summary: Öffentliche Schlüssel der Sync-Tokens
+      description: PowerSync prüft die Sync-Tokens damit (ADR 0002). Ohne Anmeldung, nie mit privatem Teil.
+      security: []
+      responses:
+        '200':
+          description: JWK Set mit einem oder, beim Schlüsselwechsel, mehreren Schlüsseln.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JwkSet'
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
+  parameters:
+    DeviceIdPath:
+      name: deviceId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/DeviceId'
   responses:
+    AccountLocked:
+      description: Für das Konto liegt eine Löschanfrage vor; es kann nichts mehr synchronisieren oder exportieren.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     Problem:
       description: Fehler nach RFC 9457.
       content:
@@ -142,8 +283,9 @@ components:
             $ref: '#/components/schemas/Problem'
     DeviceRevoked:
       description: |
-        Das Gerät ist abgemeldet oder ausgemustert. Es löscht seine lokalen Daten, meldet sich
-        mit einer neuen Geräte-ID an und lädt alles neu (E10, E13).
+        Das Gerät ist abgemeldet oder nach 180 Tagen ohne Kontakt abgelaufen. Es sichert noch nicht
+        übertragene Änderungen, löscht seine übrigen lokalen Daten, meldet sich mit einer neuen Geräte-ID
+        an und lädt alles neu (E10, E13). Alte Uploads der vorherigen Generation lehnt der Server ab.
       content:
         application/problem+json:
           schema:
@@ -236,6 +378,94 @@ components:
           type: string
           format: date-time
           description: Uhrzeit des Servers; die App gleicht damit ihre Uhr für Stempel ab.
+    Account:
+      type: object
+      additionalProperties: false
+      required: [userId, status]
+      properties:
+        userId:
+          type: string
+          format: uuid
+          description: Eigene Nutzer-ID, nie die Kennung des Anmeldedienstes.
+        status:
+          type: string
+          enum: [active, deletion_requested]
+    AccountDeletion:
+      type: object
+      additionalProperties: false
+      required: [status, requestedAt, purgeAfter]
+      properties:
+        status:
+          type: string
+          enum: [deletion_requested]
+        requestedAt:
+          type: string
+          format: date-time
+        purgeAfter:
+          type: string
+          format: date-time
+          description: Ab dann löscht die Wartungsaufgabe endgültig.
+    AccountExport:
+      type: object
+      additionalProperties: false
+      required: [format, version, exportedAt, userId, tables]
+      properties:
+        format:
+          type: string
+          enum: [shinka-export]
+        version:
+          type: integer
+          enum: [1]
+        exportedAt:
+          type: string
+          format: date-time
+        userId:
+          type: string
+          format: uuid
+        tables:
+          type: object
+          description: Je Tabelle mit eigenen Zeilen ein Array, auch leer; die Zeilen in fester Reihenfolge.
+          additionalProperties:
+            type: array
+            items:
+              type: object
+    Device:
+      type: object
+      additionalProperties: false
+      required: [deviceId, state, lastSeenAt]
+      properties:
+        deviceId:
+          $ref: '#/components/schemas/DeviceId'
+        state:
+          type: string
+          enum: [ACTIVE, EXPIRING, REVOKED]
+        lastSeenAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          description: Nur bei nicht abgemeldeten Geräten; 180 Tage nach dem letzten Kontakt.
+        revokeReason:
+          type: string
+          enum: [SIGNED_OUT, REMOVED, INACTIVE, ACCOUNT_DELETED]
+    JwkSet:
+      type: object
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [kty, kid, alg]
+            properties:
+              kty:
+                type: string
+              kid:
+                type: string
+              alg:
+                type: string
     Problem:
       type: object
       properties:
