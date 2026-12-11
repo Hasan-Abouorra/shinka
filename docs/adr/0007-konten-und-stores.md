@@ -14,4 +14,4 @@
 - OpenAPI: `GET /v1/account/export` und `DELETE /v1/account`
 - `users.status` und `users.deletion_requested_at` für eine Löschanfrage
 - Alle Tabellen hängen mit `ON DELETE CASCADE` am Konto; `db/tests/v1_invariants.sql` prüft, dass eine Löschung alle eigenen und keine fremden Daten entfernt
-- Die Endpunkte selbst folgen mit Roadmap-Schritt 2
+- Seit Roadmap-Schritt 2 umgesetzt, mit Kontolöschung über die Wartungsaufgabe (ADR 0017). Vokabeln als CSV folgen mit den Vokabeltabellen; die Webseite zur Löschung folgt mit dem Store-Start

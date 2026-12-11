@@ -72,7 +72,7 @@ jobs:
             echo "::error::Übersprungene Tests: $skipped"
             exit 1
           fi
-          echo "Ausgeführte Testklassen: $(ls apps/api/*/target/surefire-reports/TEST-*.xml | wc -l)"
+          echo "Ausgeführte Testklassen: $(find apps/api -path '*/target/surefire-reports/TEST-*.xml' | wc -l)"
 
   database:
     name: Migrationen und Zusagen der Datenbank

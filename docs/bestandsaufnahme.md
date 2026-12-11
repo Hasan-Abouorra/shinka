@@ -1,6 +1,6 @@
 # Technische Bestandsaufnahme
 
-- Stand: 8. Dezember 2026, Branch `schritt-1-bestandsaufnahme`
+- Stand: 8. Dezember 2026, ergänzt am 11. Dezember 2026 (Abschnitte 13 und 14), Branch `schritt-1-bestandsaufnahme`
 - Grundlage: der Code in diesem Repository und die tatsächlich ausgeführten Prüfungen, nicht die Beschreibungen im Konzept
 
 ## 1. Was es gibt
@@ -92,6 +92,8 @@ Jetzt behoben:
 
 Offen: Der Datenbank-Adapter muss jede Abfrage auf `user_id` beschränken (Vertrag im Port `RowStore`, Test in Schritt 2). Row Level Security als zweite Sperre, Begrenzung der Anfragen und ein Prüfprotokoll fehlen. Sync Streams müssen nach der Nutzer-ID aus dem eigenen Sync-Token filtern (Schritt 3). `upload_errors` speichert abgelehnte Daten und braucht eine Löschfrist (R3).
 
+Stand 11. Dezember (Abschnitt 14): Jede Anweisung der Adapter filtert nach `user_id`; Tests gegen PostgreSQL und über HTTP versuchen fremde IDs und scheitern wie erwartet. Die Prüfung der Tokens hatte eine Lücke: Spring Boot nimmt ohne weitere Einstellung nur RS256 an, Supabase signiert neue Projekte mit ES256. Ein eigener Decoder erlaubt ES256 und RS256 und prüft `iss`, `aud` und `sub`. Weiter offen: Row Level Security, Begrenzung der Anfragen, Prüfprotokoll, Löschfrist für `upload_errors`.
+
 ### 2.6 Lange Offline-Nutzung
 
 - Die Queue wächst beliebig; die App lädt in Paketen bis 500 Operationen hoch.
@@ -121,11 +123,15 @@ Offen: Ein Abgleich von OpenAPI und Java-Klassen fehlt, weil es diese Klassen er
 
 Das Modul wurde nie gebaut. Wahrscheinliche Fehlerquellen sind Namen von Startern und Bibliotheken in Spring Boot 4.2 und die API des JSON-Schema-Validators. Es fehlen: Controller, Adapter für die Ports `RowStore`, `EventStore` und `UploadErrorLog`, Transaktionen, Zuordnung der Identitäten, Ausgabe der Sync-Tokens und Tests mit Testcontainers.
 
+Stand 11. Dezember (Abschnitt 14): Controller, Transaktionen, Zuordnung der Identitäten, Sync-Tokens und Wartungsaufgaben sind geschrieben, die Adapter verdrahtet. Statt Testcontainers laufen die HTTP-Tests gegen die PostgreSQL der CI. Gebaut wurde das Modul weiterhin nie; lokal ist es nur gegen nachgebildete Schnittstellen übersetzt.
+
 ## 6. Qualität und Aussagekraft der Tests
 
 Stark: der feste Testsatz der Typerkennung, Paritätstests auf gemeinsamen Dateien, SQL-Prüfungen gegen echtes PostgreSQL, die Selbstprobe der Architekturregeln und Gegenproben. Absichtlich eingebaute Fehler wurden jeweils erkannt, etwa eine gelockerte Entscheidungsregel der Typerkennung (5 Tests schlagen an) oder die alte Migration ohne Besitzbindung.
 
 Schwach: Die Upload-Verarbeitung läuft nur gegen Fakes im Speicher. Es gibt keine Integrationstests für Spring mit Datenbank, keine UI-Tests, keine Zwei-Geräte-Tests und kein Maß für die Abdeckung.
+
+Stand 11. Dezember: Die Upload-Verarbeitung läuft zusätzlich gegen PostgreSQL (Abschnitt 12), und es gibt HTTP-Tests der Spring-Anwendung mit Datenbank (Abschnitt 14), die erst in der CI laufen. Weiter fehlen UI-Tests, Zwei-Geräte-Tests in der App und ein Maß für die Abdeckung.
 
 ## 7. Expo-Projekt und Plattformen
 
@@ -143,13 +149,12 @@ Alle fünf am 8. Dezember 2026 entschieden; Umsetzung und Prüfung in Abschnitt 
 
 ## 9. Offene Aufgaben, nach Priorität
 
-Erledigt: Typerkennung und FSRS mit Tests; die Entscheidungen E9 bis E13 (Abschnitt 11).
+Erledigt: Typerkennung und FSRS mit Tests; die Entscheidungen E9 bis E13 mit Auflagen (Abschnitte 11 und 13); Roadmap-Schritt 2 (Abschnitte 12 und 14).
 
-1. CI zum ersten Mal ausführen und Spring-Modul, Java-Parität und ArchUnit grün bekommen. Blockiert, bis das Repository auf GitHub liegt.
-2. Schritt 2: Spring verdrahtet die Adapter aus `shinka-persistence` (Abschnitt 12) und bekommt die Endpunkte für Upload, Wiederherstellung und Sync-Token.
-3. Schritt 2: Konten (Zuordnung der Anmeldung zur eigenen Nutzer-ID), Export und Kontolöschung.
-4. Schritt 2: `purge_tombstones` und `retire_inactive_devices` als geplante Aufgaben; Endpunkt zum Abmelden eines Geräts; Test der Cache-Header.
-5. Schritt 3: Upload-Adapter der App nach `sync/README.md`, Uhrkorrektur mit der Serverzeit, Löschadapter für jeden Eintrag in `LOCAL_DATA`.
+1. CI zum ersten Mal ausführen und den Spring-Teil grün bekommen: Maven-Build, HTTP-Tests, Vertragstest, Java-Parität und ArchUnit. Blockiert, bis das Repository auf GitHub liegt.
+2. Test der Cache-Header über HTTP; Löschfrist für `upload_errors`; Begrenzung der Anfragen.
+3. Schritt 3: Upload-Adapter der App nach `sync/README.md`, Uhrkorrektur mit der Serverzeit, Löschadapter für jeden Eintrag in `LOCAL_DATA` samt Rettungspaket, Umgang mit `401`, `403` und `409`, Sync Streams mit Filter auf die Nutzer-ID.
+4. Offene Fragen zur Kontolöschung (ADR 0017): Widerruf einer Löschanfrage, erneute Anmeldung vor der Löschung, Push für die Warnung an ein inaktives Gerät.
 
 ## Quellen
 
@@ -213,6 +218,8 @@ Keine Prüfung wurde entfernt oder abgeschwächt.
 - Uhren, die mehr als 5 Minuten vorgehen, begrenzt der Server auf seine Zeit. Für sie hängt das Ergebnis vom Ankunftszeitpunkt ab (ADR 0011).
 - Ein Gerät, das sich nach über 180 Tagen wieder meldet, verliert seine noch nicht übertragenen Änderungen (ADR 0015).
 
+Beide Grenzen sind seit den Auflagen vom 8. Dezember aufgehoben (Abschnitt 13).
+
 ### Weiterhin nicht lokal prüfbar
 
 Spring-Modul, Java-Parität der Nutzlasten (jetzt mit drei neuen Schemas), ArchUnit und der Maven-Build laufen erst in der CI.
@@ -229,4 +236,55 @@ Geprüft am 8. Dezember 2026. Spring Boot lässt sich in dieser Umgebung nicht b
 | Sicherheit | Spaltennamen nur aus dem Schema; ein Versuch, SQL über einen Spaltennamen einzuschleusen, wird abgelehnt und erreicht die Datenbank nicht. Gründe ohne Inhalte, `logServerErrorDetail` aus. |
 | CI | Der Java-Job bekommt eine eigene PostgreSQL 17; `actionlint` ohne Befund. Maven-POMs sind gültiges XML, gebaut werden sie erst in der CI. |
 
-Noch nicht verdrahtet: `shinka-app` hängt noch nicht von `shinka-persistence` ab. Das folgt mit den Endpunkten.
+Noch nicht verdrahtet: `shinka-app` hängt noch nicht von `shinka-persistence` ab. Das folgt mit den Endpunkten (erledigt, Abschnitt 14).
+
+## 13. Auflagen zu E9 und E13
+
+Freigegeben am 8. Dezember 2026 mit Auflagen, umgesetzt am selben Tag (ADR 0011, 0012, 0015).
+
+| Auflage | Umsetzung | Geprüft durch |
+| --- | --- | --- |
+| E9: Der Server korrigiert nur den Zeitstempel, protokolliert es und liefert bei Wiederholungen dasselbe Ergebnis | `stamp_corrections`: Derselbe ursprüngliche Stempel bekommt immer dieselbe Korrektur, die Korrekturen eines Geräts steigen streng an, das Ergebnis nennt die Korrektur | `FieldMergeTest`, `FieldStampTest`, `PostgresUploadTest` |
+| E9: Fünf-Minuten-Grenze, Geräte-ID als zweites Kriterium, Stempel im erlaubten Bereich bleiben unverändert | Unverändert aus E9 übernommen | `FieldStampTest`, Grenzfälle in `contracts/generated/stamp-examples.properties` |
+| E13: Warnung nach 150 Tagen, Ablauf nach 180 Tagen, vollständiger Neuabgleich | `mark_expiring_devices`, Ausmusterung, neue Geräte-ID; seit Abschnitt 14 auch ohne Wartungsaufgabe durchgesetzt | `DeviceGenerationTest`, `db/tests/v1_sync.sql`, `SyncApiTest` |
+| E13: Alte Uploads der vorherigen Gerätegeneration bringen nichts zurück | Anfragen mit der alten Geräte-ID scheitern (`409`); Änderungen mit Stempeln abgemeldeter Geräte werden auch unter neuer ID abgelehnt | `DeviceGenerationTest`, `PostgresUploadTest` |
+| E13: Nicht übertragene Änderungen werden nicht stillschweigend gelöscht | Löschplan im Kern mit Rettungspaket: beim Abmelden Export anbieten, bei einem abgelaufenen Gerät aufbewahren und nach dem Neuabgleich zur Übernahme anbieten | `local-data.test.ts` |
+| E13: Löschvermerke erst entfernen, wenn kein gültiges Gerät sie braucht | Unverändert aus E13 | `db/tests/v1_sync.sql` |
+
+### Bestehender Test, der fachlich geändert wurde
+
+`local-data.test.ts`: Der Test „löscht bei jedem Anlass alle lokalen Daten“ verlangte, dass auch ein abgelaufenes Gerät alles löscht. Die Auflage zu E13 verlangt das Gegenteil für nicht übertragene Änderungen. Der Test ist deshalb aufgeteilt: Beim Abmelden und Kontowechsel wird weiterhin alles gelöscht, bei einem abgelaufenen Gerät alles außer dem Rettungspaket, und ein neuer Test verlangt, dass Änderungen nie ohne Angebot verloren gehen. Das ist eine Änderung der Vorgabe, keine Abschwächung.
+
+## 14. Roadmap-Schritt 2, zweiter Teil: Konten, Anmeldung, Geräte, Export, Kontolöschung, Spring
+
+Geprüft am 11. Dezember 2026. Entscheidungen in ADR 0017.
+
+| Bereich | Ergebnis | Wo geprüft |
+| --- | --- | --- |
+| Konten | Eigene Nutzer-ID nur aus dem geprüften Token; gleichzeitige erste Anmeldungen ergeben ein Konto; ein Konto entsteht nur, wenn der Anmeldedienst den Nutzer noch kennt | Domäne, PostgreSQL mit zwei Verbindungen; über HTTP mit acht parallelen Anfragen in der CI |
+| Anmeldung | Eigener Decoder für ES256 und RS256 mit `iss`, `aud`, `sub`; Sync-Tokens mit ES256, `kid` und öffentlichem JWKS | Tests über HTTP mit fremdem Aussteller, fremder Zielgruppe, fremdem Schlüssel, abgelaufenem Token, HS256 und Sync-Token als Anmeldung (CI) |
+| Geräte | Liste, Entfernen und Abmelden nur eigener Geräte; die 180-Tage-Regel gilt bei jedem Kontakt und Upload, auch ohne Wartungsaufgabe | `db/tests/v1_sync.sql`, PostgreSQL, HTTP (CI) |
+| Export | Jede Tabelle mit `user_id`, jede Zeile genau einmal, keine fremden Daten, wiederholbar, als Datei | PostgreSQL; HTTP mit Abgleich gegen den Vertrag (CI) |
+| Kontolöschung | Sofort gesperrt, alle Geräte abgemeldet; Wartungsaufgabe löscht erst beim Anmeldedienst, dann alles per Kaskade; ein altes Token bringt nichts zurück | Domäne, PostgreSQL über alle Tabellen, `db/tests/v1_accounts.sql`, HTTP (CI) |
+| Spring | Controller, Transaktionen, Fehler als Problem Details, Wartungsaufgaben mit Advisory-Sperre | Gegen nachgebildete Schnittstellen übersetzt; ausgeführt nur in der CI |
+| Vertrag | OpenAPI um alle Endpunkte ergänzt, Exportformat korrigiert; ein Test vergleicht die Endpunkte von Spring mit dem Vertrag | TypeScript lokal, Java in der CI |
+
+### Lücken, die dabei gefunden und geschlossen wurden
+
+- Die 180-Tage-Regel hing am Lauf der Wartungsaufgabe. Ein Gerät, das sich nach 200 Tagen vor dem nächsten Lauf meldete, wäre wieder in den Sync gekommen. Jetzt prüfen Token-Abruf und Upload selbst (`device_is_revoked`), und die Ausmusterung bleibt gespeichert, auch wenn die Anfrage mit `409` endet.
+- Ein Token aus der Zeit vor einer Kontolöschung hätte bis zu seinem Ablauf ein neues, leeres Konto anlegen können. Jetzt fragt die API vor dem Anlegen beim Anmeldedienst nach.
+- Die Konfiguration der Token-Prüfung hätte Tokens neuer Supabase-Projekte abgewiesen (nur RS256).
+- Der Entwurf des Exportformats im OpenAPI-Vertrag passte nicht zum tatsächlichen Export.
+
+### Bestehende Tests, die angepasst wurden
+
+Keine Prüfung wurde entfernt oder abgeschwächt. `AccountsTest` und `PostgresAccountsTest` bekommen einen nachgebildeten Anmeldedienst statt einer Liste, weil der Port nun zwei Aufrufe hat; die Erwartungen sind unverändert. Die Tests des Datenbankzugriffs schlagen in der CI fehl, statt übersprungen zu werden, wenn die Datenbank fehlt.
+
+### Aussagekraft
+
+Absichtlich eingebaute Fehler, alle erkannt: Kontakt ohne Ablaufprüfung, Ablauf ohne Ausmusterung, Ablauf erst nach 190 Tagen, Konto ohne Rückfrage beim Anmeldedienst, Löschanfrage legt ein Konto an, Secret Key als Bearer, schon gelöschter Nutzer als Fehler, Anfrage für einen fremden Anmeldedienst, weiche statt endgültiger Löschung, fehlende Kaskade einer Tabelle.
+
+### Nicht lokal prüfbar
+
+Maven Central ist in dieser Umgebung gesperrt. Der Spring-Teil ist deshalb nur gegen nachgebildete Schnittstellen übersetzt, deren Signaturen mit der Dokumentation von Spring Boot 4.2, Spring Security 7.2 und Nimbus abgeglichen wurden. Ob Spring den Kontext startet, Flyway in das Testschema migriert und die 21 HTTP-Tests grün sind, zeigt erst der erste CI-Lauf. Vokabeln als CSV gibt es noch nicht, weil es die Vokabeltabellen noch nicht gibt; der JSON-Export erfasst sie automatisch, sobald sie kommen.
+

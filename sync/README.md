@@ -6,7 +6,7 @@ Was dann gilt:
 
 - Jedes Gerät erhält nur Zeilen mit der eigenen `user_id` (ADR 0005).
 - Wie jede Tabelle synchronisiert wird, steht in `contracts/generated/sync-policies.properties`. Tabellen mit `local-only`, etwa der FSRS-Kartenzustand, werden nie verteilt. Tabellen mit `server-managed` wie `tombstones` und `device_sync_states` bleiben ebenfalls auf dem Server.
-- Das Sync-Token stellt die eigene API aus, höchstens 60 Minuten gültig (ADR 0002). Beim Abruf meldet die App ihre Geräte-ID und die Zahl wartender Uploads; die Antwort enthält die Serverzeit.
+- Das Sync-Token stellt die eigene API aus (`POST /v1/sync/token`, ADR 0002 und 0017): ES256 mit `kid`, standardmäßig 15 Minuten gültig, höchstens 60. `sub` ist die eigene Nutzer-ID; danach filtern die Sync Streams. PowerSync prüft das Token über `https://<api>/.well-known/jwks.json` und erwartet als `aud` die URL der Instanz (`SHINKA_SYNC_AUDIENCE`). Beim Abruf meldet die App ihre Geräte-ID und die Zahl wartender Uploads; die Antwort enthält die Serverzeit.
 - Vor der Anbindung werden Kosten und Lizenz von PowerSync geprüft und in ADR 0003 festgehalten.
 
 ## Feldweise Konfliktlösung (ADR 0011)
@@ -22,4 +22,5 @@ Was dann gilt:
 - Löschungen erreichen die Geräte über die Replica Identity der Tabellen. Zeitpunkte kommen als ISO-Text an.
 - Eine gelöschte Zeile hinterlässt auf dem Server einen Löschvermerk. Ein späteres PUT oder PATCH darauf ergibt `IGNORED_DELETED`.
 - Rückgängig machen geht nur über `POST /v1/sync/restore`, nicht über die Upload-Queue.
-- Antwortet die API mit `409`, ist das Gerät abgemeldet. Die App löscht dann alle lokalen Daten und meldet sich mit neuer Geräte-ID an (ADR 0012).
+- Antwortet die API mit `409`, ist das Gerät abgemeldet oder nach 180 Tagen ohne Kontakt abgelaufen. Die App sichert noch nicht übertragene Änderungen im Rettungspaket, löscht die übrigen lokalen Daten, meldet sich mit neuer Geräte-ID an und lädt alles neu (ADR 0012, ADR 0015). Alte Uploads der vorherigen Gerätegeneration lehnt der Server ab.
+- Antwortet die API mit `403` und dem Typ `/probleme/konto-gesperrt`, liegt eine Löschanfrage vor; mit `401` und `/probleme/anmeldung-unbekannt` gibt es das Konto nicht mehr. In beiden Fällen meldet sich die App ab.

@@ -19,11 +19,13 @@ Der Upload muss in einer Transaktion laufen, jede Operation einzeln scheitern k�
 
 ## Folgen
 
-- Die Integrationstests laufen lokal und in der CI gegen PostgreSQL: Jede Testklasse legt ein eigenes Schema an, spielt die echten Migrationen ein und rollt jeden Test zurück. Ohne konfigurierte Datenbank werden sie übersprungen.
+- Die Integrationstests laufen lokal und in der CI gegen PostgreSQL: Jede Testklasse legt ein eigenes Schema an, spielt die echten Migrationen ein und rollt jeden Test zurück. Ohne konfigurierte Datenbank werden sie lokal übersprungen; in der CI schlagen sie dann fehl, und der Job bricht ab, sobald ein Test übersprungen wurde.
+- In Spring liefert `TransactionalConnections` die Verbindung der laufenden Transaktion; ohne Transaktion verweigert es sie, statt eine Verbindung offen zu lassen. Die Transaktion führt `CurrentAccount` mit einem `TransactionTemplate`, zusammen mit der Prüfung des Kontos. Nur `config` kennt die Adapter; eine Regel in `ArchitectureTest` hält das fest.
 - In der CI bekommt der Java-Job dafür eine eigene PostgreSQL 17.
 
 ## Im Code und geprüft durch
 
-- `apps/api/shinka-persistence`: `JdbcRowStore`, `JdbcTombstoneStore`, `JdbcEventStore`, `JdbcUploadErrorLog`, `JdbcDeviceRegistry`, `SavepointBoundary`, `SchemaCatalog`
+- `apps/api/shinka-persistence`: `JdbcRowStore`, `JdbcTombstoneStore`, `JdbcEventStore`, `JdbcUploadErrorLog`, `JdbcDeviceRegistry`, `JdbcAccounts`, `JdbcAccountExport`, `JdbcAccountGate`, `JdbcStampCorrections`, `SavepointBoundary`, `SchemaCatalog`
+- `apps/api/shinka-app`: `PersistenceConfig` verdrahtet die Adapter, `SchemaCatalog` erst nach Flyway
 - `PostgresUploadTest` mit neun Fällen (Stempel und Termin, Zusammenführung, Löschvermerke mit Kaskade und Wiederherstellung, einzelne Ablehnung ohne Inhalte im Grund, Schutz vor fremden Spaltennamen, Ereignisse genau einmal, Sperre beim Lesen, abgemeldetes Gerät, Schema) und `JsonTest`
 - Absichtlich eingebaute Fehler (Sicherungspunkt ohne Rücknahme, Lesen ohne Sperre, Meldung der Datenbank als Grund, ungeprüfte Spaltennamen) werden alle erkannt

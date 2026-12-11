@@ -2,14 +2,14 @@
 
 Personal Productivity Universe: eine adaptive To-do- und Productivity-App für iOS, Android und Web. Produktkonzept, Architektur und Freigaben stehen im [Konzeptdokument](https://claude.ai/artifact/Wr3uVYXp1Vzz7TfKX9h7Tb), die Architekturentscheidungen in [docs/adr](docs/adr).
 
-Dieser Stand ist das Fundament für das MVP: Projektstruktur, Domänenkern mit Typerkennung und Wiederholungsplanung, Verträge, Datenbankschema, Backend-Grundgerüst und Architekturtests. Screens und Synchronisierung folgen der Roadmap. Was davon tatsächlich läuft, was nur ein Gerüst ist und welche Risiken offen sind, steht in der [technischen Bestandsaufnahme](docs/bestandsaufnahme.md).
+Dieser Stand umfasst das Fundament für das MVP (Projektstruktur, Domänenkern mit Typerkennung und Wiederholungsplanung, Verträge, Datenbankschema, Architekturtests) und Roadmap-Schritt 2: die API mit Konten, Anmeldung, Geräten, Upload, Export und Kontolöschung. Screens und Synchronisierung in der App folgen mit Schritt 3. Was davon tatsächlich läuft, was nur ein Gerüst ist und welche Risiken offen sind, steht in der [technischen Bestandsaufnahme](docs/bestandsaufnahme.md).
 
 ## Aufbau
 
 | Pfad | Inhalt |
 | --- | --- |
 | `apps/app` | Expo-App für iOS, Android und Web mit Expo Router |
-| `apps/api` | Backend: `shinka-domain` mit reiner Fachlogik, `shinka-persistence` mit Datenbankzugriff über JDBC, `shinka-app` mit Spring Boot für Web und Sicherheit |
+| `apps/api` | Backend: `shinka-domain` mit reiner Fachlogik, `shinka-persistence` mit Datenbankzugriff über JDBC, `shinka-app` mit Spring Boot für Endpunkte, Sicherheit und Wartungsaufgaben |
 | `packages/core` | Domänenkern ohne UI: IDs, Ereignisse, XP, Wochenrhythmus, Konfliktregeln |
 | `packages/lenses` | Lens-Katalog, eine Lens pro Ordner, mit versionierten Zod-Schemas und Signalen für die Typerkennung |
 | `packages/srs` | Wiederholungsplanung nach FSRS für das Sprachmodul |
@@ -19,7 +19,7 @@ Dieser Stand ist das Fundament für das MVP: Projektstruktur, Domänenkern mit T
 | `sync` | Sync Streams für PowerSync, ab Roadmap-Schritt 3 |
 | `infra` | Docker Compose für die lokale Datenbank |
 | `docs/adr` | Architekturentscheidungen |
-| `tools` | Selbstprobe der Architekturregeln |
+| `tools` | Selbstprobe der Architekturregeln, Erzeugen des Schlüssels für Sync-Tokens |
 
 ## Voraussetzungen
 
@@ -47,28 +47,46 @@ export PGHOST=localhost PGUSER=shinka PGPASSWORD=shinka-local PGDATABASE=shinka
 psql -v ON_ERROR_STOP=1 -f db/migrations/V1__initial_schema.sql
 psql -v ON_ERROR_STOP=1 -f db/tests/v1_invariants.sql
 psql -v ON_ERROR_STOP=1 -f db/tests/v1_sync.sql
+psql -v ON_ERROR_STOP=1 -f db/tests/v1_accounts.sql
 ```
 
 Die Prüfungen laufen in einer Transaktion und hinterlassen keine Daten.
 
 V1 wurde mit den Entscheidungen E9 bis E13 geändert, solange es noch nirgends ausgerollt war. Wer V1 lokal schon angewandt hat, legt die Datenbank neu an: `docker compose -f infra/docker-compose.yml down -v`, dann wieder `up -d`.
 
-## Stand der Prüfung am 8. Dezember 2026
+## Umgebung der API
+
+Die API startet nur, wenn diese Variablen gesetzt sind. Geheimnisse gehören in die Umgebung, nie in Dateien.
+
+| Variable | Bedeutung |
+| --- | --- |
+| `SHINKA_DB_URL`, `SHINKA_DB_USER`, `SHINKA_DB_PASSWORD` | PostgreSQL; Flyway migriert beim Start |
+| `SHINKA_AUTH_JWKS_URI`, `SHINKA_AUTH_ISSUER` | Supabase Auth, etwa `https://<projekt>.supabase.co/auth/v1/.well-known/jwks.json` und `https://<projekt>.supabase.co/auth/v1` |
+| `SHINKA_AUTH_AUDIENCE`, `SHINKA_AUTH_ALGORITHMS` | Optional, Standard `authenticated` und `ES256,RS256` |
+| `SHINKA_SUPABASE_SECRET_KEY` | Secret Key (`sb_secret_…`) für die Admin-API: Konto nur für bekannte Nutzer, Löschung beim Anmeldedienst |
+| `SHINKA_SYNC_AUDIENCE`, `SHINKA_SYNC_ISSUER` | URL der PowerSync-Instanz und öffentliche URL der API |
+| `SHINKA_SYNC_SIGNING_KEY` | Privater Schlüssel für Sync-Tokens; erzeugen mit `node tools/generate-sync-key.mjs` |
+| `SHINKA_SYNC_ADDITIONAL_PUBLIC_KEYS`, `SHINKA_SYNC_TOKEN_LIFETIME` | Optional: weitere öffentliche Schlüssel beim Wechsel, Gültigkeit (Standard 15 Minuten) |
+| `SHINKA_ACCOUNT_DELETION_GRACE`, `SHINKA_MAINTENANCE_CRON` | Optional: Frist bis zur endgültigen Löschung (Standard 0), Takt der Wartungsaufgaben (Standard alle 15 Minuten, `-` schaltet sie ab) |
+
+Die Integrationstests brauchen `SHINKA_TEST_JDBC_URL` (sowie `SHINKA_TEST_DB_USER` und `SHINKA_TEST_DB_PASSWORD`); ohne sie werden sie lokal übersprungen, in der CI schlagen sie fehl.
+
+## Stand der Prüfung am 11. Dezember 2026
 
 | Bereich | Ergebnis | Wo geprüft |
 | --- | --- | --- |
-| TypeScript | Lint ohne Befund, 6 Projekte ohne Typfehler, 488 Tests grün, darunter der feste Testsatz der Typerkennung mit 216 Sätzen | Lokal |
-| Verträge | 19 Schemas und 5 Regeldateien aktuell, Parität Zod/Ajv, OpenAPI gültig | Lokal |
+| TypeScript | Lint ohne Befund, keine Typfehler, 493 Tests grün, darunter der feste Testsatz der Typerkennung mit 216 Sätzen | Lokal |
+| Verträge | 19 Schemas, 5 Regeldateien und der OpenAPI-Vertrag als JSON aktuell, Parität Zod/Ajv, OpenAPI gültig | Lokal |
 | Architekturregeln | 13 Regeln ohne Verstoß, alle 16 Proben schlagen an | Lokal |
-| App | Typprüfung, Web-Build mit Metro, Darstellung in Headless Chrome mit allen sechs Lenses | Lokal; iOS, Android und Expo Go noch nicht |
-| Datenbank | Migration V1, 8 Zusagen in `v1_invariants.sql` und 11 in `v1_sync.sql` | Lokal gegen PostgreSQL 16, in der CI gegen 17 |
-| Java-Domäne | 61 JUnit-Tests grün | Lokal mit JDK 25, ohne Maven |
-| Datenbankzugriff | 12 JUnit-Tests grün, davon 9 gegen PostgreSQL mit den echten Migrationen | Lokal gegen PostgreSQL 16, ohne Maven; in der CI gegen 17 |
-| Aussagekraft der Tests | Absichtlich eingebaute Fehler werden alle erkannt: 4 im Schema, 5 in der Java-Logik, 4 im Datenbankzugriff | Lokal, einmalig |
-| Muster in Schemas | JavaScript und Java urteilen über 1.078 Kombinationen gleich | Lokal, einmalig |
-| CI-Workflow | actionlint und shellcheck ohne Befund | Lokal; noch nie auf GitHub gelaufen |
-| Spring-Modul, Java-Parität, ArchUnit, Maven-Build | Noch nicht ausgeführt | Nur in der CI, weil die Arbeitsumgebung keinen Zugriff auf Maven Central hatte |
+| App | Typprüfung; Web-Build und Darstellung zuletzt am 8. Dezember mit allen sechs Lenses | Lokal; iOS, Android und Expo Go noch nicht |
+| Datenbank | Migration V1, 8 Zusagen in `v1_invariants.sql`, 14 in `v1_sync.sql`, 3 in `v1_accounts.sql` | Lokal gegen PostgreSQL 16, in der CI gegen 17 |
+| Java-Domäne | 88 JUnit-Tests grün | Lokal mit JDK 25, ohne Maven |
+| Datenbankzugriff | 23 JUnit-Tests grün, davon 20 gegen PostgreSQL mit den echten Migrationen, darunter zwei gleichzeitige Verbindungen | Lokal gegen PostgreSQL 16, ohne Maven; in der CI gegen 17 |
+| Spring-Anwendung | Haupt- und Testcode ohne Warnung gegen nachgebildete Schnittstellen übersetzt; der Supabase-Adapter mit 5 Tests über echtes HTTP grün | Lokal |
+| Spring-Anwendung im Betrieb | 41 Tests, davon 21 über echtes HTTP gegen PostgreSQL mit Flyway, dazu ArchUnit, Schema-Parität, Vertragstest und Token-Signatur | Nur in der CI; noch nie ausgeführt |
+| Aussagekraft der Tests | Alle absichtlich eingebauten Fehler werden erkannt, zuletzt 3 in der 180-Tage-Regel, 2 in den Konten, 4 im Supabase-Adapter und einer in der Kaskade der Kontolöschung | Lokal, einmalig |
+| CI-Workflow | actionlint mit shellcheck ohne Befund | Lokal; noch nie auf GitHub gelaufen |
 
 ## Nächste Schritte
 
-Roadmap-Schritt 1 ist umgesetzt, einschließlich der Entscheidungen E9 bis E13 (ADR 0011 bis 0015). Offen ist der erste CI-Lauf, der das Spring-Modul prüft. Es folgt Schritt 2: Konten, Anmeldung, Schreib-Endpunkt mit Transaktionen, Export und Löschung in der Spring Boot API. Details stehen in der [Bestandsaufnahme](docs/bestandsaufnahme.md).
+Roadmap-Schritt 2 ist umgesetzt (ADR 0016, ADR 0017). Entscheidend ist jetzt der erste CI-Lauf: Er baut das Backend mit Maven und führt den Spring-Teil zum ersten Mal aus. Dafür muss das Repository `Hasan-Abouorra/shinka` auf GitHub angelegt werden. Danach folgt Schritt 3: Synchronisierung in der App mit PowerSync und den lokalen Regeln aus ADR 0012. Details stehen in der [Bestandsaufnahme](docs/bestandsaufnahme.md).

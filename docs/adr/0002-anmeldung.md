@@ -21,6 +21,6 @@ Für Synchronisierung und Stores braucht die App Konten, angemeldet wird ohne Pa
 
 ## Im Code
 
-- `SecurityConfig`: Jede Anfrage außer dem Health-Check braucht ein gültiges Token; die API hält keine Sitzungen.
+- `SecurityConfig`: Jede Anfrage außer dem Health-Check und `/.well-known/jwks.json` braucht ein gültiges Token; die API hält keine Sitzungen. Ein eigener Decoder prüft Signatur (ES256 oder RS256), Ablauf, `iss`, `aud` und `sub` (`SHINKA_AUTH_ALGORITHMS`, Standard `ES256,RS256`). Die Voreinstellung von Spring Boot hätte nur RS256 angenommen und neue Supabase-Projekte abgewiesen.
 - `identities` in Migration V1, mit Löschung zusammen mit dem Konto.
-- `POST /v1/sync/token` im OpenAPI-Vertrag; die Umsetzung folgt mit Roadmap-Schritt 2.
+- Seit Roadmap-Schritt 2 (ADR 0017): `POST /v1/sync/token` mit `SyncTokenSigner` (ES256, `kid`, standardmäßig 15 Minuten), öffentliche Schlüssel unter `/.well-known/jwks.json`, Schlüsselwechsel über `SHINKA_SYNC_ADDITIONAL_PUBLIC_KEYS`. `AuthenticationTest` prüft fremde Aussteller, Zielgruppen, Schlüssel, abgelaufene Tokens, HS256 und Sync-Tokens als Anmeldung über echtes HTTP.
