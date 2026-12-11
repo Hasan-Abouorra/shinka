@@ -11,11 +11,17 @@ import java.util.UUID;
  */
 public interface DeviceRegistry {
 
+    /**
+     * Ob das Gerät abgemeldet ist. Ein Gerät ohne Kontakt seit {@link Devices#EXPIRE_AFTER} gilt als
+     * abgelaufen und wird dabei ausgemustert; die Regel hängt nicht am Lauf einer Wartungsaufgabe.
+     * Ein unbekanntes Gerät ist nicht abgemeldet.
+     */
     boolean isRevoked(UUID userId, UUID deviceId);
 
     /**
      * Meldet einen Kontakt des Geräts mit Serverzeit; legt es beim ersten Mal an. Ist die Upload-Queue
-     * leer, gilt sie ab jetzt als übertragen. Liefert {@code false} für ein abgemeldetes Gerät.
+     * leer, gilt sie ab jetzt als übertragen. Liefert {@code false} für ein abgemeldetes oder
+     * abgelaufenes Gerät und ändert dann nichts.
      */
     boolean touch(UUID userId, UUID deviceId, int pendingUploads);
 

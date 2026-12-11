@@ -143,6 +143,11 @@ final class InMemoryStores implements RowStore, TombstoneStore, EventStore, Payl
     @Override
     public boolean isRevoked(UUID userId, UUID deviceId) {
         DeviceRecord device = devices.get(userId + "|" + deviceId);
+        if (device != null && device.revokedAt() == null && device.lastSeenAt().isBefore(now.minus(Devices.EXPIRE_AFTER))) {
+            device = new DeviceRecord(deviceId, device.firstSeenAt(), device.lastSeenAt(), device.expiryWarnedAt(), now,
+                    RevokeReason.INACTIVE);
+            devices.put(userId + "|" + deviceId, device);
+        }
         return revokedDevices.contains(deviceId) || (device != null && device.revokedAt() != null);
     }
 

@@ -26,12 +26,13 @@ public final class JdbcDeviceRegistry implements DeviceRegistry {
 
     @Override
     public boolean isRevoked(UUID userId, UUID deviceId) {
-        String sql = "SELECT revoked_at IS NOT NULL FROM device_sync_states WHERE user_id = ? AND device_id = ?";
-        try (PreparedStatement statement = connections.current().prepareStatement(sql)) {
+        // Mustert ein Gerät ohne Kontakt seit 180 Tagen dabei aus (E13-Auflage, device_is_revoked in V1).
+        try (PreparedStatement statement = connections.current().prepareStatement("SELECT device_is_revoked(?, ?)")) {
             statement.setObject(1, userId);
             statement.setObject(2, deviceId);
             try (ResultSet rows = statement.executeQuery()) {
-                return rows.next() && rows.getBoolean(1);
+                rows.next();
+                return rows.getBoolean(1);
             }
         } catch (SQLException error) {
             throw failure("Gerätezustand lesen", error);

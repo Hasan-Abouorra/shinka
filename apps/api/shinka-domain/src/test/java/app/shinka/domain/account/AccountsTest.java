@@ -28,7 +28,7 @@ class AccountsTest {
     private static final Identity OTHER = new Identity("https://auth.example/v1", "z9y8x7");
 
     private final List<String> revoked = new ArrayList<>();
-    private final List<Identity> deletedAtProvider = new ArrayList<>();
+    private final FakeIdentityProvider provider = new FakeIdentityProvider();
     private InMemoryAccounts store;
     private Accounts accounts;
     private Clock clock;
@@ -37,7 +37,7 @@ class AccountsTest {
     void setUp() {
         store = new InMemoryAccounts();
         clock = Clock.fixed(NOW, ZoneOffset.UTC);
-        accounts = new Accounts(store, revokingDevices(), clock, new Random(1));
+        accounts = new Accounts(store, revokingDevices(), provider, clock, new Random(1));
     }
 
     private DeviceRegistry revokingDevices() {
@@ -80,6 +80,25 @@ class AccountsTest {
     }
 
     @Test
+    void bringtMitEinemAltenTokenNachDerLoeschungKeinKontoZurueck() {
+        Account account = accounts.signIn(HASAN);
+        accounts.requestDeletion(account.id());
+        new AccountPurge(store, provider, clock, Duration.ZERO).run(100);
+        assertThrows(UnknownIdentityException.class, () -> accounts.signIn(HASAN));
+        assertThrows(UnknownIdentityException.class, () -> accounts.requireActive(HASAN));
+        assertTrue(store.accounts.isEmpty(), "Es entsteht kein neues Konto");
+    }
+
+    @Test
+    void legtOhneAntwortDesAnmeldedienstesKeinKontoAnUndLaesstVorhandeneArbeiten() {
+        Account known = accounts.signIn(HASAN);
+        provider.unavailable = true;
+        assertThrows(IllegalStateException.class, () -> accounts.signIn(OTHER));
+        assertEquals(1, store.accounts.size());
+        assertEquals(known, accounts.requireActive(HASAN), "Bekannte Konten brauchen den Anmeldedienst nicht");
+    }
+
+    @Test
     void liefertBeiGleichzeitigerErsterAnmeldungDasVorhandeneKonto() {
         Account winner = store.createWithIdentity(Ids.newUuidV7(NOW.toEpochMilli(), new Random(2)), HASAN);
         Account loser = store.createWithIdentity(Ids.newUuidV7(NOW.toEpochMilli(), new Random(3)), HASAN);
@@ -95,7 +114,8 @@ class AccountsTest {
         assertThrows(AccountLockedException.class, () -> accounts.requireActive(HASAN));
         assertEquals(List.of(account.id() + ":ACCOUNT_DELETED"), revoked);
 
-        Accounts later = new Accounts(store, revokingDevices(), Clock.offset(clock, Duration.ofHours(2)), new Random(4));
+        Accounts later = new Accounts(store, revokingDevices(), provider, Clock.offset(clock, Duration.ofHours(2)),
+                new Random(4));
         assertEquals(NOW, later.requestDeletion(account.id()), "Eine Wiederholung behält den ersten Zeitpunkt");
         assertEquals(1, store.accounts.size(), "Bis zur Bereinigung entsteht kein neues Konto");
     }
@@ -105,9 +125,9 @@ class AccountsTest {
         Account account = accounts.signIn(HASAN);
         accounts.requestDeletion(account.id());
         Account other = accounts.signIn(OTHER);
-        AccountPurge purge = new AccountPurge(store, deletedAtProvider::add, clock, Duration.ZERO);
+        AccountPurge purge = new AccountPurge(store, provider, clock, Duration.ZERO);
         assertEquals(new AccountPurge.Result(1, 0), purge.run(100));
-        assertEquals(List.of(HASAN), deletedAtProvider);
+        assertEquals(List.of(HASAN), provider.deleted);
         assertFalse(store.find(account.id()).isPresent());
         assertTrue(store.find(other.id()).isPresent(), "Andere Konten bleiben");
         assertEquals(new AccountPurge.Result(0, 0), purge.run(100), "Ein zweiter Lauf findet nichts mehr");
@@ -117,12 +137,12 @@ class AccountsTest {
     void versuchtEsSpaeterErneutWennDerAnmeldedienstScheitert() {
         Account account = accounts.signIn(HASAN);
         accounts.requestDeletion(account.id());
-        AccountPurge failing = new AccountPurge(store, identity -> {
-            throw new IllegalStateException("Anmeldedienst nicht erreichbar");
-        }, clock, Duration.ZERO);
-        assertEquals(new AccountPurge.Result(0, 1), failing.run(100));
+        AccountPurge purge = new AccountPurge(store, provider, clock, Duration.ZERO);
+        provider.unavailable = true;
+        assertEquals(new AccountPurge.Result(0, 1), purge.run(100));
         assertTrue(store.find(account.id()).isPresent(), "Gesperrt, aber noch nicht gelöscht");
-        assertEquals(new AccountPurge.Result(1, 0), new AccountPurge(store, identity -> { }, clock, Duration.ZERO).run(100));
+        provider.unavailable = false;
+        assertEquals(new AccountPurge.Result(1, 0), purge.run(100));
     }
 
     @Test
@@ -131,7 +151,7 @@ class AccountsTest {
         Account requested = accounts.signIn(HASAN);
         accounts.requestDeletion(requested.id());
         assertEquals(new AccountPurge.Result(0, 0),
-                new AccountPurge(store, identity -> { }, clock, Duration.ofDays(1)).run(100));
+                new AccountPurge(store, provider, clock, Duration.ofDays(1)).run(100));
         assertFalse(store.purge(active.id()), "Ein aktives Konto lässt sich nicht bereinigen");
     }
 

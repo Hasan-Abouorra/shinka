@@ -10,6 +10,8 @@ import app.shinka.domain.account.AccountExport;
 import app.shinka.domain.account.AccountPurge;
 import app.shinka.domain.account.Accounts;
 import app.shinka.domain.account.Identity;
+import app.shinka.domain.account.IdentityProviderAdmin;
+import app.shinka.domain.account.UnknownIdentityException;
 import app.shinka.domain.sync.AccountLockedException;
 import app.shinka.domain.sync.DeviceRegistry;
 import app.shinka.domain.sync.DeviceRevokedException;
@@ -59,7 +61,7 @@ class PostgresAccountsTest {
     private Accounts accounts;
     private JdbcDeviceRegistry devices;
     private JdbcAccountGate gate;
-    private final List<Identity> deletedAtProvider = new ArrayList<>();
+    private final Provider provider = new Provider();
 
     @BeforeAll
     static void createSchema() throws SQLException {
@@ -83,7 +85,7 @@ class PostgresAccountsTest {
         catalog = SchemaCatalog.load(connection);
         devices = new JdbcDeviceRegistry(source);
         gate = new JdbcAccountGate(source);
-        accounts = new Accounts(new JdbcAccounts(source), devices, CLOCK, random);
+        accounts = new Accounts(new JdbcAccounts(source), devices, provider, CLOCK, random);
     }
 
     @AfterEach
@@ -107,10 +109,10 @@ class PostgresAccountsTest {
     void legtBeiGleichzeitigerErsterAnmeldungNurEinKontoAn() throws Exception {
         Identity identity = new Identity("https://auth.test/v1", "gleichzeitig-" + UUID.randomUUID());
         try (Connection first = database.connect(); Connection second = database.connect()) {
-            Accounts viaFirst = new Accounts(new JdbcAccounts(() -> first), new JdbcDeviceRegistry(() -> first), CLOCK,
-                    new Random(1));
-            Accounts viaSecond = new Accounts(new JdbcAccounts(() -> second), new JdbcDeviceRegistry(() -> second), CLOCK,
-                    new Random(2));
+            Accounts viaFirst = new Accounts(new JdbcAccounts(() -> first), new JdbcDeviceRegistry(() -> first), provider,
+                    CLOCK, new Random(1));
+            Accounts viaSecond = new Accounts(new JdbcAccounts(() -> second), new JdbcDeviceRegistry(() -> second), provider,
+                    CLOCK, new Random(2));
             Account winner = viaFirst.signIn(identity);
             CompletableFuture<Account> waiting = CompletableFuture.supplyAsync(() -> viaSecond.signIn(identity));
             Thread.sleep(300);
@@ -134,8 +136,8 @@ class PostgresAccountsTest {
         UUID phone = newId();
         tokens.issue(account.id(), phone, 0);
         assertEquals(NOW, accounts.requestDeletion(account.id()));
-        Accounts later = new Accounts(new JdbcAccounts(() -> connection), devices, Clock.offset(CLOCK, Duration.ofHours(1)),
-                random);
+        Accounts later = new Accounts(new JdbcAccounts(() -> connection), devices, provider,
+                Clock.offset(CLOCK, Duration.ofHours(1)), random);
         assertEquals(NOW, later.requestDeletion(account.id()));
         assertFalse(gate.isActive(account.id()));
         assertEquals("account_deleted", text("SELECT revoke_reason FROM device_sync_states WHERE device_id = ?", phone));
@@ -149,9 +151,9 @@ class PostgresAccountsTest {
         fillEveryTable(leaving.id());
         fillEveryTable(staying.id());
         accounts.requestDeletion(leaving.id());
-        AccountPurge purge = new AccountPurge(new JdbcAccounts(() -> connection), deletedAtProvider::add, CLOCK, Duration.ZERO);
+        AccountPurge purge = new AccountPurge(new JdbcAccounts(() -> connection), provider, CLOCK, Duration.ZERO);
         assertEquals(new AccountPurge.Result(1, 0), purge.run(100));
-        assertEquals(List.of(new Identity("https://auth.test/v1", "geht")), deletedAtProvider);
+        assertEquals(List.of(new Identity("https://auth.test/v1", "geht")), provider.deleted);
         for (String table : userTables()) {
             assertEquals(0, count("SELECT count(*) FROM " + table + " WHERE user_id = ?", leaving.id()), table);
             assertTrue(count("SELECT count(*) FROM " + table + " WHERE user_id = ?", staying.id()) > 0,
@@ -159,6 +161,29 @@ class PostgresAccountsTest {
         }
         assertEquals(0, count("SELECT count(*) FROM users WHERE id = ?", leaving.id()));
         assertEquals(new AccountPurge.Result(0, 0), purge.run(100), "Ein zweiter Lauf löscht nichts doppelt");
+        assertThrows(UnknownIdentityException.class, () -> accounts.signIn(new Identity("https://auth.test/v1", "geht")),
+                "Ein altes Token bringt das Konto nicht zurück");
+        assertEquals(0, count("SELECT count(*) FROM identities WHERE subject = 'geht'"));
+    }
+
+    @Test
+    void mustertEinGeraetNach180TagenOhneKontaktAusAuchOhneWartungsaufgabe() throws SQLException {
+        Account account = accounts.signIn(new Identity("https://auth.test/v1", "lange-weg"));
+        UUID tablet = newId();
+        UUID laptop = newId();
+        tokens().issue(account.id(), tablet, 0);
+        tokens().issue(account.id(), laptop, 0);
+        execute("UPDATE device_sync_states SET last_seen_at = now() - interval '181 days' WHERE device_id IN (?, ?)",
+                tablet, laptop);
+        UUID quest = newId();
+        String stamp = new FieldStamp(NOW.toEpochMilli(), 0, STAMP_DEVICE).text();
+        List<UploadOperation> oldUpload = List.of(new UploadOperation(OpType.PUT, "quests", quest, Map.of("title", "Alt",
+                "lens", "fitness", "payload", Map.of("v", 1), "field_versions", Map.of("*", stamp))));
+        assertThrows(DeviceRevokedException.class, () -> processor().process(account.id(), tablet, oldUpload));
+        assertThrows(DeviceRevokedException.class, () -> tokens().issue(account.id(), laptop, 0));
+        assertEquals(0, count("SELECT count(*) FROM quests WHERE id = ?", quest), "Der alte Upload kommt nicht an");
+        assertEquals(List.of(DeviceRegistry.RevokeReason.INACTIVE, DeviceRegistry.RevokeReason.INACTIVE),
+                new Devices(devices).list(account.id()).stream().map(Devices.DeviceStatus::revokeReason).toList());
     }
 
     @Test
@@ -220,6 +245,22 @@ class PostgresAccountsTest {
         execute("DELETE FROM quests WHERE id = ?", theirQuest);
         assertEquals(UploadStatus.REJECTED, processor.restore(mine.id(), newId(), List.of(attempts.get(2))).getFirst().status(),
                 "Auch einen fremden Löschvermerk kann niemand wiederherstellen");
+    }
+
+    /** Anmeldedienst im Speicher: Er kennt jede Identität, bis sie gelöscht ist. */
+    private static final class Provider implements IdentityProviderAdmin {
+
+        final List<Identity> deleted = new ArrayList<>();
+
+        @Override
+        public boolean exists(Identity identity) {
+            return !deleted.contains(identity);
+        }
+
+        @Override
+        public void deleteUser(Identity identity) {
+            deleted.add(identity);
+        }
     }
 
     private SyncTokens tokens() {

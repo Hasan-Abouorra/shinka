@@ -6,6 +6,7 @@ import app.shinka.domain.sync.Ids;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.random.RandomGenerator;
 
@@ -18,20 +19,33 @@ public final class Accounts {
 
     private final AccountStore store;
     private final DeviceRegistry devices;
+    private final IdentityProviderAdmin provider;
     private final Clock clock;
     private final RandomGenerator random;
 
-    public Accounts(AccountStore store, DeviceRegistry devices, Clock clock, RandomGenerator random) {
+    public Accounts(AccountStore store, DeviceRegistry devices, IdentityProviderAdmin provider, Clock clock,
+            RandomGenerator random) {
         this.store = Objects.requireNonNull(store, "store");
         this.devices = Objects.requireNonNull(devices, "devices");
+        this.provider = Objects.requireNonNull(provider, "provider");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.random = Objects.requireNonNull(random, "random");
     }
 
-    /** Konto zur Anmeldung; beim ersten Mal wird es angelegt. Wiederholungen ergeben dasselbe Konto. */
+    /**
+     * Konto zur Anmeldung; beim ersten Mal wird es angelegt. Wiederholungen ergeben dasselbe Konto.
+     * Angelegt wird nur, wenn der Anmeldedienst die Identität noch kennt: Ein altes Token nach der
+     * Kontolöschung bringt kein Konto zurück ({@link UnknownIdentityException}).
+     */
     public Account signIn(Identity identity) {
-        return store.findByIdentity(identity)
-                .orElseGet(() -> store.createWithIdentity(Ids.newUuidV7(clock.millis(), random), identity));
+        Optional<Account> known = store.findByIdentity(identity);
+        if (known.isPresent()) {
+            return known.get();
+        }
+        if (!provider.exists(identity)) {
+            throw new UnknownIdentityException();
+        }
+        return store.createWithIdentity(Ids.newUuidV7(clock.millis(), random), identity);
     }
 
     /** Konto für alles, was schreibt, synchronisiert oder exportiert; gesperrte Konten scheitern. */

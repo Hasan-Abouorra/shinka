@@ -199,7 +199,29 @@ BEGIN
         'Mit dem Kontakt endet der Hinweis';
 END $$;
 
--- 13. Korrekturen von Zeitstempeln gehören zum Konto und gehen mit ihm.
+-- 13. Die 180-Tage-Regel gilt beim Kontakt und beim Upload selbst, auch bevor die Wartungsaufgabe lief (E13-Auflage).
+DO $$
+BEGIN
+    INSERT INTO device_sync_states (user_id, device_id, last_seen_at) VALUES
+        ('0193a5b0-7c00-7000-8000-00000000bbbb', '0193a5b0-7c00-7000-8000-00000000d105', now() - interval '181 days'),
+        ('0193a5b0-7c00-7000-8000-00000000bbbb', '0193a5b0-7c00-7000-8000-00000000d106', now() - interval '179 days'),
+        ('0193a5b0-7c00-7000-8000-00000000bbbb', '0193a5b0-7c00-7000-8000-00000000d107', now() - interval '181 days');
+    ASSERT NOT touch_device('0193a5b0-7c00-7000-8000-00000000bbbb', '0193a5b0-7c00-7000-8000-00000000d105', 0),
+        'Ein abgelaufenes Gerät meldet sich nicht zurück';
+    ASSERT (SELECT revoke_reason = 'inactive' AND last_seen_at < now() - interval '180 days'
+            FROM device_sync_states WHERE device_id = '0193a5b0-7c00-7000-8000-00000000d105'),
+        'Das abgelaufene Gerät ist ausgemustert, sein Kontakt verlängert nichts';
+    ASSERT touch_device('0193a5b0-7c00-7000-8000-00000000bbbb', '0193a5b0-7c00-7000-8000-00000000d106', 0),
+        'Vor dem Ablauf bleibt ein Gerät aktiv';
+    ASSERT device_is_revoked('0193a5b0-7c00-7000-8000-00000000bbbb', '0193a5b0-7c00-7000-8000-00000000d107'),
+        'Auch der Upload erkennt den Ablauf';
+    ASSERT (SELECT revoke_reason FROM device_sync_states WHERE device_id = '0193a5b0-7c00-7000-8000-00000000d107')
+        = 'inactive', 'Der Upload mustert das abgelaufene Gerät aus';
+    ASSERT NOT device_is_revoked('0193a5b0-7c00-7000-8000-00000000bbbb', '0193a5b0-7c00-7000-8000-00000000d199'),
+        'Ein unbekanntes Gerät gilt nicht als abgemeldet';
+END $$;
+
+-- 14. Korrekturen von Zeitstempeln gehören zum Konto und gehen mit ihm.
 DO $$
 BEGIN
     INSERT INTO stamp_corrections (user_id, original_stamp, table_name, row_id, device_id, corrected_stamp)

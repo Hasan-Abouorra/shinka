@@ -283,14 +283,34 @@ CREATE TABLE device_sync_states (
     CONSTRAINT device_sync_states_revocation CHECK ((revoked_at IS NULL) = (revoke_reason IS NULL))
 );
 
+-- Meldet, ob ein Gerät abgemeldet ist. Ein Gerät ohne Kontakt seit max_idle wird dabei ausgemustert
+-- (E13-Auflage): Kontakt und Upload prüfen die 180-Tage-Regel selbst, sie hängt nicht am Lauf der
+-- Wartungsaufgabe. Ein abgelaufenes Gerät kommt so nie mit alten Uploads zurück in den Sync.
+CREATE FUNCTION device_is_revoked(p_user_id uuid, p_device_id uuid,
+                                  max_idle interval DEFAULT interval '180 days') RETURNS boolean
+    LANGUAGE plpgsql AS
+$$
+BEGIN
+    UPDATE device_sync_states
+    SET revoked_at = now(), revoke_reason = 'inactive'
+    WHERE user_id = p_user_id AND device_id = p_device_id
+      AND revoked_at IS NULL AND last_seen_at < now() - max_idle;
+    RETURN EXISTS (SELECT 1 FROM device_sync_states
+                   WHERE user_id = p_user_id AND device_id = p_device_id AND revoked_at IS NOT NULL);
+END;
+$$;
+
 -- Vermerkt den Kontakt eines Geräts. Ist seine Upload-Queue leer, gilt sie ab jetzt als
--- übertragen (last_drained_at). Liefert false für abgemeldete Geräte und ändert dann nichts.
+-- übertragen (last_drained_at). Liefert false für abgemeldete oder abgelaufene Geräte und ändert dann nichts.
 CREATE FUNCTION touch_device(p_user_id uuid, p_device_id uuid, p_pending_uploads integer) RETURNS boolean
     LANGUAGE plpgsql AS
 $$
 DECLARE
     drained timestamptz := CASE WHEN p_pending_uploads = 0 THEN now() END;
 BEGIN
+    IF device_is_revoked(p_user_id, p_device_id) THEN
+        RETURN false;
+    END IF;
     INSERT INTO device_sync_states AS state (user_id, device_id, last_drained_at)
     VALUES (p_user_id, p_device_id, drained)
     ON CONFLICT (user_id, device_id) DO UPDATE
@@ -336,8 +356,9 @@ $$
 $$;
 
 -- Ein Gerät ohne Kontakt seit max_idle gilt als verloren und wird ausgemustert: Es darf nichts
--- mehr hochladen und hält keine Vermerke mehr fest. Meldet es sich doch, löscht es seine
--- lokalen Daten und lädt alles neu; dort noch nicht übertragene Änderungen gehen verloren.
+-- mehr hochladen und hält keine Vermerke mehr fest. Die Wartungsaufgabe räumt so alle auf einmal auf;
+-- meldet sich ein Gerät vorher, mustert device_is_revoked es aus. Es lädt dann alles neu; noch nicht
+-- übertragene Änderungen lädt es nicht hoch, sondern sichert sie zum Export (E10, ADR 0012).
 CREATE FUNCTION retire_inactive_devices(max_idle interval DEFAULT interval '180 days') RETURNS integer
     LANGUAGE sql AS
 $$
