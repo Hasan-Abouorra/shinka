@@ -135,10 +135,10 @@ class PostgresAccountsTest {
         SyncTokens tokens = tokens();
         UUID phone = newId();
         tokens.issue(account.id(), phone, 0);
-        assertEquals(NOW, accounts.requestDeletion(account.id()));
+        assertEquals(Optional.of(NOW), accounts.requestDeletion(account.id()));
         Accounts later = new Accounts(new JdbcAccounts(() -> connection), devices, provider,
                 Clock.offset(CLOCK, Duration.ofHours(1)), random);
-        assertEquals(NOW, later.requestDeletion(account.id()));
+        assertEquals(Optional.of(NOW), later.requestDeletion(account.id()));
         assertFalse(gate.isActive(account.id()));
         assertEquals("account_deleted", text("SELECT revoke_reason FROM device_sync_states WHERE device_id = ?", phone));
         assertThrows(AccountLockedException.class, () -> tokens.issue(account.id(), newId(), 0));
@@ -184,6 +184,22 @@ class PostgresAccountsTest {
         provider.unavailable = false;
         assertEquals(AccountPurge.Outcome.PURGED, later.purge(account.id()));
         assertEquals(0, later.overdue(Duration.ofHours(1)));
+    }
+
+    @Test
+    void nimmtNeueLoeschungenVorWiederholtGescheiterten() {
+        Account stuck = accounts.signIn(new Identity("https://auth.test/v1", "haengt-fest"));
+        Account waiting = accounts.signIn(new Identity("https://auth.test/v1", "wartet"));
+        Account fresh = accounts.signIn(new Identity("https://auth.test/v1", "frisch"));
+        JdbcAccounts store = new JdbcAccounts(() -> connection);
+        store.requestDeletion(stuck.id(), NOW);
+        store.requestDeletion(waiting.id(), NOW.plusSeconds(1));
+        store.requestDeletion(fresh.id(), NOW.plusSeconds(2));
+        store.recordPurgeFailure(stuck.id(), NOW.plusSeconds(20));
+        store.recordPurgeFailure(waiting.id(), NOW.plusSeconds(10));
+        assertEquals(List.of(fresh.id(), waiting.id(), stuck.id()), store.dueForPurge(NOW.plusSeconds(30), 10),
+                "Noch nie versuchte zuerst, dann die am längsten nicht versuchten: Ein hängendes Konto hält keins auf");
+        assertEquals(List.of(fresh.id()), store.dueForPurge(NOW.plusSeconds(30), 1));
     }
 
     @Test
@@ -301,30 +317,7 @@ class PostgresAccountsTest {
 
     /** Je Tabelle mit {@code user_id} mindestens eine Zeile, auch Vermerke, Korrekturen und Fehler. */
     private void fillEveryTable(UUID user) throws SQLException {
-        UUID campaign = newId();
-        UUID mission = newId();
-        UUID quest = newId();
-        UUID gone = newId();
-        UUID device = newId();
-        execute("INSERT INTO profiles (id, user_id) VALUES (?, ?)", user, user);
-        execute("INSERT INTO devices (id, user_id, platform) VALUES (?, ?, 'ios')", device, user);
-        execute("INSERT INTO campaigns (id, user_id, title, stat) VALUES (?, ?, 'Marathon', 'FIT')", campaign, user);
-        execute("INSERT INTO missions (id, user_id, campaign_id, title) VALUES (?, ?, ?, 'Grundlage')", mission, user, campaign);
-        execute("INSERT INTO quests (id, user_id, mission_id, title, lens, payload, payload_version) "
-                + "VALUES (?, ?, ?, 'Lauf', 'fitness', '{\"v\": 1}', 1)", quest, user, mission);
-        execute("INSERT INTO quest_items (id, user_id, quest_id, kind, payload, payload_version) "
-                + "VALUES (?, ?, ?, 'step', '{\"v\": 1, \"title\": \"Dehnen\"}', 1)", newId(), user, quest);
-        execute("INSERT INTO notes (id, user_id, quest_id, body) VALUES (?, ?, ?, 'Notiz')", newId(), user, quest);
-        execute("INSERT INTO events (id, user_id, type, occurred_at, local_day, payload) "
-                + "VALUES (?, ?, 'focus.session_completed', now(), current_date, '{\"v\": 1}')", newId(), user);
-        execute("INSERT INTO upload_errors (id, user_id, op_type, table_name, row_id, reason) "
-                + "VALUES (?, ?, 'PUT', 'quests', ?, 'Prüfung nicht erfüllt')", newId(), user, newId());
-        execute("INSERT INTO quests (id, user_id, title, lens, payload, payload_version) "
-                + "VALUES (?, ?, 'Weg', 'fitness', '{\"v\": 1}', 1)", gone, user);
-        execute("DELETE FROM quests WHERE id = ?", gone);
-        execute("SELECT touch_device(?, ?, 0)", user, device);
-        execute("INSERT INTO stamp_corrections (user_id, original_stamp, table_name, row_id, device_id, corrected_stamp) "
-                + "VALUES (?, 'vorher', 'quests', ?, ?, 'nachher')", user, quest, device);
+        AccountData.fillEveryTable(connection, user, this::newId);
     }
 
     private List<String> userTables() {

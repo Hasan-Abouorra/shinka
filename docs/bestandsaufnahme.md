@@ -311,3 +311,46 @@ Freigegeben am 13. Dezember 2026 als E14. Umgesetzt am selben Tag; Schritt 2 gil
 
 Absichtlich eingebaute Fehler, alle erkannt: gescheiterter Versuch ohne Vermerk, aktives Konto beim Anmeldedienst gelöscht, Verzug ohne Altersgrenze gezählt, Wiederholung als Erfolg gezählt, Versuche in der Datenbank nicht hochgezählt.
 
+## 16. Gleichzeitige Löschläufe und Integrationstest gescheiterter Löschungen
+
+Prüfauftrag vom 13. Dezember 2026, umgesetzt am selben Tag. Entscheidung als Nachtrag in ADR 0017, Punkte 23 bis 27.
+
+### Befund
+
+`MaintenanceJobs` führte die drei Aufgaben in SQL unter einer Advisory-Sperre aus, die Wiederholung der Kontolöschungen nicht. Zwei Instanzen, oder die Löschanfrage und die Wartungsaufgabe, konnten deshalb dieselbe offene Löschung zugleich bearbeiten. Das Ergebnis war trotzdem richtig, weil jeder Schritt wiederholbar ist: Der Anmeldedienst meldet eine schon gelöschte Identität als erledigt, und das zweite Löschen in PostgreSQL findet keine Zeile mehr. Zwei echte Fehler gab es aber:
+
+- Der Anmeldedienst wurde für dasselbe Konto doppelt aufgerufen.
+- Eine wiederholte Löschanfrage, etwa ein neuer Versuch der App während einer laufenden Löschung, wartete auf deren Ende, fand dann keine Zeile mehr und endete mit `500` statt `404`.
+
+Dazu kam eine Lücke in der Reihenfolge: Die Wartungsaufgabe nahm immer die ältesten 50 offenen Löschungen. Scheitern genau diese dauerhaft, kämen neuere nie an die Reihe.
+
+### Umsetzung
+
+| Punkt | Umsetzung |
+| --- | --- |
+| Reservierung | Jeder Versuch reserviert sein Konto zu Beginn seiner Transaktion: `SELECT … FOR UPDATE SKIP LOCKED` auf `users`, nur bei `deletion_requested`. Ein zweiter Lauf wartet nicht, sondern meldet `IN_PROGRESS` und ruft den Anmeldedienst nicht auf |
+| Abbruch | Die Sperre endet mit der Transaktion, auch wenn der Prozess abbricht. Hängt ein Lauf, beendet PostgreSQL seine Sitzung nach zwei Minuten ohne Anweisung (`idle_in_transaction_session_timeout`, nur für diese Transaktion) |
+| Kein verlorener Auftrag | Der Auftrag steht im Konto und verschwindet erst mit der erfolgreichen Löschung |
+| Reihenfolge | Erst Löschungen ohne Fehlversuch, dann die am längsten nicht versuchten |
+| Wiederholte Löschanfrage | Findet sie kein Konto mehr, antwortet die API `404` wie bei jeder späteren Wiederholung; `IN_PROGRESS` ergibt `deletion_requested` |
+| Wartungslauf | Ein Konto, dessen Fehlversuch sich nicht einmal vermerken lässt, hält die übrigen nicht mehr auf; der Bericht zählt übersprungene Konten (`inProgress`) |
+
+Eine Advisory-Sperre für den ganzen Lauf scheidet aus: Sie müsste über viele Transaktionen gehalten werden, bliebe nach einem Fehler an einer Verbindung im Pool hängen und deckte die Löschung in der Anfrage selbst nicht ab.
+
+### Tests und wo sie gelaufen sind
+
+| Test | Prüft | Lokal ausgeführt | Erst in der CI |
+| --- | --- | --- | --- |
+| `PostgresAccountDeletionTest`, 6 Tests | Festgeschriebene Transaktionen auf getrennten Verbindungen gegen PostgreSQL: Anmeldedienst scheitert, Konto bleibt gesperrt, Fehlversuch gezählt, Wiederholung löscht bei Supabase und dann alles in PostgreSQL, ein weiterer Lauf ruft nichts mehr auf; Supabase löscht, die Transaktion in PostgreSQL scheitert (Testtrigger), der nächste Versuch löst es auf; zwei Läufe zugleich und Abbruch des ersten; hängender Lauf; Grenze nur für die Löschtransaktion; Löschanfrage während der Löschung | Ja, grün gegen PostgreSQL 16 | Ja, gegen PostgreSQL 17 |
+| `PostgresAccountsTest`, neuer Test | Reihenfolge der Wiederholungen | Ja | Ja |
+| `AccountsTest`, 2 neue Tests | Überspringen bei fremder Reservierung, Löschanfrage ohne Konto | Ja | Ja |
+| `AccountDeletionRetryTest`, 3 Tests | Der ganze Ablauf über HTTP und `MaintenanceJobs.runAll()` mit der echten Anwendung, samt Protokollzeilen: Ausfall des Anmeldedienstes, Fehler in PostgreSQL nach der Löschung bei Supabase, eine zweite Instanz hält das Konto und bricht ab | Nein, nur gegen nachgebildete Schnittstellen übersetzt | Ja; noch nicht gelaufen |
+
+### Bestehende Tests, die angepasst wurden
+
+Keine Prüfung wurde entfernt oder abgeschwächt. `AccountsTest` und `PostgresAccountsTest` erwarten den Zeitpunkt der Löschanfrage nun als `Optional`, weil die Anfrage kein Konto mehr finden kann; die erwarteten Werte sind gleich. Die Hilfe `assertAllDataGone` ist aus `AccountApiTest` in die gemeinsame Testbasis gewandert, und der nachgebildete Anmeldedienst zählt seine Löschaufrufe.
+
+### Aussagekraft
+
+Absichtlich eingebaute Fehler, alle erkannt: Reservierung ohne `SKIP LOCKED`, Reservierung ohne Zeilensperre, keine Grenze für hängende Läufe, Löschanfrage ohne Konto wirft, alte Reihenfolge, Versuch ohne Reservierung, fremde Reservierung als erledigt gewertet. Nicht erkannt und ohne Wirkung: Geräte eines schon gelöschten Kontos abmelden, denn es gibt keine mehr.
+

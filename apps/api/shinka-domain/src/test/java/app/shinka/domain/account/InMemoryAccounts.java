@@ -4,10 +4,12 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /** Konten im Speicher für Unit-Tests. */
@@ -17,6 +19,8 @@ final class InMemoryAccounts implements AccountStore {
     final Map<Identity, UUID> identities = new LinkedHashMap<>();
     final Map<UUID, Instant> deletionRequestedAt = new HashMap<>();
     final Map<UUID, Integer> purgeAttempts = new HashMap<>();
+    /** Konten, die gerade ein anderer Lauf löscht, etwa eine zweite Instanz. */
+    final Set<UUID> claimedElsewhere = new HashSet<>();
     final Map<UUID, Instant> lastPurgeFailure = new HashMap<>();
 
     @Override
@@ -42,9 +46,18 @@ final class InMemoryAccounts implements AccountStore {
     }
 
     @Override
-    public Instant requestDeletion(UUID userId, Instant now) {
+    public Optional<Instant> requestDeletion(UUID userId, Instant now) {
+        if (!accounts.containsKey(userId)) {
+            return Optional.empty();
+        }
         accounts.computeIfPresent(userId, (id, account) -> new Account(id, AccountStatus.DELETION_REQUESTED));
-        return deletionRequestedAt.computeIfAbsent(userId, id -> now);
+        return Optional.of(deletionRequestedAt.computeIfAbsent(userId, id -> now));
+    }
+
+    @Override
+    public boolean claimForPurge(UUID userId) {
+        Account account = accounts.get(userId);
+        return account != null && !account.active() && !claimedElsewhere.contains(userId);
     }
 
     @Override
@@ -55,9 +68,12 @@ final class InMemoryAccounts implements AccountStore {
 
     @Override
     public List<UUID> dueForPurge(Instant requestedUntil, int limit) {
+        Comparator<UUID> lastFailure = Comparator.comparing(lastPurgeFailure::get,
+                Comparator.nullsFirst(Comparator.<Instant>naturalOrder()));
         return deletionRequestedAt.entrySet().stream()
                 .filter(entry -> !entry.getValue().isAfter(requestedUntil) && accounts.containsKey(entry.getKey()))
-                .sorted(Map.Entry.comparingByValue(Comparator.naturalOrder()))
+                .sorted(Map.Entry.<UUID, Instant>comparingByKey(lastFailure)
+                        .thenComparing(Map.Entry.comparingByValue(Comparator.naturalOrder())))
                 .limit(limit).map(Map.Entry::getKey).toList();
     }
 

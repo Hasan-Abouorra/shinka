@@ -4,9 +4,11 @@ import app.shinka.domain.account.Account;
 import app.shinka.domain.account.AccountStatus;
 import app.shinka.domain.account.AccountStore;
 import app.shinka.domain.account.Identity;
+import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -19,10 +21,24 @@ import java.util.UUID;
 /** Konten und Identitäten in {@code users} und {@code identities} (ADR 0017). */
 public final class JdbcAccounts implements AccountStore {
 
+    /**
+     * Längste Pause ohne Anweisung, solange ein Lauf ein Konto zur Löschung reserviert hat. Die Pause entsteht
+     * beim Aufruf des Anmeldedienstes (höchstens etwa 15 Sekunden je Identität); hängt der Lauf länger, beendet
+     * PostgreSQL die Sitzung samt Reservierung, und ein anderer Lauf übernimmt.
+     */
+    static final Duration CLAIM_IDLE_LIMIT = Duration.ofMinutes(2);
+
     private final ConnectionSource connections;
+    private final Duration claimIdleLimit;
 
     public JdbcAccounts(ConnectionSource connections) {
+        this(connections, CLAIM_IDLE_LIMIT);
+    }
+
+    /** Mit eigener Grenze für hängende Läufe, für Tests. */
+    JdbcAccounts(ConnectionSource connections, Duration claimIdleLimit) {
         this.connections = Objects.requireNonNull(connections, "connections");
+        this.claimIdleLimit = Objects.requireNonNull(claimIdleLimit, "claimIdleLimit");
     }
 
     @Override
@@ -71,17 +87,15 @@ public final class JdbcAccounts implements AccountStore {
     }
 
     @Override
-    public Instant requestDeletion(UUID userId, Instant now) {
+    public Optional<Instant> requestDeletion(UUID userId, Instant now) {
         String sql = "UPDATE users SET status = 'deletion_requested', "
                 + "deletion_requested_at = coalesce(deletion_requested_at, ?) WHERE id = ? RETURNING deletion_requested_at";
         try (PreparedStatement statement = connections.current().prepareStatement(sql)) {
             statement.setObject(1, OffsetDateTime.ofInstant(now, ZoneOffset.UTC));
             statement.setObject(2, userId);
             try (ResultSet rows = statement.executeQuery()) {
-                if (!rows.next()) {
-                    throw new PersistenceException("Löschanfrage für ein unbekanntes Konto", null);
-                }
-                return rows.getObject(1, OffsetDateTime.class).toInstant();
+                // Keine Zeile: Eine gleichzeitige Löschung hat das Konto gerade entfernt.
+                return rows.next() ? Optional.of(rows.getObject(1, OffsetDateTime.class).toInstant()) : Optional.empty();
             }
         } catch (SQLException error) {
             throw failure("Löschanfrage speichern", error);
@@ -107,8 +121,9 @@ public final class JdbcAccounts implements AccountStore {
 
     @Override
     public List<UUID> dueForPurge(Instant requestedUntil, int limit) {
+        // Noch nie gescheiterte zuerst, dann die am längsten nicht versuchten: Hängt ein Konto, kommen die übrigen dran.
         String sql = "SELECT id FROM users WHERE status = 'deletion_requested' AND deletion_requested_at <= ? "
-                + "ORDER BY deletion_requested_at, id LIMIT ?";
+                + "ORDER BY last_purge_failure_at NULLS FIRST, deletion_requested_at, id LIMIT ?";
         try (PreparedStatement statement = connections.current().prepareStatement(sql)) {
             statement.setObject(1, OffsetDateTime.ofInstant(requestedUntil, ZoneOffset.UTC));
             statement.setInt(2, limit);
@@ -121,6 +136,33 @@ public final class JdbcAccounts implements AccountStore {
             }
         } catch (SQLException error) {
             throw failure("Fällige Löschungen lesen", error);
+        }
+    }
+
+    @Override
+    public boolean claimForPurge(UUID userId) {
+        // Zeilensperre bis zum Ende der Transaktion; SKIP LOCKED wartet nicht auf einen anderen Lauf. Bricht der
+        // Prozess ab, beendet PostgreSQL mit der Verbindung auch die Sperre. Hängt er nur oder ist sein Rechner
+        // nicht mehr erreichbar, beendet PostgreSQL die Sitzung nach CLAIM_IDLE_LIMIT; sonst erst TCP-Keepalive.
+        String claim = "SELECT 1 FROM users WHERE id = ? AND status = 'deletion_requested' FOR UPDATE SKIP LOCKED";
+        String limit = "SELECT set_config('idle_in_transaction_session_timeout', ?, true)";
+        try {
+            Connection connection = connections.current();
+            try (PreparedStatement statement = connection.prepareStatement(claim)) {
+                statement.setObject(1, userId);
+                try (ResultSet rows = statement.executeQuery()) {
+                    if (!rows.next()) {
+                        return false;
+                    }
+                }
+            }
+            try (PreparedStatement statement = connection.prepareStatement(limit)) {
+                statement.setString(1, claimIdleLimit.toMillis() + "ms");
+                statement.execute();
+            }
+            return true;
+        } catch (SQLException error) {
+            throw failure("Konto für die Löschung reservieren", error);
         }
     }
 

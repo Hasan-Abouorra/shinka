@@ -59,11 +59,12 @@ public final class Accounts {
 
     /**
      * Löschanfrage: Das Konto ist sofort gesperrt, alle Geräte sind abgemeldet. Gelöscht wird es von
-     * {@link AccountPurge}. Eine wiederholte Anfrage ändert nichts und liefert den ersten Zeitpunkt.
+     * {@link AccountPurge}. Eine wiederholte Anfrage ändert nichts und liefert den ersten Zeitpunkt. Leer,
+     * wenn das Konto inzwischen gelöscht ist, etwa bei einer Wiederholung während der Löschung.
      */
-    public Instant requestDeletion(UUID userId) {
-        Instant requestedAt = store.requestDeletion(userId, clock.instant());
-        devices.revokeAll(userId, DeviceRegistry.RevokeReason.ACCOUNT_DELETED);
+    public Optional<Instant> requestDeletion(UUID userId) {
+        Optional<Instant> requestedAt = store.requestDeletion(userId, clock.instant());
+        requestedAt.ifPresent(at -> devices.revokeAll(userId, DeviceRegistry.RevokeReason.ACCOUNT_DELETED));
         return requestedAt;
     }
 
@@ -72,8 +73,8 @@ public final class Accounts {
      * schon gelöscht oder wurde nie angelegt. Wiederholungen liefern den ersten Zeitpunkt.
      */
     public Optional<DeletionRequest> requestDeletion(Identity identity) {
-        return store.findByIdentity(identity)
-                .map(account -> new DeletionRequest(account.id(), requestDeletion(account.id())));
+        return store.findByIdentity(identity).flatMap(account -> requestDeletion(account.id())
+                .map(requestedAt -> new DeletionRequest(account.id(), requestedAt)));
     }
 
     /** Angenommene Löschanfrage: welches Konto und seit wann. */

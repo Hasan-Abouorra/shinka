@@ -4,7 +4,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -34,6 +33,8 @@ public final class AccountPurge {
         PURGED,
         /** Der Anmeldedienst hat nicht gelöscht; der Versuch ist vermerkt und wird wiederholt. */
         RETRY_LATER,
+        /** Ein anderer Lauf löscht das Konto gerade; bricht er ab, bleibt die Löschanfrage für den nächsten. */
+        IN_PROGRESS,
         /** Kein Konto mit Löschanfrage, etwa weil es schon gelöscht ist. */
         NOT_REQUESTED
     }
@@ -46,11 +47,14 @@ public final class AccountPurge {
         return store.dueForPurge(clock.instant(), limit);
     }
 
-    /** Löscht ein Konto mit Löschanfrage endgültig. Gehört in eine eigene Transaktion je Konto. */
+    /**
+     * Löscht ein Konto mit Löschanfrage endgültig. Gehört in eine eigene Transaktion je Konto: Die
+     * Reservierung des Kontos gilt bis zu deren Ende, auch während des Aufrufs beim Anmeldedienst.
+     */
     public Outcome purge(UUID userId) {
-        Optional<Account> account = store.find(userId);
-        if (account.isEmpty() || account.get().active()) {
-            return Outcome.NOT_REQUESTED;
+        if (!store.claimForPurge(userId)) {
+            boolean pending = store.find(userId).filter(account -> !account.active()).isPresent();
+            return pending ? Outcome.IN_PROGRESS : Outcome.NOT_REQUESTED;
         }
         try {
             store.identitiesOf(userId).forEach(provider::deleteUser);
@@ -74,8 +78,8 @@ public final class AccountPurge {
             switch (purge(userId)) {
                 case PURGED -> purged++;
                 case RETRY_LATER -> retryLater++;
-                case NOT_REQUESTED -> {
-                    // gleichzeitig gelöscht: nichts zu tun
+                case IN_PROGRESS, NOT_REQUESTED -> {
+                    // ein anderer Lauf löscht oder hat gelöscht: nichts zu tun
                 }
             }
         }

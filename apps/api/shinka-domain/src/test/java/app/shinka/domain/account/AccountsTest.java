@@ -110,14 +110,13 @@ class AccountsTest {
     @Test
     void sperrtDasKontoMitDerLoeschanfrageUndMeldetAlleGeraeteAb() {
         Account account = accounts.signIn(HASAN);
-        Instant requestedAt = accounts.requestDeletion(account.id());
-        assertEquals(NOW, requestedAt);
+        assertEquals(Optional.of(NOW), accounts.requestDeletion(account.id()));
         assertThrows(AccountLockedException.class, () -> accounts.requireActive(HASAN));
         assertEquals(List.of(account.id() + ":ACCOUNT_DELETED"), revoked);
 
         Accounts later = new Accounts(store, revokingDevices(), provider, Clock.offset(clock, Duration.ofHours(2)),
                 new Random(4));
-        assertEquals(NOW, later.requestDeletion(account.id()), "Eine Wiederholung behält den ersten Zeitpunkt");
+        assertEquals(Optional.of(NOW), later.requestDeletion(account.id()), "Eine Wiederholung behält den ersten Zeitpunkt");
         assertEquals(1, store.accounts.size(), "Bis zur Bereinigung entsteht kein neues Konto");
     }
 
@@ -169,6 +168,29 @@ class AccountsTest {
         assertFalse(store.purge(active.id()), "Ein aktives Konto lässt sich nicht bereinigen");
         assertTrue(store.find(active.id()).isPresent());
         assertEquals(List.of(HASAN), provider.deleted, "Beim Anmeldedienst bleibt ein aktives Konto unberührt");
+    }
+
+    @Test
+    void loeschtNieGleichzeitigMitEinemAnderenLaufUndVerliertKeinenAuftrag() {
+        Account account = accounts.signIn(HASAN);
+        accounts.requestDeletion(account.id());
+        AccountPurge purge = new AccountPurge(store, provider, clock);
+        store.claimedElsewhere.add(account.id());
+        assertEquals(AccountPurge.Outcome.IN_PROGRESS, purge.purge(account.id()));
+        assertEquals(new AccountPurge.Result(0, 0), purge.run(100), "Der zweite Lauf überspringt das Konto");
+        assertTrue(provider.deleted.isEmpty(), "Kein doppelter Aufruf beim Anmeldedienst");
+        store.claimedElsewhere.remove(account.id());
+        assertEquals(AccountPurge.Outcome.PURGED, purge.purge(account.id()), "Nach dem Abbruch des anderen Laufs");
+        assertEquals(List.of(HASAN), provider.deleted);
+    }
+
+    @Test
+    void liefertBeiEinerLoeschanfrageWaehrendDerLoeschungKeinKonto() {
+        Account account = accounts.signIn(HASAN);
+        accounts.requestDeletion(account.id());
+        new AccountPurge(store, provider, clock).purge(account.id());
+        assertEquals(Optional.empty(), accounts.requestDeletion(account.id()), "Schon gelöscht: kein Fehler");
+        assertEquals(Optional.empty(), accounts.requestDeletion(HASAN));
     }
 
     @Test

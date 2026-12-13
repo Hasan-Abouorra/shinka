@@ -3,7 +3,6 @@ package app.shinka.api.account;
 import app.shinka.api.web.ApiErrors;
 import app.shinka.domain.account.Account;
 import app.shinka.domain.account.AccountExport;
-import app.shinka.domain.account.AccountPurge;
 import app.shinka.domain.account.Accounts;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -71,8 +70,12 @@ public class AccountController {
             return ApiErrors.problem(HttpStatus.NOT_FOUND, "kein-konto", "Kein Konto",
                     "Zu dieser Anmeldung gibt es kein Konto: Es ist schon gelöscht oder wurde nie angelegt.");
         }
-        AccountPurge.Outcome outcome = deletion.purgeNow(request.get().userId());
-        String status = outcome == AccountPurge.Outcome.RETRY_LATER ? "deletion_requested" : "deleted";
+        String status = switch (deletion.purgeNow(request.get().userId())) {
+            // NOT_REQUESTED: Ein gleichzeitiger Lauf hat das Konto schon gelöscht.
+            case PURGED, NOT_REQUESTED -> "deleted";
+            // IN_PROGRESS: Ein gleichzeitiger Lauf löscht es gerade; scheitert er, bleibt die Löschanfrage.
+            case RETRY_LATER, IN_PROGRESS -> "deletion_requested";
+        };
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .body(new DeletionView(status, request.get().requestedAt().toString()));
     }

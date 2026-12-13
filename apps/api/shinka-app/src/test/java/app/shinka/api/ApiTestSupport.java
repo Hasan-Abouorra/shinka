@@ -41,6 +41,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Assumptions;
@@ -124,6 +125,7 @@ public abstract class ApiTestSupport {
     protected static final class FakeIdentityProvider implements IdentityProviderAdmin {
 
         private final Set<Identity> deleted = ConcurrentHashMap.newKeySet();
+        private final Map<Identity, AtomicInteger> deleteCalls = new ConcurrentHashMap<>();
         private volatile boolean unavailable;
 
         @Override
@@ -134,12 +136,19 @@ public abstract class ApiTestSupport {
 
         @Override
         public void deleteUser(Identity identity) {
+            deleteCalls.computeIfAbsent(identity, key -> new AtomicInteger()).incrementAndGet();
             failIfUnavailable();
             deleted.add(identity);
         }
 
         public boolean wasDeleted(String subject) {
             return deleted.contains(new Identity(ISSUER, subject));
+        }
+
+        /** Alle Löschaufrufe für diese Identität, auch gescheiterte. */
+        public int deleteCalls(String subject) {
+            AtomicInteger calls = deleteCalls.get(new Identity(ISSUER, subject));
+            return calls == null ? 0 : calls.get();
         }
 
         public void unavailable(boolean value) {
@@ -361,6 +370,14 @@ public abstract class ApiTestSupport {
         } catch (SQLException error) {
             throw new IllegalStateException("Abfrage fehlgeschlagen (SQLState " + error.getSQLState() + ")", error);
         }
+    }
+
+    /** Keine Zeile des Kontos mehr, weder in {@code users} noch in einer Tabelle mit {@code user_id}. */
+    protected void assertAllDataGone(UUID userId) {
+        for (String table : userTables()) {
+            assertEquals(0, count("SELECT count(*) FROM " + table + " WHERE user_id = ?", userId), table);
+        }
+        assertEquals(0, count("SELECT count(*) FROM users WHERE id = ?", userId));
     }
 
     /** Alle Tabellen mit Nutzerdaten: Export und Löschung müssen jede davon erfassen. */

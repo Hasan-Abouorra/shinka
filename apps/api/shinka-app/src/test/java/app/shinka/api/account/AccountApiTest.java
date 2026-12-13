@@ -134,13 +134,6 @@ class AccountApiTest extends ApiTestSupport {
         assertEquals(1, count("SELECT count(*) FROM identities WHERE subject = ?", subject), "Der neue Versuch klappt");
     }
 
-    private void assertAllDataGone(UUID userId) {
-        for (String table : userTables()) {
-            assertEquals(0, count("SELECT count(*) FROM " + table + " WHERE user_id = ?", userId), table);
-        }
-        assertEquals(0, count("SELECT count(*) FROM users WHERE id = ?", userId));
-    }
-
     @Test
     void exportiertNurEigeneDatenAlsDateiUndWiederholbar() {
         String mine = token(newSubject());

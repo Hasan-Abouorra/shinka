@@ -1,6 +1,6 @@
 # 0017 Konten, Anmeldung, Geräte, Export und Kontolöschung
 
-- Status: festgelegt am 11. Dezember 2026 in Roadmap-Schritt 2, zweiter Teil; freigegeben am 13. Dezember 2026 als E14 mit den Festlegungen unten; setzt E2, E7, E10 und E13 samt Auflagen um
+- Status: festgelegt am 11. Dezember 2026 in Roadmap-Schritt 2, zweiter Teil; freigegeben am 13. Dezember 2026 als E14 mit den Festlegungen unten; ergänzt am selben Tag um gleichzeitige Löschläufe (Punkte 23 bis 27) nach dem Prüfauftrag zu parallelen Wartungsaufgaben; setzt E2, E7, E10 und E13 samt Auflagen um
 - Grundlage: Freigabe von Schritt 2, Teil 2 mit den Anforderungen zu Kontotrennung, Kontolöschung, Idempotenz und Integrationstests; ADR 0002, 0007, 0012, 0015, 0016
 
 ## Kontext
@@ -45,9 +45,19 @@ Die App soll über Monate offline laufen, Geräte wechseln, Uploads wiederholen 
 
 18. Anmeldung, Löschanfrage, endgültige Löschung, Export sowie Entfernen und Abmelden von Geräten lassen sich beliebig wiederholen, ohne doppelte Konten, Löschungen oder Exportdaten.
 19. Ist der Anmeldedienst bei der ersten Anmeldung nicht erreichbar, bricht die Anmeldung mit `503` ab: verständlicher Hinweis, `Retry-After: 30`, nichts angelegt. Ein neuer Versuch ist jederzeit möglich.
-20. Die Wartungsaufgaben laufen alle 15 Minuten in dieser Reihenfolge: ausmustern, warnen, Löschvermerke aufräumen, gescheiterte Kontolöschungen wiederholen. Die Aufgaben in SQL laufen unter einer Advisory-Sperre, damit zwei Instanzen sie nicht gleichzeitig ausführen; Kontolöschungen sind ohnehin wiederholbar. Das Protokoll nennt Anzahlen und Löschquittungen (Punkt 16), keine Inhalte.
+20. Die Wartungsaufgaben laufen alle 15 Minuten in dieser Reihenfolge: ausmustern, warnen, Löschvermerke aufräumen, gescheiterte Kontolöschungen wiederholen. Die Aufgaben in SQL laufen unter einer Advisory-Sperre, damit zwei Instanzen sie nicht gleichzeitig ausführen; Kontolöschungen reserviert jeder Lauf einzeln (Punkte 23 bis 27). Das Protokoll nennt Anzahlen und Löschquittungen (Punkt 16), keine Inhalte.
 21. Fehler kommen als Problem Details mit einem Typ, an dem die App den Fall erkennt (`/probleme/konto-gesperrt`, `/probleme/geraet-abgemeldet`, `/probleme/anmeldung-unbekannt`, `/probleme/dienst-nicht-erreichbar` und andere). Die Texte enthalten keine Werte aus der Anfrage.
 22. Die Warnung nach 150 Tagen in der Geräteverwaltung reicht für das MVP; Push folgt später.
+
+### Gleichzeitige Löschläufe und Abbrüche
+
+Nachtrag vom 13. Dezember 2026. Mehrere Instanzen der API können die Wartungsaufgabe zugleich ausführen, und die Löschanfrage löscht selbst sofort. Ohne Absprache konnten so zwei Läufe dieselbe offene Löschung bearbeiten. Das Ergebnis blieb richtig, weil jeder Schritt wiederholbar ist, aber der Anmeldedienst wurde doppelt aufgerufen, und eine wiederholte Löschanfrage während einer laufenden Löschung endete mit `500`.
+
+23. Jeder Versuch reserviert sein Konto zu Beginn seiner Transaktion mit einer Zeilensperre auf `users` (`FOR UPDATE SKIP LOCKED`, nur bei Status `deletion_requested`). Ein zweiter Lauf wartet nicht, sondern überspringt das Konto; die Löschanfrage antwortet in diesem Fall `deletion_requested`. Eine Advisory-Sperre für den ganzen Lauf kommt nicht in Frage: Sie müsste über viele Transaktionen gehalten werden, bliebe nach einem Fehler an einer Verbindung im Pool hängen und deckte die sofortige Löschung in der Anfrage nicht ab.
+24. Die Reservierung endet immer mit der Transaktion: nach Erfolg, nach einem Fehler und beim Abbruch des Prozesses, weil PostgreSQL mit der Verbindung auch die Sperre beendet. Hängt ein Lauf oder ist sein Rechner nicht mehr erreichbar, beendet PostgreSQL die Sitzung nach zwei Minuten ohne Anweisung (`idle_in_transaction_session_timeout`, nur für diese Transaktion gesetzt). Ein Aufruf beim Anmeldedienst dauert höchstens etwa 15 Sekunden; ohne diese Grenze hielte erst TCP-Keepalive die Sperre auf, mit den Voreinstellungen von Linux nach gut zwei Stunden.
+25. Der Auftrag selbst steht im Konto (`deletion_requested`) und verschwindet erst mit der erfolgreichen Löschung. Ein abgebrochener Lauf verliert also keinen Auftrag; der nächste Lauf nimmt ihn auf.
+26. Die Wartungsaufgabe nimmt zuerst Löschungen ohne Fehlversuch, dann die am längsten nicht versuchten (`last_purge_failure_at`). So hält ein Konto, dessen Löschung immer wieder scheitert, die übrigen nicht auf, auch wenn mehr Löschungen ausstehen, als ein Lauf bearbeitet.
+27. Eine wiederholte Löschanfrage während einer laufenden Löschung wartet deren Ende ab. Ist das Konto danach gelöscht, antwortet die API `404` wie bei jeder späteren Wiederholung, sonst wie bei der ersten Anfrage. Hat der Anmeldedienst schon gelöscht und ist danach die Transaktion in PostgreSQL gescheitert, löst der nächste Versuch das auf: Der Anmeldedienst meldet die Identität als unbekannt, das gilt als gelöscht, danach werden die Daten gelöscht.
 
 ## Festlegungen bei der Freigabe am 13. Dezember 2026
 
@@ -67,8 +77,10 @@ Die App soll über Monate offline laufen, Geräte wechseln, Uploads wiederholen 
 
 ## Im Code und geprüft durch
 
-- `apps/api/shinka-domain`: `Accounts`, `AccountPurge`, `AccountExport`, `Devices`, `SyncTokens`, Port `IdentityProviderAdmin`; Tests `AccountsTest`, `DevicesAndTokensTest`, `DeviceGenerationTest`
-- `apps/api/shinka-persistence`: `JdbcAccounts`, `JdbcDeviceRegistry`, `JdbcAccountExport`, `JdbcAccountGate`; `PostgresAccountsTest` mit zwei gleichzeitigen Verbindungen, fremden IDs, vollständiger Löschung und dem Ablauf nach 181 Tagen
-- `apps/api/shinka-app`: `SecurityConfig`, `CurrentAccount`, `AccountController`, `AccountDeletion`, `SyncController`, `DeviceController`, `JwksController`, `SyncTokenSigner`, `SupabaseAdmin`, `MaintenanceJobs`, `ApiErrors`; HTTP-Tests mit echtem Webserver gegen PostgreSQL (`AuthenticationTest`, `AccountApiTest` mit sofortiger Löschung, Ausfall des Anmeldedienstes und Wiederholung, `SyncApiTest`, `DeviceApiTest`, `MaintenanceJobsTest`) und `OpenApiContractTest`
-- `db/tests/v1_accounts.sql` und Prüfung 13 in `db/tests/v1_sync.sql`
+Stand 13. Dezember 2026. „Lokal“ heißt hier ausgeführt und grün in der Arbeitsumgebung, gegen PostgreSQL 16. „CI“ heißt nur übersetzt; ausgeführt werden diese Tests erst in der GitHub-CI, und ein Lauf dort steht noch aus.
+
+- `apps/api/shinka-domain`: `Accounts`, `AccountPurge`, `AccountExport`, `Devices`, `SyncTokens`, Port `IdentityProviderAdmin`; Tests `AccountsTest`, `DevicesAndTokensTest`, `DeviceGenerationTest` (lokal)
+- `apps/api/shinka-persistence`: `JdbcAccounts`, `JdbcDeviceRegistry`, `JdbcAccountExport`, `JdbcAccountGate`; `PostgresAccountsTest` mit zwei gleichzeitigen Verbindungen, fremden IDs, vollständiger Löschung, Reihenfolge der Wiederholungen und dem Ablauf nach 181 Tagen; `PostgresAccountDeletionTest` mit festgeschriebenen Transaktionen auf getrennten Verbindungen: Ausfall des Anmeldedienstes und Wiederholung, Fehler in PostgreSQL nach der Löschung beim Anmeldedienst, zwei Läufe zugleich, Abbruch eines Laufs, hängender Lauf, Löschanfrage während der Löschung (lokal)
+- `apps/api/shinka-app`: `SecurityConfig`, `CurrentAccount`, `AccountController`, `AccountDeletion`, `SyncController`, `DeviceController`, `JwksController`, `SyncTokenSigner`, `SupabaseAdmin`, `MaintenanceJobs`, `ApiErrors`; HTTP-Tests mit echtem Webserver gegen PostgreSQL (`AuthenticationTest`, `AccountApiTest` mit sofortiger Löschung, Ausfall des Anmeldedienstes und Wiederholung, `AccountDeletionRetryTest` mit dem ganzen Ablauf über HTTP und Wartungslauf samt Protokollzeilen, `SyncApiTest`, `DeviceApiTest`, `MaintenanceJobsTest`) und `OpenApiContractTest` (CI); `SupabaseAdminTest` (lokal)
+- `db/tests/v1_accounts.sql` und Prüfung 13 in `db/tests/v1_sync.sql` (lokal)
 - `contracts/openapi/shinka-api.yaml`: alle Endpunkte mit Antworten `401`, `403`, `404`, `409` und `503`

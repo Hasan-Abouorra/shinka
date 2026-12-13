@@ -80,13 +80,13 @@ Die Integrationstests brauchen `SHINKA_TEST_JDBC_URL` (sowie `SHINKA_TEST_DB_USE
 | Architekturregeln | 13 Regeln ohne Verstoß, alle 16 Proben schlagen an | Lokal |
 | App | Typprüfung; Web-Build und Darstellung zuletzt am 8. Dezember mit allen sechs Lenses | Lokal; iOS, Android und Expo Go noch nicht |
 | Datenbank | Migration V1, 8 Zusagen in `v1_invariants.sql`, 14 in `v1_sync.sql`, 3 in `v1_accounts.sql` | Lokal gegen PostgreSQL 16, in der CI gegen 17 |
-| Java-Domäne | 89 JUnit-Tests grün | Lokal mit JDK 25, ohne Maven |
-| Datenbankzugriff | 24 JUnit-Tests grün, davon 21 gegen PostgreSQL mit den echten Migrationen, darunter zwei gleichzeitige Verbindungen | Lokal gegen PostgreSQL 16, ohne Maven; in der CI gegen 17 |
+| Java-Domäne | 91 JUnit-Tests grün | Lokal mit JDK 25, ohne Maven |
+| Datenbankzugriff | 31 JUnit-Tests grün, davon 28 gegen PostgreSQL mit den echten Migrationen, darunter gleichzeitige Verbindungen, festgeschriebene Löschläufe mit Fehlern, Abbruch und hängendem Lauf | Lokal gegen PostgreSQL 16, ohne Maven; in der CI gegen 17 |
 | Spring-Anwendung | Haupt- und Testcode ohne Warnung gegen nachgebildete Schnittstellen übersetzt; der Supabase-Adapter mit 5 Tests über echtes HTTP grün | Lokal |
-| Spring-Anwendung im Betrieb | 43 Tests, davon 23 über echtes HTTP gegen PostgreSQL mit Flyway, dazu ArchUnit, Schema-Parität, Vertragstest und Token-Signatur; 5 davon (Supabase-Adapter) laufen schon lokal | Nur in der CI; noch nie ausgeführt |
-| Aussagekraft der Tests | Alle absichtlich eingebauten Fehler werden erkannt, zuletzt 5 in der endgültigen Kontolöschung, davor 3 in der 180-Tage-Regel, 2 in den Konten, 4 im Supabase-Adapter und einer in der Kaskade | Lokal, einmalig |
+| Spring-Anwendung im Betrieb | 46 Tests, davon 26 über echtes HTTP gegen PostgreSQL mit Flyway, dazu ArchUnit, Schema-Parität, Vertragstest und Token-Signatur; 5 davon (Supabase-Adapter) laufen schon lokal | Nur in der CI; noch nie ausgeführt |
+| Aussagekraft der Tests | Alle absichtlich eingebauten Fehler mit Wirkung werden erkannt, zuletzt 7 in der Reservierung gleichzeitiger Löschläufe, davor 5 in der endgültigen Kontolöschung, 3 in der 180-Tage-Regel, 2 in den Konten, 4 im Supabase-Adapter und einer in der Kaskade | Lokal, einmalig |
 | CI-Workflow | actionlint mit shellcheck ohne Befund | Lokal; noch nie auf GitHub gelaufen |
 
 ## Nächste Schritte
 
-Roadmap-Schritt 2 ist umgesetzt und ADR 0017 mit Festlegungen freigegeben (E14). Abgeschlossen ist Schritt 2 erst nach einem grünen CI-Lauf: Er baut das Backend mit Maven und führt den Spring-Teil zum ersten Mal aus. Dafür muss das Repository `Hasan-Abouorra/shinka` auf GitHub angelegt und für Claude freigegeben werden. Danach folgt Schritt 3: Synchronisierung in der App mit PowerSync und den lokalen Regeln aus ADR 0012. Details stehen in der [Bestandsaufnahme](docs/bestandsaufnahme.md).
+Roadmap-Schritt 2 ist umgesetzt und ADR 0017 mit Festlegungen freigegeben (E14); gleichzeitige Löschläufe sind seit dem Nachtrag vom 13. Dezember abgesichert. Abgeschlossen ist Schritt 2 erst nach einem grünen CI-Lauf: Er baut das Backend mit Maven und führt den Spring-Teil zum ersten Mal aus. Dafür muss das Repository `Hasan-Abouorra/shinka` auf GitHub angelegt und für Claude freigegeben werden. Danach folgt Schritt 3: Synchronisierung in der App mit PowerSync und den lokalen Regeln aus ADR 0012. Details stehen in der [Bestandsaufnahme](docs/bestandsaufnahme.md).

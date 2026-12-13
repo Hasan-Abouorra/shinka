@@ -18,13 +18,27 @@ public interface AccountStore {
 
     Optional<Account> find(UUID userId);
 
-    /** Setzt den Status auf Löschanfrage; eine wiederholte Anfrage behält den ersten Zeitpunkt. */
-    Instant requestDeletion(UUID userId, Instant now);
+    /**
+     * Setzt den Status auf Löschanfrage; eine wiederholte Anfrage behält den ersten Zeitpunkt. Leer, wenn es
+     * das Konto nicht gibt, etwa weil eine gleichzeitige Löschung es gerade entfernt hat.
+     */
+    Optional<Instant> requestDeletion(UUID userId, Instant now);
 
     List<Identity> identitiesOf(UUID userId);
 
-    /** Konten mit Löschanfrage bis einschließlich {@code requestedUntil}, älteste zuerst. */
+    /**
+     * Konten mit Löschanfrage bis einschließlich {@code requestedUntil}: zuerst ohne Fehlversuch, dann die am
+     * längsten nicht versuchten, sonst älteste zuerst. So hält ein dauerhaft scheiterndes Konto keins auf.
+     */
     List<UUID> dueForPurge(Instant requestedUntil, int limit);
+
+    /**
+     * Reserviert ein Konto mit Löschanfrage für die laufende Transaktion, ohne zu warten. {@code false}, wenn
+     * es keine Löschanfrage gibt oder ein anderer Lauf das Konto gerade löscht. Die Reservierung endet mit
+     * der Transaktion, auch wenn der Prozess abbricht; die Löschanfrage selbst bleibt bis zur erfolgreichen
+     * Löschung bestehen. So löscht nie mehr als ein Lauf dasselbe Konto, und kein Auftrag geht verloren.
+     */
+    boolean claimForPurge(UUID userId);
 
     /** Löscht das Konto samt allen Daten, nur wenn die Löschung angefragt ist. */
     boolean purge(UUID userId);
