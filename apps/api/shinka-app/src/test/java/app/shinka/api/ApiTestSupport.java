@@ -3,6 +3,7 @@ package app.shinka.api;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import app.shinka.api.web.ServiceUnavailableException;
 import app.shinka.domain.account.Identity;
 import app.shinka.domain.account.IdentityProviderAdmin;
 import com.nimbusds.jose.JOSEException;
@@ -115,23 +116,40 @@ public abstract class ApiTestSupport {
         }
     }
 
-    /** Anmeldedienst im Speicher: Er kennt jede Identität, bis sie gelöscht ist. */
+    /**
+     * Anmeldedienst im Speicher: Er kennt jede Identität, bis sie gelöscht ist, und kann ausfallen wie der
+     * echte Adapter ({@link ServiceUnavailableException}). Ein Test, der ihn ausfallen lässt, schaltet ihn
+     * im {@code finally} wieder ein.
+     */
     protected static final class FakeIdentityProvider implements IdentityProviderAdmin {
 
         private final Set<Identity> deleted = ConcurrentHashMap.newKeySet();
+        private volatile boolean unavailable;
 
         @Override
         public boolean exists(Identity identity) {
+            failIfUnavailable();
             return !deleted.contains(identity);
         }
 
         @Override
         public void deleteUser(Identity identity) {
+            failIfUnavailable();
             deleted.add(identity);
         }
 
         public boolean wasDeleted(String subject) {
             return deleted.contains(new Identity(ISSUER, subject));
+        }
+
+        public void unavailable(boolean value) {
+            unavailable = value;
+        }
+
+        private void failIfUnavailable() {
+            if (unavailable) {
+                throw new ServiceUnavailableException("Anmeldedienst nicht erreichbar");
+            }
         }
     }
 

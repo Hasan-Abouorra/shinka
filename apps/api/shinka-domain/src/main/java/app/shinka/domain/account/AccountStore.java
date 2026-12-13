@@ -28,4 +28,10 @@ public interface AccountStore {
 
     /** Löscht das Konto samt allen Daten, nur wenn die Löschung angefragt ist. */
     boolean purge(UUID userId);
+
+    /** Vermerkt einen gescheiterten Löschversuch: Zahl der Versuche und Zeitpunkt des letzten. */
+    void recordPurgeFailure(UUID userId, Instant at);
+
+    /** Wie viele Konten mit Löschanfrage bis einschließlich {@code requestedUntil} noch bestehen. */
+    int countPendingDeletions(Instant requestedUntil);
 }

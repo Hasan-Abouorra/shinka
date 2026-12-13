@@ -33,6 +33,9 @@ CREATE TABLE users (
     status                text        NOT NULL DEFAULT 'active'
                                       CHECK (status IN ('active', 'deletion_requested')),
     deletion_requested_at timestamptz,
+    -- Gescheiterte Versuche der endgültigen Löschung (ADR 0017); sie gehen mit dem Konto.
+    purge_attempts        integer     NOT NULL DEFAULT 0 CHECK (purge_attempts >= 0),
+    last_purge_failure_at timestamptz,
     created_at            timestamptz NOT NULL DEFAULT now()
 );
 

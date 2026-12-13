@@ -4,7 +4,7 @@
     "title": "SHINKA API",
     "version": "0.1.0",
     "summary": "Schreib-API des Backends. Geräte lesen über PowerSync und schreiben nur hier.",
-    "description": "Vertrag der API aus Roadmap-Schritt 2. Spring-Tests gleichen Endpunkte und Antworten damit ab.\n\n- Alle Anfragen außer `/.well-known/jwks.json` tragen das Token des Anmeldedienstes; die API ordnet es\n  einer eigenen Nutzer-ID zu (E2). Die Nutzer-ID kommt nie aus der Anfrage.\n- Das Konto entsteht beim ersten Aufruf, nur wenn der Anmeldedienst den Nutzer noch kennt (ADR 0017).\n  Jeder Endpunkt mit Anmeldung kann deshalb beim ersten Kontakt `503` liefern.\n- Nach einer Löschanfrage ist das Konto gesperrt (`403`), bis die Wartungsaufgabe es endgültig löscht.\n- Der Upload ist idempotent: Eine wiederholte Anfrage ändert nichts mehr (R1).\n- Einfache Felder werden je Feld oder Feldgruppe nach Stempel zusammengeführt (E9, ADR 0011).\n- Gelöschte Zeilen hinterlassen Löschvermerke; nur `/v1/sync/restore` holt sie zurück (E13, ADR 0015).\n- Nutzlasten prüft die API gegen die JSON Schemas in `contracts/schemas` (R2).\n"
+    "description": "Vertrag der API aus Roadmap-Schritt 2. Spring-Tests gleichen Endpunkte und Antworten damit ab.\n\n- Alle Anfragen außer `/.well-known/jwks.json` tragen das Token des Anmeldedienstes; die API ordnet es\n  einer eigenen Nutzer-ID zu (E2). Die Nutzer-ID kommt nie aus der Anfrage.\n- Das Konto entsteht beim ersten Aufruf, nur wenn der Anmeldedienst den Nutzer noch kennt (ADR 0017).\n  Jeder Endpunkt mit Anmeldung kann deshalb beim ersten Kontakt `503` liefern.\n- Eine Löschanfrage löscht ohne Frist und ohne Widerruf. Scheitert sie am Anmeldedienst, ist das Konto\n  gesperrt (`403`), bis die Wartungsaufgabe die Löschung wiederholt.\n- `503` heißt: Ein benötigter Dienst antwortet nicht, nichts wurde angelegt oder geändert. `Retry-After`\n  nennt die Sekunden bis zum nächsten Versuch.\n- Der Upload ist idempotent: Eine wiederholte Anfrage ändert nichts mehr (R1).\n- Einfache Felder werden je Feld oder Feldgruppe nach Stempel zusammengeführt (E9, ADR 0011).\n- Gelöschte Zeilen hinterlassen Löschvermerke; nur `/v1/sync/restore` holt sie zurück (E13, ADR 0015).\n- Nutzlasten prüft die API gegen die JSON Schemas in `contracts/schemas` (R2).\n"
   },
   "servers": [
     {
@@ -57,7 +57,7 @@
             "$ref": "#/components/responses/DeviceRevoked"
           },
           "503": {
-            "$ref": "#/components/responses/Problem"
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         }
       }
@@ -101,7 +101,7 @@
             "$ref": "#/components/responses/DeviceRevoked"
           },
           "503": {
-            "$ref": "#/components/responses/Problem"
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         }
       }
@@ -145,7 +145,7 @@
             "$ref": "#/components/responses/DeviceRevoked"
           },
           "503": {
-            "$ref": "#/components/responses/Problem"
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         }
       }
@@ -170,14 +170,14 @@
             "$ref": "#/components/responses/Problem"
           },
           "503": {
-            "$ref": "#/components/responses/Problem"
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         }
       },
       "delete": {
         "operationId": "deleteAccount",
-        "summary": "Löschung des Kontos mit allen Daten anfragen",
-        "description": "Das Konto ist sofort gesperrt, alle Geräte sind abgemeldet. Nach `purgeAfter` löscht die\nWartungsaufgabe die Identität beim Anmeldedienst und danach Konto und alle Daten (E7, ADR 0017).\nEine Wiederholung liefert denselben Zeitpunkt; ohne Konto kommt `404`.\n",
+        "summary": "Konto mit allen Daten löschen",
+        "description": "Ohne Frist und ohne Widerruf (E7, ADR 0017). Das Konto ist sofort gesperrt, alle Geräte sind\nabgemeldet; in derselben Anfrage löscht der Server die Identität beim Anmeldedienst, was dort alle\nSitzungen beendet, und danach Konto und alle Daten (`deleted`). Scheitert der Anmeldedienst, bleibt\ndas Konto gesperrt, und die Wartungsaufgabe wiederholt die Löschung (`deletion_requested`).\nVorher bietet die App verpflichtend den Export an: alle Daten als JSON, Vokabeln zusätzlich als CSV.\nEine Wiederholung liefert denselben Zeitpunkt; ist das Konto schon gelöscht, kommt `404`, was für\ndie App ebenfalls „gelöscht“ heißt.\n",
         "responses": {
           "202": {
             "description": "Löschung angenommen.",
@@ -229,7 +229,7 @@
             "$ref": "#/components/responses/AccountLocked"
           },
           "503": {
-            "$ref": "#/components/responses/Problem"
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         }
       }
@@ -260,7 +260,7 @@
             "$ref": "#/components/responses/AccountLocked"
           },
           "503": {
-            "$ref": "#/components/responses/Problem"
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         }
       }
@@ -289,7 +289,7 @@
             "$ref": "#/components/responses/Problem"
           },
           "503": {
-            "$ref": "#/components/responses/Problem"
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         }
       }
@@ -318,7 +318,7 @@
             "$ref": "#/components/responses/Problem"
           },
           "503": {
-            "$ref": "#/components/responses/Problem"
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         }
       }
@@ -375,6 +375,24 @@
       },
       "Problem": {
         "description": "Fehler nach RFC 9457.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "ServiceUnavailable": {
+        "description": "Ein benötigter Dienst, etwa der Anmeldedienst, antwortet nicht. Nichts wurde angelegt oder geändert;\ndie App zeigt einen verständlichen Hinweis und versucht es nach `Retry-After` erneut.\n",
+        "headers": {
+          "Retry-After": {
+            "description": "Sekunden bis zum nächsten Versuch.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        },
         "content": {
           "application/problem+json": {
             "schema": {
@@ -563,24 +581,20 @@
         "additionalProperties": false,
         "required": [
           "status",
-          "requestedAt",
-          "purgeAfter"
+          "requestedAt"
         ],
         "properties": {
           "status": {
             "type": "string",
             "enum": [
+              "deleted",
               "deletion_requested"
-            ]
+            ],
+            "description": "`deleted`: endgültig gelöscht. `deletion_requested`: gesperrt, die Wartungsaufgabe wiederholt die Löschung."
           },
           "requestedAt": {
             "type": "string",
             "format": "date-time"
-          },
-          "purgeAfter": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Ab dann löscht die Wartungsaufgabe endgültig."
           }
         }
       },

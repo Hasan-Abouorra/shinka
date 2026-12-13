@@ -84,7 +84,7 @@ class AccountsTest {
     void bringtMitEinemAltenTokenNachDerLoeschungKeinKontoZurueck() {
         Account account = accounts.signIn(HASAN);
         accounts.requestDeletion(account.id());
-        new AccountPurge(store, provider, clock, Duration.ZERO).run(100);
+        new AccountPurge(store, provider, clock).run(100);
         assertThrows(UnknownIdentityException.class, () -> accounts.signIn(HASAN));
         assertThrows(UnknownIdentityException.class, () -> accounts.requireActive(HASAN));
         assertTrue(store.accounts.isEmpty(), "Es entsteht kein neues Konto");
@@ -126,8 +126,9 @@ class AccountsTest {
         assertEquals(Optional.empty(), accounts.requestDeletion(HASAN));
         assertTrue(store.accounts.isEmpty());
         Account account = accounts.signIn(HASAN);
-        assertEquals(Optional.of(NOW), accounts.requestDeletion(HASAN));
-        assertEquals(Optional.of(NOW), accounts.requestDeletion(HASAN), "Eine Wiederholung ändert nichts");
+        Accounts.DeletionRequest request = new Accounts.DeletionRequest(account.id(), NOW);
+        assertEquals(Optional.of(request), accounts.requestDeletion(HASAN));
+        assertEquals(Optional.of(request), accounts.requestDeletion(HASAN), "Eine Wiederholung ändert nichts");
         assertFalse(store.find(account.id()).orElseThrow().active());
     }
 
@@ -136,7 +137,7 @@ class AccountsTest {
         Account account = accounts.signIn(HASAN);
         accounts.requestDeletion(account.id());
         Account other = accounts.signIn(OTHER);
-        AccountPurge purge = new AccountPurge(store, provider, clock, Duration.ZERO);
+        AccountPurge purge = new AccountPurge(store, provider, clock);
         assertEquals(new AccountPurge.Result(1, 0), purge.run(100));
         assertEquals(List.of(HASAN), provider.deleted);
         assertFalse(store.find(account.id()).isPresent());
@@ -148,7 +149,7 @@ class AccountsTest {
     void versuchtEsSpaeterErneutWennDerAnmeldedienstScheitert() {
         Account account = accounts.signIn(HASAN);
         accounts.requestDeletion(account.id());
-        AccountPurge purge = new AccountPurge(store, provider, clock, Duration.ZERO);
+        AccountPurge purge = new AccountPurge(store, provider, clock);
         provider.unavailable = true;
         assertEquals(new AccountPurge.Result(0, 1), purge.run(100));
         assertTrue(store.find(account.id()).isPresent(), "Gesperrt, aber noch nicht gelöscht");
@@ -157,13 +158,36 @@ class AccountsTest {
     }
 
     @Test
-    void wartetDieFristAbUndLoeschtNieAktiveKonten() {
+    void loeschtOhneFristSofortUndNieAktiveKonten() {
         Account active = accounts.signIn(OTHER);
         Account requested = accounts.signIn(HASAN);
         accounts.requestDeletion(requested.id());
-        assertEquals(new AccountPurge.Result(0, 0),
-                new AccountPurge(store, provider, clock, Duration.ofDays(1)).run(100));
+        AccountPurge purge = new AccountPurge(store, provider, clock);
+        assertEquals(AccountPurge.Outcome.NOT_REQUESTED, purge.purge(active.id()));
+        assertEquals(AccountPurge.Outcome.PURGED, purge.purge(requested.id()), "Ohne Frist, im selben Augenblick");
+        assertEquals(AccountPurge.Outcome.NOT_REQUESTED, purge.purge(requested.id()), "Eine Wiederholung findet nichts");
         assertFalse(store.purge(active.id()), "Ein aktives Konto lässt sich nicht bereinigen");
+        assertTrue(store.find(active.id()).isPresent());
+        assertEquals(List.of(HASAN), provider.deleted, "Beim Anmeldedienst bleibt ein aktives Konto unberührt");
+    }
+
+    @Test
+    void vermerktGescheiterteVersucheUndMeldetUeberfaelligeLoeschungen() {
+        Account account = accounts.signIn(HASAN);
+        accounts.requestDeletion(account.id());
+        provider.unavailable = true;
+        AccountPurge purge = new AccountPurge(store, provider, clock);
+        assertEquals(AccountPurge.Outcome.RETRY_LATER, purge.purge(account.id()));
+        assertEquals(AccountPurge.Outcome.RETRY_LATER, purge.purge(account.id()));
+        assertEquals(2, store.purgeAttempts.get(account.id()));
+        assertEquals(NOW, store.lastPurgeFailure.get(account.id()));
+        assertEquals(0, purge.overdue(Duration.ofHours(1)), "Gerade erst angefragt");
+        AccountPurge later = new AccountPurge(store, provider, Clock.offset(clock, Duration.ofHours(2)));
+        assertEquals(1, later.overdue(Duration.ofHours(1)), "Hängt seit zwei Stunden");
+        provider.unavailable = false;
+        assertEquals(AccountPurge.Outcome.PURGED, later.purge(account.id()));
+        assertEquals(0, later.overdue(Duration.ofHours(1)));
+        assertFalse(store.purgeAttempts.containsKey(account.id()), "Mit dem Konto gehen auch die Vermerke");
     }
 
     @Test

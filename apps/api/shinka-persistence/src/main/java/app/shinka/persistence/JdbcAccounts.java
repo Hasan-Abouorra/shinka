@@ -134,6 +134,30 @@ public final class JdbcAccounts implements AccountStore {
         }
     }
 
+    @Override
+    public void recordPurgeFailure(UUID userId, Instant at) {
+        try {
+            execute("UPDATE users SET purge_attempts = purge_attempts + 1, last_purge_failure_at = ? WHERE id = ?",
+                    OffsetDateTime.ofInstant(at, ZoneOffset.UTC), userId);
+        } catch (SQLException error) {
+            throw failure("Löschversuch vermerken", error);
+        }
+    }
+
+    @Override
+    public int countPendingDeletions(Instant requestedUntil) {
+        String sql = "SELECT count(*) FROM users WHERE status = 'deletion_requested' AND deletion_requested_at <= ?";
+        try (PreparedStatement statement = connections.current().prepareStatement(sql)) {
+            statement.setObject(1, OffsetDateTime.ofInstant(requestedUntil, ZoneOffset.UTC));
+            try (ResultSet rows = statement.executeQuery()) {
+                rows.next();
+                return rows.getInt(1);
+            }
+        } catch (SQLException error) {
+            throw failure("Offene Löschungen zählen", error);
+        }
+    }
+
     private Optional<Account> account(PreparedStatement statement) throws SQLException {
         try (ResultSet rows = statement.executeQuery()) {
             return rows.next()

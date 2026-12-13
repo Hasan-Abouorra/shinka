@@ -1,6 +1,6 @@
 # Technische Bestandsaufnahme
 
-- Stand: 8. Dezember 2026, ergänzt am 11. Dezember 2026 (Abschnitte 13 und 14), Branch `schritt-1-bestandsaufnahme`
+- Stand: 8. Dezember 2026, ergänzt am 11. und 13. Dezember 2026 (Abschnitte 13 bis 15), Branch `schritt-1-bestandsaufnahme`
 - Grundlage: der Code in diesem Repository und die tatsächlich ausgeführten Prüfungen, nicht die Beschreibungen im Konzept
 
 ## 1. Was es gibt
@@ -153,8 +153,9 @@ Erledigt: Typerkennung und FSRS mit Tests; die Entscheidungen E9 bis E13 mit Auf
 
 1. CI zum ersten Mal ausführen und den Spring-Teil grün bekommen: Maven-Build, HTTP-Tests, Vertragstest, Java-Parität und ArchUnit. Blockiert, bis das Repository auf GitHub liegt.
 2. Test der Cache-Header über HTTP; Löschfrist für `upload_errors`; Begrenzung der Anfragen.
-3. Schritt 3: Upload-Adapter der App nach `sync/README.md`, Uhrkorrektur mit der Serverzeit, Löschadapter für jeden Eintrag in `LOCAL_DATA` samt Rettungspaket, Umgang mit `401`, `403` und `409`, Sync Streams mit Filter auf die Nutzer-ID.
-4. Offene Fragen zur Kontolöschung (ADR 0017): Widerruf einer Löschanfrage, erneute Anmeldung vor der Löschung, Push für die Warnung an ein inaktives Gerät.
+3. Schritt 3: Upload-Adapter der App nach `sync/README.md`, Uhrkorrektur mit der Serverzeit, Löschadapter für jeden Eintrag in `LOCAL_DATA` samt Rettungspaket, Umgang mit `401`, `403`, `409` und `503`, Sync Streams mit Filter auf die Nutzer-ID und nur für aktive Konten; Löschablauf in den Einstellungen mit verpflichtendem Exportangebot (ADR 0017).
+4. Mit dem Sprachmodul: Vokabeln als CSV. Vor dem Store-Start: Frist der Backups und Aufbewahrung der Protokolle (ADR 0004).
+5. Offen zur Kontolöschung (ADR 0017): erneute Anmeldung vor der Löschung; Push für die Warnung an ein inaktives Gerät folgt später.
 
 ## Quellen
 
@@ -287,4 +288,26 @@ Absichtlich eingebaute Fehler, alle erkannt: Kontakt ohne Ablaufprüfung, Ablauf
 ### Nicht lokal prüfbar
 
 Maven Central ist in dieser Umgebung gesperrt. Der Spring-Teil ist deshalb nur gegen nachgebildete Schnittstellen übersetzt, deren Signaturen mit der Dokumentation von Spring Boot 4.2, Spring Security 7.2 und Nimbus abgeglichen wurden. Ob Spring den Kontext startet, Flyway in das Testschema migriert und die 21 HTTP-Tests grün sind, zeigt erst der erste CI-Lauf. Vokabeln als CSV gibt es noch nicht, weil es die Vokabeltabellen noch nicht gibt; der JSON-Export erfasst sie automatisch, sobald sie kommen.
+
+## 15. Freigabe von ADR 0017 mit Festlegungen
+
+Freigegeben am 13. Dezember 2026 als E14. Umgesetzt am selben Tag; Schritt 2 gilt erst nach einem grünen CI-Lauf als abgeschlossen.
+
+| Festlegung | Umsetzung | Geprüft durch |
+| --- | --- | --- |
+| Frist 0, kein Widerruf, Löschung unmittelbar | Die Löschanfrage löscht in derselben Anfrage endgültig; die Einstellung für eine Frist ist entfallen | `AccountsTest`, `AccountApiTest` (CI) |
+| Sitzungen, Sync-Tokens, Geräte | Löschen beim Anmeldedienst beendet dessen Sitzungen; keine neuen Sync-Tokens, ausgestellte laufen nach höchstens 15 Minuten ab; Geräte sofort abgemeldet; alte Tokens ergeben `401` | `AccountApiTest` (CI) |
+| Fehler erkennen und wiederholen | Gescheiterte Versuche am Konto vermerkt und protokolliert, Wiederholung durch die Wartungsaufgabe je Konto in eigener Transaktion, Fehler im Protokoll ab einer Stunde Verzug | `AccountsTest`, `PostgresAccountsTest`, `AccountApiTest` (CI) |
+| Backups und Aufbewahrung | Löschquittung mit interner Nutzer-ID im Protokoll, um Löschungen nach dem Zurückspielen eines Backups zu wiederholen; Fristen vor dem Store-Start in ADR 0004 | Dokumentiert, kein Code außer der Quittung |
+| Export vor der Löschbestätigung | Vertrag und ADR verlangen das Angebot (JSON, Vokabeln als CSV); umgesetzt wird es im Löschablauf der App | Noch kein Code: Einstellungen der App, Vokabeltabellen |
+| Anmeldedienst nicht erreichbar | `503` mit verständlichem Text und `Retry-After: 30`, nichts angelegt, neuer Versuch klappt | `AccountApiTest` (CI) |
+| Warnung nach 150 Tagen | Unverändert | `MaintenanceJobsTest` (CI) |
+
+### Bestehender Test, der fachlich geändert wurde
+
+`AccountsTest`: Der Test „wartet die Frist ab und löscht nie aktive Konten“ prüfte eine Frist, die es nach der Festlegung nicht mehr gibt. An seiner Stelle prüft „löscht ohne Frist sofort und nie aktive Konten“ die neue Vorgabe; der Teil zu aktiven Konten bleibt und prüft zusätzlich, dass der Anmeldedienst ein aktives Konto nie löscht. Das ist eine Änderung der Vorgabe, keine Abschwächung.
+
+### Aussagekraft
+
+Absichtlich eingebaute Fehler, alle erkannt: gescheiterter Versuch ohne Vermerk, aktives Konto beim Anmeldedienst gelöscht, Verzug ohne Altersgrenze gezählt, Wiederholung als Erfolg gezählt, Versuche in der Datenbank nicht hochgezählt.
 

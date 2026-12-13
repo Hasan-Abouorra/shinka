@@ -6,6 +6,7 @@ import app.shinka.domain.sync.DeviceRevokedException;
 import java.net.URI;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -25,6 +26,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 public class ApiErrors extends ResponseEntityExceptionHandler {
 
     private static final Logger LOG = LoggerFactory.getLogger(ApiErrors.class);
+    static final String RETRY_AFTER_SECONDS = "30";
 
     @ExceptionHandler(AccountLockedException.class)
     ResponseEntity<ProblemDetail> accountLocked(AccountLockedException error) {
@@ -50,18 +52,31 @@ public class ApiErrors extends ResponseEntityExceptionHandler {
         return problem(HttpStatus.BAD_REQUEST, "anfrage-ungueltig", "Anfrage ungültig", error.getMessage());
     }
 
+    /**
+     * Ein benötigter Dienst, etwa der Anmeldedienst, antwortet nicht. Nichts wurde angelegt oder geändert;
+     * {@code Retry-After} sagt der App, wann sie es erneut versuchen kann (ADR 0017).
+     */
     @ExceptionHandler(ServiceUnavailableException.class)
     ResponseEntity<ProblemDetail> serviceUnavailable(ServiceUnavailableException error) {
         LOG.warn("Dienst nicht verfügbar: {}", error.getMessage());
-        return problem(HttpStatus.SERVICE_UNAVAILABLE, "dienst-nicht-erreichbar", "Dienst nicht erreichbar",
-                "Ein benötigter Dienst antwortet gerade nicht. Bitte später erneut versuchen.");
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .header(HttpHeaders.RETRY_AFTER, RETRY_AFTER_SECONDS)
+                .body(detail(HttpStatus.SERVICE_UNAVAILABLE, "dienst-nicht-erreichbar", "Dienst nicht erreichbar",
+                        "Die Anmeldung ist gerade nicht möglich, weil ein benötigter Dienst nicht antwortet. "
+                                + "Es wurde nichts angelegt. Bitte in einer halben Minute erneut versuchen."));
     }
 
     /** Problem Details mit relativem Typ {@code /probleme/<type>}. */
     public static ResponseEntity<ProblemDetail> problem(HttpStatus status, String type, String title, String detail) {
+        return ResponseEntity.status(status).contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(detail(status, type, title, detail));
+    }
+
+    private static ProblemDetail detail(HttpStatus status, String type, String title, String detail) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         problem.setType(URI.create("/probleme/" + type));
         problem.setTitle(title);
-        return ResponseEntity.status(status).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(problem);
+        return problem;
     }
 }

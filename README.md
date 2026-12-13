@@ -67,26 +67,26 @@ Die API startet nur, wenn diese Variablen gesetzt sind. Geheimnisse gehören in 
 | `SHINKA_SYNC_AUDIENCE`, `SHINKA_SYNC_ISSUER` | URL der PowerSync-Instanz und öffentliche URL der API |
 | `SHINKA_SYNC_SIGNING_KEY` | Privater Schlüssel für Sync-Tokens; erzeugen mit `node tools/generate-sync-key.mjs` |
 | `SHINKA_SYNC_ADDITIONAL_PUBLIC_KEYS`, `SHINKA_SYNC_TOKEN_LIFETIME` | Optional: weitere öffentliche Schlüssel beim Wechsel, Gültigkeit (Standard 15 Minuten) |
-| `SHINKA_ACCOUNT_DELETION_GRACE`, `SHINKA_MAINTENANCE_CRON` | Optional: Frist bis zur endgültigen Löschung (Standard 0), Takt der Wartungsaufgaben (Standard alle 15 Minuten, `-` schaltet sie ab) |
+| `SHINKA_MAINTENANCE_CRON` | Optional: Takt der Wartungsaufgaben (Standard alle 15 Minuten, `-` schaltet sie ab). Kontolöschungen laufen sofort; die Wartung wiederholt nur gescheiterte |
 
 Die Integrationstests brauchen `SHINKA_TEST_JDBC_URL` (sowie `SHINKA_TEST_DB_USER` und `SHINKA_TEST_DB_PASSWORD`); ohne sie werden sie lokal übersprungen, in der CI schlagen sie fehl.
 
-## Stand der Prüfung am 11. Dezember 2026
+## Stand der Prüfung am 13. Dezember 2026
 
 | Bereich | Ergebnis | Wo geprüft |
 | --- | --- | --- |
-| TypeScript | Lint ohne Befund, keine Typfehler, 493 Tests grün, darunter der feste Testsatz der Typerkennung mit 216 Sätzen | Lokal |
+| TypeScript | Lint ohne Befund, keine Typfehler, 494 Tests grün, darunter der feste Testsatz der Typerkennung mit 216 Sätzen | Lokal |
 | Verträge | 19 Schemas, 5 Regeldateien und der OpenAPI-Vertrag als JSON aktuell, Parität Zod/Ajv, OpenAPI gültig | Lokal |
 | Architekturregeln | 13 Regeln ohne Verstoß, alle 16 Proben schlagen an | Lokal |
 | App | Typprüfung; Web-Build und Darstellung zuletzt am 8. Dezember mit allen sechs Lenses | Lokal; iOS, Android und Expo Go noch nicht |
 | Datenbank | Migration V1, 8 Zusagen in `v1_invariants.sql`, 14 in `v1_sync.sql`, 3 in `v1_accounts.sql` | Lokal gegen PostgreSQL 16, in der CI gegen 17 |
-| Java-Domäne | 88 JUnit-Tests grün | Lokal mit JDK 25, ohne Maven |
-| Datenbankzugriff | 23 JUnit-Tests grün, davon 20 gegen PostgreSQL mit den echten Migrationen, darunter zwei gleichzeitige Verbindungen | Lokal gegen PostgreSQL 16, ohne Maven; in der CI gegen 17 |
+| Java-Domäne | 89 JUnit-Tests grün | Lokal mit JDK 25, ohne Maven |
+| Datenbankzugriff | 24 JUnit-Tests grün, davon 21 gegen PostgreSQL mit den echten Migrationen, darunter zwei gleichzeitige Verbindungen | Lokal gegen PostgreSQL 16, ohne Maven; in der CI gegen 17 |
 | Spring-Anwendung | Haupt- und Testcode ohne Warnung gegen nachgebildete Schnittstellen übersetzt; der Supabase-Adapter mit 5 Tests über echtes HTTP grün | Lokal |
-| Spring-Anwendung im Betrieb | 41 Tests, davon 21 über echtes HTTP gegen PostgreSQL mit Flyway, dazu ArchUnit, Schema-Parität, Vertragstest und Token-Signatur | Nur in der CI; noch nie ausgeführt |
-| Aussagekraft der Tests | Alle absichtlich eingebauten Fehler werden erkannt, zuletzt 3 in der 180-Tage-Regel, 2 in den Konten, 4 im Supabase-Adapter und einer in der Kaskade der Kontolöschung | Lokal, einmalig |
+| Spring-Anwendung im Betrieb | 43 Tests, davon 23 über echtes HTTP gegen PostgreSQL mit Flyway, dazu ArchUnit, Schema-Parität, Vertragstest und Token-Signatur; 5 davon (Supabase-Adapter) laufen schon lokal | Nur in der CI; noch nie ausgeführt |
+| Aussagekraft der Tests | Alle absichtlich eingebauten Fehler werden erkannt, zuletzt 5 in der endgültigen Kontolöschung, davor 3 in der 180-Tage-Regel, 2 in den Konten, 4 im Supabase-Adapter und einer in der Kaskade | Lokal, einmalig |
 | CI-Workflow | actionlint mit shellcheck ohne Befund | Lokal; noch nie auf GitHub gelaufen |
 
 ## Nächste Schritte
 
-Roadmap-Schritt 2 ist umgesetzt (ADR 0016, ADR 0017). Entscheidend ist jetzt der erste CI-Lauf: Er baut das Backend mit Maven und führt den Spring-Teil zum ersten Mal aus. Dafür muss das Repository `Hasan-Abouorra/shinka` auf GitHub angelegt werden. Danach folgt Schritt 3: Synchronisierung in der App mit PowerSync und den lokalen Regeln aus ADR 0012. Details stehen in der [Bestandsaufnahme](docs/bestandsaufnahme.md).
+Roadmap-Schritt 2 ist umgesetzt und ADR 0017 mit Festlegungen freigegeben (E14). Abgeschlossen ist Schritt 2 erst nach einem grünen CI-Lauf: Er baut das Backend mit Maven und führt den Spring-Teil zum ersten Mal aus. Dafür muss das Repository `Hasan-Abouorra/shinka` auf GitHub angelegt und für Claude freigegeben werden. Danach folgt Schritt 3: Synchronisierung in der App mit PowerSync und den lokalen Regeln aus ADR 0012. Details stehen in der [Bestandsaufnahme](docs/bestandsaufnahme.md).

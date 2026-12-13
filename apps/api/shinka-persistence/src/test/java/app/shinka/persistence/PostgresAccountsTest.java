@@ -151,7 +151,7 @@ class PostgresAccountsTest {
         fillEveryTable(leaving.id());
         fillEveryTable(staying.id());
         accounts.requestDeletion(leaving.id());
-        AccountPurge purge = new AccountPurge(new JdbcAccounts(() -> connection), provider, CLOCK, Duration.ZERO);
+        AccountPurge purge = new AccountPurge(new JdbcAccounts(() -> connection), provider, CLOCK);
         assertEquals(new AccountPurge.Result(1, 0), purge.run(100));
         assertEquals(List.of(new Identity("https://auth.test/v1", "geht")), provider.deleted);
         for (String table : userTables()) {
@@ -164,6 +164,26 @@ class PostgresAccountsTest {
         assertThrows(UnknownIdentityException.class, () -> accounts.signIn(new Identity("https://auth.test/v1", "geht")),
                 "Ein altes Token bringt das Konto nicht zurück");
         assertEquals(0, count("SELECT count(*) FROM identities WHERE subject = 'geht'"));
+    }
+
+    @Test
+    void vermerktGescheiterteLoeschversucheUndZaehltUeberfaellige() throws SQLException {
+        Account account = accounts.signIn(new Identity("https://auth.test/v1", "haengt"));
+        accounts.requestDeletion(account.id());
+        provider.unavailable = true;
+        AccountPurge purge = new AccountPurge(new JdbcAccounts(() -> connection), provider, CLOCK);
+        assertEquals(AccountPurge.Outcome.RETRY_LATER, purge.purge(account.id()));
+        assertEquals(AccountPurge.Outcome.RETRY_LATER, purge.purge(account.id()));
+        assertEquals(2, count("SELECT purge_attempts FROM users WHERE id = ?", account.id()));
+        assertEquals("true", text("SELECT (last_purge_failure_at = ?::timestamptz)::text FROM users WHERE id = ?",
+                NOW.toString(), account.id()));
+        AccountPurge later = new AccountPurge(new JdbcAccounts(() -> connection), provider,
+                Clock.offset(CLOCK, Duration.ofHours(2)));
+        assertEquals(0, purge.overdue(Duration.ofHours(1)));
+        assertEquals(1, later.overdue(Duration.ofHours(1)));
+        provider.unavailable = false;
+        assertEquals(AccountPurge.Outcome.PURGED, later.purge(account.id()));
+        assertEquals(0, later.overdue(Duration.ofHours(1)));
     }
 
     @Test
@@ -251,6 +271,7 @@ class PostgresAccountsTest {
     private static final class Provider implements IdentityProviderAdmin {
 
         final List<Identity> deleted = new ArrayList<>();
+        boolean unavailable;
 
         @Override
         public boolean exists(Identity identity) {
@@ -259,6 +280,9 @@ class PostgresAccountsTest {
 
         @Override
         public void deleteUser(Identity identity) {
+            if (unavailable) {
+                throw new IllegalStateException("Anmeldedienst nicht erreichbar");
+            }
             deleted.add(identity);
         }
     }

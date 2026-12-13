@@ -16,6 +16,8 @@ final class InMemoryAccounts implements AccountStore {
     final Map<UUID, Account> accounts = new LinkedHashMap<>();
     final Map<Identity, UUID> identities = new LinkedHashMap<>();
     final Map<UUID, Instant> deletionRequestedAt = new HashMap<>();
+    final Map<UUID, Integer> purgeAttempts = new HashMap<>();
+    final Map<UUID, Instant> lastPurgeFailure = new HashMap<>();
 
     @Override
     public Optional<Account> findByIdentity(Identity identity) {
@@ -68,6 +70,21 @@ final class InMemoryAccounts implements AccountStore {
         accounts.remove(userId);
         new ArrayList<>(identitiesOf(userId)).forEach(identities::remove);
         deletionRequestedAt.remove(userId);
+        purgeAttempts.remove(userId);
+        lastPurgeFailure.remove(userId);
         return true;
+    }
+
+    @Override
+    public void recordPurgeFailure(UUID userId, Instant at) {
+        if (accounts.containsKey(userId)) {
+            purgeAttempts.merge(userId, 1, Integer::sum);
+            lastPurgeFailure.put(userId, at);
+        }
+    }
+
+    @Override
+    public int countPendingDeletions(Instant requestedUntil) {
+        return dueForPurge(requestedUntil, Integer.MAX_VALUE).size();
     }
 }

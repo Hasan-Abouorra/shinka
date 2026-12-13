@@ -3,8 +3,9 @@ package app.shinka.api.account;
 import app.shinka.api.web.ApiErrors;
 import app.shinka.domain.account.Account;
 import app.shinka.domain.account.AccountExport;
+import app.shinka.domain.account.AccountPurge;
+import app.shinka.domain.account.Accounts;
 import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Objects;
@@ -29,13 +30,13 @@ public class AccountController {
 
     private final CurrentAccount current;
     private final AccountExport export;
-    private final AccountProperties properties;
+    private final AccountDeletion deletion;
     private final Clock clock;
 
-    public AccountController(CurrentAccount current, AccountExport export, AccountProperties properties, Clock clock) {
+    public AccountController(CurrentAccount current, AccountExport export, AccountDeletion deletion, Clock clock) {
         this.current = Objects.requireNonNull(current, "current");
         this.export = Objects.requireNonNull(export, "export");
-        this.properties = Objects.requireNonNull(properties, "properties");
+        this.deletion = Objects.requireNonNull(deletion, "deletion");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
@@ -58,26 +59,29 @@ public class AccountController {
     }
 
     /**
-     * Löschanfrage: Das Konto ist sofort gesperrt, alle Geräte sind abgemeldet. Endgültig gelöscht wird
-     * nach der Frist von der Wartungsaufgabe. Eine Wiederholung liefert denselben Zeitpunkt.
+     * Löschanfrage ohne Frist und ohne Widerruf (ADR 0017): Das Konto ist sofort gesperrt, alle Geräte sind
+     * abgemeldet, und die endgültige Löschung beginnt in derselben Anfrage. Scheitert der Anmeldedienst,
+     * bleibt das Konto gesperrt und die Wartungsaufgabe versucht es erneut ({@code deletion_requested}).
+     * Den Export bietet die App vorher an; danach gibt es nichts mehr zu exportieren.
      */
     @DeleteMapping
     public ResponseEntity<?> requestDeletion(@AuthenticationPrincipal Jwt jwt) {
-        Optional<Instant> requestedAt = current.requestDeletion(jwt);
-        if (requestedAt.isEmpty()) {
+        Optional<Accounts.DeletionRequest> request = current.requestDeletion(jwt);
+        if (request.isEmpty()) {
             return ApiErrors.problem(HttpStatus.NOT_FOUND, "kein-konto", "Kein Konto",
                     "Zu dieser Anmeldung gibt es kein Konto: Es ist schon gelöscht oder wurde nie angelegt.");
         }
-        Instant requested = requestedAt.get();
-        return ResponseEntity.status(HttpStatus.ACCEPTED).body(new DeletionView("deletion_requested", requested.toString(),
-                requested.plus(properties.deletionGrace()).toString()));
+        AccountPurge.Outcome outcome = deletion.purgeNow(request.get().userId());
+        String status = outcome == AccountPurge.Outcome.RETRY_LATER ? "deletion_requested" : "deleted";
+        return ResponseEntity.status(HttpStatus.ACCEPTED)
+                .body(new DeletionView(status, request.get().requestedAt().toString()));
     }
 
     /** Konto in der Antwort: eigene ID und Status ({@code active} oder {@code deletion_requested}). */
     public record AccountView(String userId, String status) {
     }
 
-    /** Angenommene Löschanfrage: wann gestellt und ab wann die Wartungsaufgabe endgültig löscht. */
-    public record DeletionView(String status, String requestedAt, String purgeAfter) {
+    /** Angenommene Löschanfrage: {@code deleted} oder, wenn noch ein Versuch aussteht, {@code deletion_requested}. */
+    public record DeletionView(String status, String requestedAt) {
     }
 }

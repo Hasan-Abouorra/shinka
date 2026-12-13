@@ -4,7 +4,6 @@ import app.shinka.domain.account.Account;
 import app.shinka.domain.account.Accounts;
 import app.shinka.domain.account.Identity;
 import app.shinka.domain.sync.DeviceRevokedException;
-import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -64,7 +63,7 @@ public class CurrentAccount {
     }
 
     /** Löschanfrage; leer, wenn es zur Anmeldung kein Konto gibt. */
-    public Optional<Instant> requestDeletion(Jwt jwt) {
+    public Optional<Accounts.DeletionRequest> requestDeletion(Jwt jwt) {
         return transactions.execute(status -> accounts.requestDeletion(identity(jwt)));
     }
 }

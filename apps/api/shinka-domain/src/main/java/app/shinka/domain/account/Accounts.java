@@ -71,7 +71,12 @@ public final class Accounts {
      * Löschanfrage zur Anmeldung, ohne vorher ein Konto anzulegen. Leer, wenn es kein Konto gibt: Es ist
      * schon gelöscht oder wurde nie angelegt. Wiederholungen liefern den ersten Zeitpunkt.
      */
-    public Optional<Instant> requestDeletion(Identity identity) {
-        return store.findByIdentity(identity).map(account -> requestDeletion(account.id()));
+    public Optional<DeletionRequest> requestDeletion(Identity identity) {
+        return store.findByIdentity(identity)
+                .map(account -> new DeletionRequest(account.id(), requestDeletion(account.id())));
+    }
+
+    /** Angenommene Löschanfrage: welches Konto und seit wann. */
+    public record DeletionRequest(UUID userId, Instant requestedAt) {
     }
 }

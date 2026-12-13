@@ -1,6 +1,6 @@
 # 0017 Konten, Anmeldung, Geräte, Export und Kontolöschung
 
-- Status: festgelegt am 11. Dezember 2026 in Roadmap-Schritt 2, zweiter Teil; setzt E2, E7, E10 und E13 samt Auflagen um und ändert keine freigegebene Entscheidung
+- Status: festgelegt am 11. Dezember 2026 in Roadmap-Schritt 2, zweiter Teil; freigegeben am 13. Dezember 2026 als E14 mit den Festlegungen unten; setzt E2, E7, E10 und E13 samt Auflagen um
 - Grundlage: Freigabe von Schritt 2, Teil 2 mit den Anforderungen zu Kontotrennung, Kontolöschung, Idempotenz und Integrationstests; ADR 0002, 0007, 0012, 0015, 0016
 
 ## Kontext
@@ -25,30 +25,50 @@ Die App soll über Monate offline laufen, Geräte wechseln, Uploads wiederholen 
 ### Export
 
 8. `GET /v1/account/export` liefert alle Daten des Kontos als JSON-Datei: jede Tabelle mit `user_id`, jede Zeile genau einmal und in fester Reihenfolge, keine Zeile eines anderen Kontos. Neue Tabellen erfasst der Export ohne Änderung am Code.
-9. Vokabeln als CSV folgen mit den Vokabeltabellen des Sprachmoduls (ADR 0008). Bis dahin gibt es keine Vokabeln, die fehlen könnten.
+9. Vokabeln gibt es zusätzlich als CSV, für die Weiterverwendung in anderen Programmen. Der Endpunkt entsteht mit den Vokabeltabellen des Sprachmoduls (ADR 0008); vorher gibt es keine Vokabeln, die fehlen könnten.
+10. Vor der Löschbestätigung bietet die App den Export verpflichtend an: alle Daten als JSON, Vokabeln zusätzlich als CSV. Der Nutzer kann ablehnen. Bis zur Bestätigung funktioniert der Export; danach gibt es nichts mehr zu exportieren.
 
 ### Kontolöschung
 
-10. `DELETE /v1/account` sperrt das Konto sofort und meldet alle Geräte ab (`account_deleted`). Danach gibt es weder Sync-Tokens noch Uploads noch Export (`403`). Eine Wiederholung liefert denselben Zeitpunkt; ohne Konto kommt `404`.
-11. Die Wartungsaufgabe löscht danach zuerst die Identität beim Anmeldedienst (endgültig, nicht nur deaktiviert), dann Konto und alle Daten in einer Transaktion. Jede Tabelle mit `user_id` hängt per `ON DELETE CASCADE` am Konto, auch Geräte, Identitäten, Löschvermerke, Korrekturen von Stempeln und abgelehnte Uploads. `db/tests/v1_accounts.sql` lässt keine Tabelle ohne diese Kaskade zu. Scheitert der Anmeldedienst, bleibt das Konto gesperrt und wird beim nächsten Lauf erneut versucht.
-12. Die Frist zwischen Löschanfrage und Löschung ist einstellbar und steht auf 0, weil es keinen Widerruf gibt. Gesetzliche Aufbewahrungspflichten fallen im MVP nicht an: Es gibt weder Zahlungen noch Rechnungen. Kommen sie, werden die betroffenen Daten getrennt und mit eigener Frist aufbewahrt. Für Backups und Logs gelten die Löschfristen aus ADR 0004. PowerSync entfernt gelöschte Zeilen über die Replikation; die Kompaktierung des Sync-Speichers gehört zum Betrieb (ADR 0003).
+11. Es gibt keine Frist und keinen Widerruf. `DELETE /v1/account` sperrt das Konto, meldet alle Geräte ab (`account_deleted`) und löscht in derselben Anfrage endgültig: zuerst die Identität beim Anmeldedienst (endgültig, nicht nur deaktiviert), dann Konto und alle Daten. Die Antwort sagt `deleted`. Eine Wiederholung danach ergibt `404`, was für die App ebenfalls „gelöscht“ heißt.
+12. Scheitert der Anmeldedienst, bleibt das Konto gesperrt (`403` für Sync-Tokens, Uploads, Export und Geräteverwaltung), die Antwort sagt `deletion_requested`, und der Versuch wird am Konto vermerkt (`purge_attempts`, `last_purge_failure_at`) und protokolliert. Die Wartungsaufgabe wiederholt die Löschung, jedes Konto in einer eigenen Transaktion, damit ein gescheitertes die übrigen nicht aufhält. Steht eine Löschung länger als eine Stunde aus, meldet das Protokoll einen Fehler.
+13. Jede Tabelle mit `user_id` hängt per `ON DELETE CASCADE` am Konto, auch Geräte, Identitäten, Löschvermerke, Korrekturen von Stempeln und abgelehnte Uploads. `db/tests/v1_accounts.sql` lässt keine Tabelle ohne diese Kaskade zu.
+14. Sitzungen und Tokens: Das Löschen beim Anmeldedienst beendet dort alle Sitzungen. Ein Zugangstoken des Anmeldedienstes bleibt technisch bis zu seinem Ablauf gültig, die API lehnt es aber ab (`401`). Sync-Tokens lassen sich nicht einzeln zurückrufen: Neue gibt es ab der Anfrage nicht mehr, ausgestellte laufen nach höchstens 15 Minuten ab, und die Daten dahinter sind dann schon gelöscht. In Schritt 3 synchronisieren die Sync Streams nur Konten mit Status `active`.
+
+### Löschkonzept für Backups und Aufbewahrung
+
+15. Backups: Gelöschte Konten stehen noch in Backups, bis diese ablaufen. Die Frist der Backups legt ADR 0004 vor dem Store-Start fest; sie steht in der Datenschutzerklärung.
+16. Wird ein Backup zurückgespielt, wiederholt der Betrieb alle Löschungen seit dem Zeitpunkt des Backups. Dafür schreibt jede Löschung eine Löschquittung ins Protokoll: interne Nutzer-ID und Zeitpunkt, keine Identität, keine E-Mail, keine Inhalte. Protokolle werden mindestens so lange aufbewahrt wie das älteste Backup.
+17. Gesetzliche Aufbewahrungspflichten fallen im MVP nicht an: Es gibt weder Zahlungen noch Rechnungen. Kommen sie, liegen die betroffenen Unterlagen getrennt vom Konto, etwa beim Zahlungsdienst, mit eigener Frist; die Kontolöschung erfasst sie dann nicht. PowerSync entfernt gelöschte Zeilen über die Replikation; die Kompaktierung des Sync-Speichers gehört zum Betrieb (ADR 0003).
 
 ### Idempotenz, Wartung, Fehler
 
-13. Anmeldung, Löschanfrage, endgültige Löschung, Export sowie Entfernen und Abmelden von Geräten lassen sich beliebig wiederholen, ohne doppelte Konten, Löschungen oder Exportdaten.
-14. Die Wartungsaufgaben laufen alle 15 Minuten in dieser Reihenfolge: ausmustern, warnen, Löschvermerke aufräumen, Konten löschen. Jede läuft in einer eigenen Transaktion unter einer Advisory-Sperre, damit zwei Instanzen sie nicht gleichzeitig ausführen. Das Protokoll nennt nur Anzahlen.
-15. Fehler kommen als Problem Details mit einem Typ, an dem die App den Fall erkennt (`/probleme/konto-gesperrt`, `/probleme/geraet-abgemeldet`, `/probleme/anmeldung-unbekannt` und andere). Die Texte enthalten keine Werte aus der Anfrage.
+18. Anmeldung, Löschanfrage, endgültige Löschung, Export sowie Entfernen und Abmelden von Geräten lassen sich beliebig wiederholen, ohne doppelte Konten, Löschungen oder Exportdaten.
+19. Ist der Anmeldedienst bei der ersten Anmeldung nicht erreichbar, bricht die Anmeldung mit `503` ab: verständlicher Hinweis, `Retry-After: 30`, nichts angelegt. Ein neuer Versuch ist jederzeit möglich.
+20. Die Wartungsaufgaben laufen alle 15 Minuten in dieser Reihenfolge: ausmustern, warnen, Löschvermerke aufräumen, gescheiterte Kontolöschungen wiederholen. Die Aufgaben in SQL laufen unter einer Advisory-Sperre, damit zwei Instanzen sie nicht gleichzeitig ausführen; Kontolöschungen sind ohnehin wiederholbar. Das Protokoll nennt Anzahlen und Löschquittungen (Punkt 16), keine Inhalte.
+21. Fehler kommen als Problem Details mit einem Typ, an dem die App den Fall erkennt (`/probleme/konto-gesperrt`, `/probleme/geraet-abgemeldet`, `/probleme/anmeldung-unbekannt`, `/probleme/dienst-nicht-erreichbar` und andere). Die Texte enthalten keine Werte aus der Anfrage.
+22. Die Warnung nach 150 Tagen in der Geräteverwaltung reicht für das MVP; Push folgt später.
+
+## Festlegungen bei der Freigabe am 13. Dezember 2026
+
+| Punkt | Festlegung | Umgesetzt in |
+| --- | --- | --- |
+| Kontolöschung | Frist 0, kein Widerruf; Konto sofort gesperrt und Löschung unmittelbar eingeleitet; Sitzungen, Sync-Tokens und Gerätezugriffe berücksichtigt; Fehler zuverlässig erkannt und erneut verarbeitet; Backups und Aufbewahrungspflichten im Löschkonzept | Punkte 11 bis 17 |
+| Datenexport | Vollständiger Export verpflichtend vor der Löschbestätigung, JSON und Vokabeln zusätzlich als CSV | Punkte 8 bis 10; die Abfrage im Löschablauf gehört zu den Einstellungen der App |
+| Anmeldedienst | Abhängigkeit bei der ersten Anmeldung akzeptiert; verständlicher Abbruch, kein unvollständiges Konto, neuer Versuch möglich | Punkt 19 |
+| Gerätewarnung | Warnung nach 150 Tagen in der Geräteverwaltung reicht für das MVP | Punkt 22 |
 
 ## Folgen
 
 - Die API braucht den Secret Key von Supabase für zwei Aufrufe: prüfen, ob es einen Nutzer noch gibt, und ihn löschen. Fällt Supabase aus, scheitert nur die erste Anmeldung eines neuen Nutzers (`503`); bestehende Konten arbeiten weiter.
 - Ein abgemeldetes Gerät kann bis zum Ablauf seines Sync-Tokens noch herunterladen, höchstens 15 Minuten mit der Voreinstellung. Hochladen kann es sofort nicht mehr.
-- Offen und nicht Teil dieser Entscheidung: Widerruf einer Löschanfrage, erneute Anmeldung vor der Löschung, Push für die Warnung an das Gerät selbst, Begrenzung der Anfragen.
+- Eine versehentliche Löschung lässt sich nicht rückgängig machen. Deshalb fragt die App vorher den Export ab und lässt die Löschung ausdrücklich bestätigen.
+- Offen und nicht Teil dieser Entscheidung: erneute Anmeldung vor der Löschung, Push für die Warnung an das Gerät selbst, Begrenzung der Anfragen, die Frist der Backups (ADR 0004).
 
 ## Im Code und geprüft durch
 
 - `apps/api/shinka-domain`: `Accounts`, `AccountPurge`, `AccountExport`, `Devices`, `SyncTokens`, Port `IdentityProviderAdmin`; Tests `AccountsTest`, `DevicesAndTokensTest`, `DeviceGenerationTest`
 - `apps/api/shinka-persistence`: `JdbcAccounts`, `JdbcDeviceRegistry`, `JdbcAccountExport`, `JdbcAccountGate`; `PostgresAccountsTest` mit zwei gleichzeitigen Verbindungen, fremden IDs, vollständiger Löschung und dem Ablauf nach 181 Tagen
-- `apps/api/shinka-app`: `SecurityConfig`, `CurrentAccount`, `AccountController`, `SyncController`, `DeviceController`, `JwksController`, `SyncTokenSigner`, `SupabaseAdmin`, `MaintenanceJobs`, `ApiErrors`; HTTP-Tests mit echtem Webserver gegen PostgreSQL (`AuthenticationTest`, `AccountApiTest`, `SyncApiTest`, `DeviceApiTest`, `MaintenanceJobsTest`) und `OpenApiContractTest`
+- `apps/api/shinka-app`: `SecurityConfig`, `CurrentAccount`, `AccountController`, `AccountDeletion`, `SyncController`, `DeviceController`, `JwksController`, `SyncTokenSigner`, `SupabaseAdmin`, `MaintenanceJobs`, `ApiErrors`; HTTP-Tests mit echtem Webserver gegen PostgreSQL (`AuthenticationTest`, `AccountApiTest` mit sofortiger Löschung, Ausfall des Anmeldedienstes und Wiederholung, `SyncApiTest`, `DeviceApiTest`, `MaintenanceJobsTest`) und `OpenApiContractTest`
 - `db/tests/v1_accounts.sql` und Prüfung 13 in `db/tests/v1_sync.sql`
 - `contracts/openapi/shinka-api.yaml`: alle Endpunkte mit Antworten `401`, `403`, `404`, `409` und `503`

@@ -6,7 +6,7 @@ Was dann gilt:
 
 - Jedes Gerät erhält nur Zeilen mit der eigenen `user_id` (ADR 0005).
 - Wie jede Tabelle synchronisiert wird, steht in `contracts/generated/sync-policies.properties`. Tabellen mit `local-only`, etwa der FSRS-Kartenzustand, werden nie verteilt. Tabellen mit `server-managed` wie `tombstones` und `device_sync_states` bleiben ebenfalls auf dem Server.
-- Das Sync-Token stellt die eigene API aus (`POST /v1/sync/token`, ADR 0002 und 0017): ES256 mit `kid`, standardmäßig 15 Minuten gültig, höchstens 60. `sub` ist die eigene Nutzer-ID; danach filtern die Sync Streams. PowerSync prüft das Token über `https://<api>/.well-known/jwks.json` und erwartet als `aud` die URL der Instanz (`SHINKA_SYNC_AUDIENCE`). Beim Abruf meldet die App ihre Geräte-ID und die Zahl wartender Uploads; die Antwort enthält die Serverzeit.
+- Das Sync-Token stellt die eigene API aus (`POST /v1/sync/token`, ADR 0002 und 0017): ES256 mit `kid`, standardmäßig 15 Minuten gültig, höchstens 60. `sub` ist die eigene Nutzer-ID; danach filtern die Sync Streams, und sie liefern nur Daten von Konten mit Status `active` (ADR 0017). PowerSync prüft das Token über `https://<api>/.well-known/jwks.json` und erwartet als `aud` die URL der Instanz (`SHINKA_SYNC_AUDIENCE`). Beim Abruf meldet die App ihre Geräte-ID und die Zahl wartender Uploads; die Antwort enthält die Serverzeit.
 - Vor der Anbindung werden Kosten und Lizenz von PowerSync geprüft und in ADR 0003 festgehalten.
 
 ## Feldweise Konfliktlösung (ADR 0011)

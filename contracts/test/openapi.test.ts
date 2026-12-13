@@ -94,6 +94,20 @@ describe('OpenAPI-Vertrag', () => {
     }
   });
 
+  it('sagt bei 503 überall, wann die App es erneut versuchen kann', () => {
+    const paths = spec.paths as Record<string, Record<string, Json>>;
+    for (const [path, methods] of Object.entries(paths)) {
+      for (const [method, operation] of Object.entries(methods)) {
+        const unavailable = (operation.responses as Record<string, Json>)['503'];
+        if (unavailable) {
+          expect(unavailable.$ref, `${method} ${path}`).toBe('#/components/responses/ServiceUnavailable');
+        }
+      }
+    }
+    const response = (spec.components as Record<string, Record<string, Json>>).responses?.ServiceUnavailable;
+    expect(Object.keys(response?.headers as Json)).toEqual(['Retry-After']);
+  });
+
   it('beschreibt den Export so, wie der Server ihn schreibt', () => {
     expect(schemas.AccountExport?.required).toEqual(['format', 'version', 'exportedAt', 'userId', 'tables']);
     expect(property('AccountExport', 'format').enum).toEqual(['shinka-export']);

@@ -41,8 +41,7 @@ public class AccountConfig {
     }
 
     @Bean
-    AccountPurge accountPurge(AccountStore store, IdentityProviderAdmin provider, Clock clock,
-            AccountProperties properties) {
-        return new AccountPurge(store, provider, clock, properties.deletionGrace());
+    AccountPurge accountPurge(AccountStore store, IdentityProviderAdmin provider, Clock clock) {
+        return new AccountPurge(store, provider, clock);
     }
 }

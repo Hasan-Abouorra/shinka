@@ -22,6 +22,7 @@ EU-Hosting gilt nicht automatisch als DSGVO-konform. Supabase, PowerSync, Apple,
 ## Offen für Roadmap-Schritt 2
 
 - Logs ohne Inhalte von Nutzlasten, IP-Adressen mit festgelegter Löschfrist
+- Frist der Backups festlegen; Protokolle mit Löschquittungen bleiben mindestens so lange, damit sich Löschungen nach dem Zurückspielen eines Backups wiederholen lassen (ADR 0017)
 - Auswahl der Hoster für API und PostgreSQL sowie der Anbieter für E-Mail-Codes und Absturzberichte
 
 ## Daten auf dem Gerät

@@ -37,8 +37,8 @@ shinka:
     # Höchstens 60 Minuten (ADR 0002). Kürzer heißt: Ein abgemeldetes Gerät lädt höchstens so lange noch herunter.
     token-lifetime: ${SHINKA_SYNC_TOKEN_LIFETIME:PT15M}
   accounts:
-    # Frist zwischen Löschanfrage und endgültiger Löschung. Ohne Widerrufsmöglichkeit gibt es keinen Grund zu warten.
-    deletion-grace: ${SHINKA_ACCOUNT_DELETION_GRACE:PT0S}
+    # Gelöscht wird direkt nach der Anfrage, ohne Frist und Widerruf (ADR 0017). Die Wartungsaufgabe
+    # wiederholt gescheiterte Löschungen, je Lauf höchstens so viele.
     purge-batch-size: 50
   maintenance:
     # Spring-Cron mit Sekunden, in UTC; "-" schaltet die Wartungsaufgaben ab.
