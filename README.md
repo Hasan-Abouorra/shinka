@@ -71,22 +71,24 @@ Die API startet nur, wenn diese Variablen gesetzt sind. Geheimnisse gehören in 
 
 Die Integrationstests brauchen `SHINKA_TEST_JDBC_URL` (sowie `SHINKA_TEST_DB_USER` und `SHINKA_TEST_DB_PASSWORD`); ohne sie werden sie lokal übersprungen, in der CI schlagen sie fehl.
 
-## Stand der Prüfung am 13. Dezember 2026
+## Stand der Prüfung am 15. Dezember 2026
+
+„Lokal“ heißt in der Arbeitsumgebung ausgeführt, „CI“ auf GitHub Actions. Der erste CI-Lauf war am 15. Dezember 2026 für Pull Request #1 (Commit `0bcc678`) vollständig grün, mit JDK 25.0.5, Spring Boot 4.2.0 und PostgreSQL 17.12.
 
 | Bereich | Ergebnis | Wo geprüft |
 | --- | --- | --- |
-| TypeScript | Lint ohne Befund, keine Typfehler, 494 Tests grün, darunter der feste Testsatz der Typerkennung mit 216 Sätzen | Lokal |
-| Verträge | 19 Schemas, 5 Regeldateien und der OpenAPI-Vertrag als JSON aktuell, Parität Zod/Ajv, OpenAPI gültig | Lokal |
-| Architekturregeln | 13 Regeln ohne Verstoß, alle 16 Proben schlagen an | Lokal |
-| App | Typprüfung; Web-Build und Darstellung zuletzt am 8. Dezember mit allen sechs Lenses | Lokal; iOS, Android und Expo Go noch nicht |
-| Datenbank | Migration V1, 8 Zusagen in `v1_invariants.sql`, 14 in `v1_sync.sql`, 3 in `v1_accounts.sql` | Lokal gegen PostgreSQL 16, in der CI gegen 17 |
-| Java-Domäne | 91 JUnit-Tests grün | Lokal mit JDK 25, ohne Maven |
-| Datenbankzugriff | 31 JUnit-Tests grün, davon 28 gegen PostgreSQL mit den echten Migrationen, darunter gleichzeitige Verbindungen, festgeschriebene Löschläufe mit Fehlern, Abbruch und hängendem Lauf | Lokal gegen PostgreSQL 16, ohne Maven; in der CI gegen 17 |
-| Spring-Anwendung | Haupt- und Testcode ohne Warnung gegen nachgebildete Schnittstellen übersetzt; der Supabase-Adapter mit 5 Tests über echtes HTTP grün | Lokal |
-| Spring-Anwendung im Betrieb | 46 Tests, davon 26 über echtes HTTP gegen PostgreSQL mit Flyway, dazu ArchUnit, Schema-Parität, Vertragstest und Token-Signatur; 5 davon (Supabase-Adapter) laufen schon lokal | Nur in der CI; noch nie ausgeführt |
+| TypeScript | Lint ohne Befund, keine Typfehler, 494 Tests grün, darunter der feste Testsatz der Typerkennung mit 216 Sätzen | Lokal und CI |
+| Verträge | 19 Schemas, 5 Regeldateien und der OpenAPI-Vertrag als JSON aktuell, Parität Zod/Ajv, OpenAPI gültig | Lokal und CI |
+| Architekturregeln | 13 Regeln ohne Verstoß, alle 16 Proben schlagen an | Lokal und CI |
+| App | Typprüfung und Web-Build; die Darstellung zuletzt am 8. Dezember mit allen sechs Lenses | Lokal und CI, die Darstellung nur lokal; iOS, Android und Expo Go noch nicht |
+| Datenbank | Migration V1, 8 Zusagen in `v1_invariants.sql`, 14 in `v1_sync.sql`, 3 in `v1_accounts.sql` | Lokal gegen PostgreSQL 16, in der CI gegen 17.12 |
+| Java-Domäne | 91 JUnit-Tests grün | Lokal mit JDK 25 ohne Maven, in der CI mit Maven |
+| Datenbankzugriff | 31 JUnit-Tests grün, davon 28 gegen PostgreSQL mit den echten Migrationen, darunter gleichzeitige Verbindungen, festgeschriebene Löschläufe mit Fehlern, Abbruch und hängendem Lauf | Lokal gegen PostgreSQL 16 ohne Maven, in der CI mit Maven gegen 17.12 |
+| Spring-Anwendung | Lokal nur gegen nachgebildete Schnittstellen übersetzt, der Supabase-Adapter mit 5 Tests über echtes HTTP grün; in der CI der echte Maven-Build mit Spring Boot 4.2.0 ohne Fehler | Lokal und CI |
+| Spring-Anwendung im Betrieb | 46 Testmethoden, ausgeführt als 158 Testfälle, keiner übersprungen: 26 über echtes HTTP gegen PostgreSQL mit Flyway, dazu ArchUnit, Schema-Parität, Vertragstest und Token-Signatur | Nur CI, grün seit dem 15. Dezember 2026 |
 | Aussagekraft der Tests | Alle absichtlich eingebauten Fehler mit Wirkung werden erkannt, zuletzt 7 in der Reservierung gleichzeitiger Löschläufe, davor 5 in der endgültigen Kontolöschung, 3 in der 180-Tage-Regel, 2 in den Konten, 4 im Supabase-Adapter und einer in der Kaskade | Lokal, einmalig |
-| CI-Workflow | actionlint mit shellcheck ohne Befund | Lokal; noch nie auf GitHub gelaufen |
+| CI-Workflow | actionlint mit shellcheck ohne Befund; auf GitHub alle drei Jobs grün, für `main` und für Pull Request #1 | Lokal und CI |
 
 ## Nächste Schritte
 
-Roadmap-Schritt 2 ist umgesetzt und ADR 0017 mit Festlegungen freigegeben (E14); gleichzeitige Löschläufe sind seit dem Nachtrag vom 13. Dezember abgesichert. Abgeschlossen ist Schritt 2 erst nach einem grünen CI-Lauf: Er baut das Backend mit Maven und führt den Spring-Teil zum ersten Mal aus. Dafür muss das Repository `Hasan-Abouorra/shinka` auf GitHub angelegt und für Claude freigegeben werden. Danach folgt Schritt 3: Synchronisierung in der App mit PowerSync und den lokalen Regeln aus ADR 0012. Details stehen in der [Bestandsaufnahme](docs/bestandsaufnahme.md).
+Roadmap-Schritt 2 ist abgeschlossen: Die CI lief am 15. Dezember 2026 vollständig grün, mit dem echten Maven-Build und allen Spring-Tests, keiner übersprungen. ADR 0017 ist mit Festlegungen freigegeben (E14), gleichzeitige Löschläufe sind seit dem Nachtrag vom 13. Dezember abgesichert. Nach `main` kommt der Stand mit Pull Request #1. Danach folgt Schritt 3: Synchronisierung in der App mit PowerSync und den lokalen Regeln aus ADR 0012. Details stehen in der [Bestandsaufnahme](docs/bestandsaufnahme.md).

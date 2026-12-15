@@ -1,6 +1,6 @@
 # Technische Bestandsaufnahme
 
-- Stand: 8. Dezember 2026, ergänzt am 11. und 13. Dezember 2026 (Abschnitte 13 bis 15), Branch `schritt-1-bestandsaufnahme`
+- Stand: 8. Dezember 2026, ergänzt am 11., 13. und 15. Dezember 2026 (Abschnitte 13 bis 17), Branch `schritt-1-bestandsaufnahme`
 - Grundlage: der Code in diesem Repository und die tatsächlich ausgeführten Prüfungen, nicht die Beschreibungen im Konzept
 
 ## 1. Was es gibt
@@ -22,10 +22,10 @@
 
 | Bereich | Stand |
 | --- | --- |
-| Spring-Modul | Sicherheitskonfiguration, Schema-Prüfung, ArchUnit- und Paritätstest sind geschrieben, aber nie gebaut worden: Maven Central war in der Arbeitsumgebung gesperrt, und die CI ist noch nicht gelaufen. Schema-Prüfung und Paritätstest wurden gegen nachgebaute Schnittstellen der Bibliotheken übersetzt. |
+| Spring-Modul | Sicherheitskonfiguration, Schema-Prüfung, ArchUnit- und Paritätstest sind geschrieben, aber nie gebaut worden: Maven Central war in der Arbeitsumgebung gesperrt, und die CI ist noch nicht gelaufen. Schema-Prüfung und Paritätstest wurden gegen nachgebaute Schnittstellen der Bibliotheken übersetzt. Nachtrag: Seit dem 15. Dezember 2026 baut die CI es mit Maven, und alle Tests sind grün (Abschnitt 17). |
 | Expo-App | Ein Platzhalter-Screen; Typprüfung, Web-Build und Darstellung im Browser geprüft. iOS- und Android-Builds wurden nie erstellt. |
 | Designsystem | Nur Tokens (Farben der drei Welten, Typografie, Bewegung); noch keine Komponenten. |
-| CI | Workflow mit drei Jobs, mit actionlint und shellcheck geprüft, aber noch nie gelaufen. |
+| CI | Workflow mit drei Jobs, mit actionlint und shellcheck geprüft, aber noch nie gelaufen. Nachtrag: Seit dem 15. Dezember 2026 läuft er auf GitHub, alle drei Jobs grün (Abschnitt 17). |
 | Lokale Datenbank | Docker Compose geschrieben, hier nicht gestartet. |
 
 ### Nur dokumentiert
@@ -339,12 +339,12 @@ Eine Advisory-Sperre für den ganzen Lauf scheidet aus: Sie müsste über viele 
 
 ### Tests und wo sie gelaufen sind
 
-| Test | Prüft | Lokal ausgeführt | Erst in der CI |
+| Test | Prüft | Lokal | GitHub-CI |
 | --- | --- | --- | --- |
-| `PostgresAccountDeletionTest`, 6 Tests | Festgeschriebene Transaktionen auf getrennten Verbindungen gegen PostgreSQL: Anmeldedienst scheitert, Konto bleibt gesperrt, Fehlversuch gezählt, Wiederholung löscht bei Supabase und dann alles in PostgreSQL, ein weiterer Lauf ruft nichts mehr auf; Supabase löscht, die Transaktion in PostgreSQL scheitert (Testtrigger), der nächste Versuch löst es auf; zwei Läufe zugleich und Abbruch des ersten; hängender Lauf; Grenze nur für die Löschtransaktion; Löschanfrage während der Löschung | Ja, grün gegen PostgreSQL 16 | Ja, gegen PostgreSQL 17 |
-| `PostgresAccountsTest`, neuer Test | Reihenfolge der Wiederholungen | Ja | Ja |
-| `AccountsTest`, 2 neue Tests | Überspringen bei fremder Reservierung, Löschanfrage ohne Konto | Ja | Ja |
-| `AccountDeletionRetryTest`, 3 Tests | Der ganze Ablauf über HTTP und `MaintenanceJobs.runAll()` mit der echten Anwendung, samt Protokollzeilen: Ausfall des Anmeldedienstes, Fehler in PostgreSQL nach der Löschung bei Supabase, eine zweite Instanz hält das Konto und bricht ab | Nein, nur gegen nachgebildete Schnittstellen übersetzt | Ja; noch nicht gelaufen |
+| `PostgresAccountDeletionTest`, 6 Tests | Festgeschriebene Transaktionen auf getrennten Verbindungen gegen PostgreSQL: Anmeldedienst scheitert, Konto bleibt gesperrt, Fehlversuch gezählt, Wiederholung löscht bei Supabase und dann alles in PostgreSQL, ein weiterer Lauf ruft nichts mehr auf; Supabase löscht, die Transaktion in PostgreSQL scheitert (Testtrigger), der nächste Versuch löst es auf; zwei Läufe zugleich und Abbruch des ersten; hängender Lauf; Grenze nur für die Löschtransaktion; Löschanfrage während der Löschung | Grün gegen PostgreSQL 16 | Grün gegen PostgreSQL 17.12 |
+| `PostgresAccountsTest`, neuer Test | Reihenfolge der Wiederholungen | Grün | Grün |
+| `AccountsTest`, 2 neue Tests | Überspringen bei fremder Reservierung, Löschanfrage ohne Konto | Grün | Grün |
+| `AccountDeletionRetryTest`, 3 Tests | Der ganze Ablauf über HTTP und `MaintenanceJobs.runAll()` mit der echten Anwendung, samt Protokollzeilen: Ausfall des Anmeldedienstes, Fehler in PostgreSQL nach der Löschung bei Supabase, eine zweite Instanz hält das Konto und bricht ab | Nicht ausgeführt, nur gegen nachgebildete Schnittstellen übersetzt | Grün, erstmals am 15. Dezember 2026 |
 
 ### Bestehende Tests, die angepasst wurden
 
@@ -354,3 +354,38 @@ Keine Prüfung wurde entfernt oder abgeschwächt. `AccountsTest` und `PostgresAc
 
 Absichtlich eingebaute Fehler, alle erkannt: Reservierung ohne `SKIP LOCKED`, Reservierung ohne Zeilensperre, keine Grenze für hängende Läufe, Löschanfrage ohne Konto wirft, alte Reihenfolge, Versuch ohne Reservierung, fremde Reservierung als erledigt gewertet. Nicht erkannt und ohne Wirkung: Geräte eines schon gelöschten Kontos abmelden, denn es gibt keine mehr.
 
+## 17. Erster CI-Lauf auf GitHub
+
+Am 15. Dezember 2026 ist das Repository `Hasan-Abouorra/shinka` angelegt worden. `main` (`5cb03a6`) und `schritt-1-bestandsaufnahme` (`0bcc678`) sind mit voller Historie gepusht, Pull Request #1 führt die 15 Commits nach `main`. Beide CI-Läufe waren beim ersten Versuch grün: der für `main` nach dem Push und der für den Pull Request. Eine Korrektur war nicht nötig.
+
+### Umgebung
+
+GitHub Actions auf Ubuntu 24.04, JDK 25.0.5, Maven mit allen vier Modulen, Spring Boot 4.2.0 und PostgreSQL 17.12 als Dienst.
+
+### Ergebnis je Job
+
+| Job | Ergebnis |
+| --- | --- |
+| TypeScript, Lint, Verträge und Architekturregeln | 19 Testdateien mit 494 Tests grün, 25 Vertragsdateien aktuell, OpenAPI gültig, keine Verstöße gegen Abhängigkeitsregeln, alle 16 Proben schlagen an, Web-Build der App erfolgreich |
+| Migrationen und Zusagen der Datenbank | Migration in Versionsreihenfolge angewendet; `v1_accounts.sql`, `v1_invariants.sql` und `v1_sync.sql` bestanden |
+| Backend | Maven-Build erfolgreich. Domäne 91 Tests, Datenbankzugriff 31, Spring-Anwendung 158; keine Fehler, keiner übersprungen, und der Schritt „Kein Test darf übersprungen worden sein“ bestätigt das anhand der Surefire-Berichte |
+
+Die 158 Testfälle der Spring-Anwendung stammen aus 46 Testmethoden: Die Schema-Parität erzeugt aus 2 Testfabriken 114 einzelne Fälle.
+
+### Lokal gegenüber CI
+
+| Prüfung | Lokal | GitHub-CI |
+| --- | --- | --- |
+| Echter Maven-Build mit den Spring-Abhängigkeiten | Nicht möglich, nur Übersetzung gegen nachgebildete Schnittstellen | Grün |
+| Spring-Tests über HTTP gegen PostgreSQL (26) | Nicht ausgeführt | Grün |
+| ArchUnit (5), Schema-Parität (117 Fälle), Vertragstest (2), Token-Signatur (4), Transaktionsprüfung (1) | Nicht ausgeführt | Grün |
+| Supabase-Adapter (5) | Grün | Grün |
+| Domäne (91) und Datenbankzugriff (31) | Grün, ohne Maven gegen PostgreSQL 16 | Grün, mit Maven gegen PostgreSQL 17.12 |
+| TypeScript, Verträge, Architekturregeln, SQL-Prüfungen | Grün | Grün |
+| Web-Build der App | Zuletzt am 8. Dezember | Grün |
+
+Erst in der CI erfolgreich waren also der Maven-Build mit den echten Spring-Abhängigkeiten und alle Spring-Tests außer denen des Supabase-Adapters, darunter alle 26 über HTTP. Damit ist die Bedingung für den Abschluss von Roadmap-Schritt 2 erfüllt.
+
+### Hinweis aus dem Build
+
+Maven meldet zwei Warnungen: Die Metadaten zweier Repositories, die Flyway-Abhängigkeiten angeben (`flyway-community-db-support` bei GitHub Packages und ein Feed von Redgate), antworten mit `401`. Der Build bekommt trotzdem alles, was er braucht, und das Ergebnis ändert sich dadurch nicht. Geändert wurde deshalb nichts.
