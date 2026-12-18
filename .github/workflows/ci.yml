@@ -73,6 +73,13 @@ jobs:
             exit 1
           fi
           echo "Ausgeführte Testklassen: $(find apps/api -path '*/target/surefire-reports/TEST-*.xml' | wc -l)"
+      - name: API-Archiv für den Ende-zu-Ende-Test bereitstellen
+        uses: actions/upload-artifact@v7
+        with:
+          name: shinka-api
+          path: apps/api/shinka-app/target/shinka-app-*.jar
+          if-no-files-found: error
+          retention-days: 7
 
   database:
     name: Migrationen und Zusagen der Datenbank

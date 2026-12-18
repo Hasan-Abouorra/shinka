@@ -17,9 +17,15 @@ Vor jedem Tarif- oder Betriebswechsel werden die tatsächlichen Kosten und die d
 
 | Datum | Anlass | Kosten | Lizenz | Ergebnis |
 | --- | --- | --- | --- | --- |
-| offen | vor Roadmap-Schritt 3, Anbindung von PowerSync | zu prüfen | zu prüfen | offen |
+| 18. Dezember 2026 | vor Roadmap-Schritt 3, Anbindung von PowerSync | Cloud Free: 0 $ im Monat, bis 2 GB übertragene Daten, 500 MB gespeicherte Daten, 50 gleichzeitige Verbindungen und 2 Instanzen. Pro: ab 49 $ im Monat, 30 GB übertragene Daten inklusive, danach 1 $ je GB; 1.000 Clients inklusive, je weitere 1.000 30 $; höchstens 3.000 gleichzeitig. Team: ab 599 $ im Monat. Open Edition: kostenlos, Betrieb auf eigene Kosten | Client-SDKs: Apache 2.0. Service der Open Edition: Functional Source License (FSL), erlaubt Nutzung und Änderung auch kommerziell außer für ein Konkurrenzangebot und wird zwei Jahre nach jeder Veröffentlichung zu einer OSI-Lizenz. Cloud: Commercial License & Services Agreement mit Cloud Terms und Acceptable Use Policy, ein DPA ist verfügbar | Entwicklung und automatische Tests laufen mit der Open Edition in Docker, ohne Kosten und ohne Konto. Für den Betrieb bleibt es bei der Cloud in der EU; zum Start genügt Free, Pro erst mit echter Nutzung. Ein Cloud-Konto gibt es noch nicht |
 
 ## Folgen
 
 - Die App spricht mit PowerSync nur über dessen Client und schreibt nur über die eigene API. Ein Betriebswechsel ändert weder Fachlogik noch Datenmodell.
 - Sync Streams liegen versioniert in `sync/` und werden mit ausgerollt.
+
+## Quellen der Prüfung vom 18. Dezember 2026
+
+- Preise: https://powersync.com/pricing und https://docs.powersync.com/resources/usage-and-billing/usage-and-billing-faq
+- Lizenzen: https://powersync.com/legal und https://www.powersync.com/open-source
+- Selbstbetrieb: https://docs.powersync.com/intro/self-hosting (die Open Edition gilt dort noch als Beta)
