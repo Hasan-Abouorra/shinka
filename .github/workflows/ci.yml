@@ -64,7 +64,12 @@ jobs:
           distribution: temurin
           java-version: 25
           cache: maven
-      - run: mvn -B -ntp -f apps/api/pom.xml verify
+      - name: Maven verify
+        shell: bash
+        run: mvn -B -ntp -f apps/api/pom.xml verify 2>&1 | tee /tmp/maven.log
+      - name: Gescheiterte Tests als Hinweise zeigen
+        if: failure()
+        run: python3 tools/report-test-failures.py /tmp/maven.log
       - name: Kein Test darf übersprungen worden sein
         run: |
           skipped=$(grep -ho 'skipped="[0-9]*"' apps/api/*/target/surefire-reports/TEST-*.xml | grep -v 'skipped="0"' || true)
