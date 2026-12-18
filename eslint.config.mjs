@@ -8,7 +8,7 @@ import tseslint from 'typescript-eslint';
 
 export default defineConfig(
   {
-    ignores: ['**/node_modules/', '**/dist/', '**/.expo/', '**/coverage/', 'apps/api/', 'apps/app/expo-env.d.ts'],
+    ignores: ['**/node_modules/', '**/dist/', '**/.expo/', '**/coverage/', 'apps/api/', 'apps/app/expo-env.d.ts', 'apps/app/public/@powersync/', 'e2e/out/'],
   },
   js.configs.recommended,
   tseslint.configs.recommended,
@@ -30,5 +30,10 @@ export default defineConfig(
     files: ['**/*.{cjs,mjs}', 'contracts/src/export.ts', 'tools/**'],
     languageOptions: { globals: globals.node },
     rules: { 'no-console': 'off' },
+  },
+  {
+    // Metro lädt seine Konfiguration als CommonJS.
+    files: ['**/*.cjs'],
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
 );

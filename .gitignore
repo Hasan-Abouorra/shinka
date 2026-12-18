@@ -25,3 +25,7 @@ apps/app/expo-env.d.ts
 
 # Probedateien von tools/arch-selftest.mjs, falls ein Lauf abbricht
 **/__arch_probe*
+
+# Worker von PowerSync, beim Bauen kopiert (powersync-web copy-assets)
+apps/app/public/@powersync/
+e2e/out/

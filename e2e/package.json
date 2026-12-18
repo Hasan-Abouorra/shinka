@@ -1,0 +1,13 @@
+{
+  "name": "@shinka/e2e",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Ende-zu-Ende-Test der Synchronisierung mit zwei Geräten im Browser, samt Videoaufnahme (ADR 0018).",
+  "type": "module",
+  "scripts": {
+    "two-devices": "node two-devices.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1"
+  }
+}

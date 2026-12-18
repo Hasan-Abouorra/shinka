@@ -1,6 +1,8 @@
 package app.shinka.api.config;
 
+import java.time.Duration;
 import java.util.Collection;
+import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
@@ -15,6 +17,9 @@ import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 /**
  * Jede Anfrage außer dem Health-Check und den öffentlichen Schlüsseln der Sync-Tokens braucht ein
@@ -28,8 +33,9 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, WebProperties web) throws Exception {
         http
+                .cors(cors -> cors.configurationSource(corsConfiguration(web)))
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/.well-known/jwks.json").permitAll()
                         .anyRequest().authenticated())
@@ -37,6 +43,24 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .csrf(AbstractHttpConfigurer::disable);
         return http.build();
+    }
+
+    /**
+     * Aufrufe der Web-App aus dem Browser (ADR 0018): nur von den eingetragenen Herkünften, nur mit
+     * Bearer-Token und ohne Cookies. Ohne Eintrag bleibt CORS aus.
+     */
+    static CorsConfigurationSource corsConfiguration(WebProperties web) {
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        if (!web.allowedOrigins().isEmpty()) {
+            CorsConfiguration cors = new CorsConfiguration();
+            cors.setAllowedOrigins(web.allowedOrigins());
+            cors.setAllowedMethods(List.of("GET", "POST", "DELETE"));
+            cors.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+            cors.setAllowCredentials(false);
+            cors.setMaxAge(Duration.ofHours(1));
+            source.registerCorsConfiguration("/v1/**", cors);
+        }
+        return source;
     }
 
     /**
