@@ -40,11 +40,19 @@ module.exports = {
       to: { pathNot: ['^packages/srs/src/', '^packages/core/src/index\\.ts$', '^node_modules/ts-fsrs/'] },
     },
     {
+      name: 'sync-nur-mit-kern-und-powersync',
+      severity: 'error',
+      comment:
+        'Die Sync-Anbindung kennt nur den Kern und den gemeinsamen Teil von PowerSync. Welche Datenbank sie öffnet (Web oder Gerät), entscheidet die App (ADR 0018).',
+      from: { path: '^packages/sync/src/' },
+      to: { pathNot: ['^packages/sync/src/', '^packages/core/src/index\\.ts$', '^node_modules/@powersync/common/'] },
+    },
+    {
       name: 'designsystem-ohne-fachschemas',
       severity: 'error',
-      comment: 'Das Designsystem kennt weder Lens-Schemas noch Wiederholungsplanung, Verträge oder App.',
+      comment: 'Das Designsystem kennt weder Lens-Schemas noch Wiederholungsplanung, Sync, Verträge oder App.',
       from: { path: '^packages/ui/src/' },
-      to: { path: ['^packages/(lenses|srs)/', '^contracts/', '^apps/', '^@shinka/(lenses|srs|contracts|app)$'] },
+      to: { path: ['^packages/(lenses|srs|sync)/', '^contracts/', '^apps/', '^@shinka/(lenses|srs|sync|contracts|app)$'] },
     },
     {
       name: 'pakete-nur-ueber-ihren-einstieg',

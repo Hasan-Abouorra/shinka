@@ -1,0 +1,138 @@
+/**
+ * Verteilte Tabellen und ihre Spalten auf dem Gerät (ADR 0005 und 0018).
+ *
+ * PowerSync legt jede Spalte in SQLite als Text oder Ganzzahl ab. Die Art sagt, wie das Schreiben
+ * und der Upload sie übersetzen: JSON-Spalten liegen als Text und gehen als Objekt an die API,
+ * Wahrheitswerte liegen als 0 oder 1 und gehen als `false` oder `true` hinaus. Die Spalte `id`
+ * legt PowerSync selbst an. Ein Test hält die Liste gleich mit der Migration, den Sync Streams
+ * und der Publikation für PowerSync.
+ */
+export type ColumnKind = 'text' | 'integer' | 'json' | 'boolean';
+
+export const SYNCED_TABLES = {
+  profiles: {
+    user_id: 'text',
+    display_name: 'text',
+    timezone: 'text',
+    app_locale: 'text',
+    settings: 'json',
+    field_versions: 'json',
+    created_at: 'text',
+    updated_at: 'text',
+  },
+  devices: {
+    user_id: 'text',
+    platform: 'text',
+    push_token: 'text',
+    field_versions: 'json',
+    created_at: 'text',
+    updated_at: 'text',
+  },
+  campaigns: {
+    user_id: 'text',
+    title: 'text',
+    stat: 'text',
+    field_versions: 'json',
+    created_at: 'text',
+    updated_at: 'text',
+  },
+  missions: {
+    user_id: 'text',
+    campaign_id: 'text',
+    title: 'text',
+    status: 'text',
+    due_on: 'text',
+    field_versions: 'json',
+    created_at: 'text',
+    updated_at: 'text',
+  },
+  quests: {
+    user_id: 'text',
+    mission_id: 'text',
+    title: 'text',
+    lens: 'text',
+    status: 'text',
+    priority: 'integer',
+    due_on: 'text',
+    due_at: 'text',
+    due_tz: 'text',
+    recurrence_rule: 'text',
+    tags: 'json',
+    payload: 'json',
+    payload_version: 'integer',
+    field_versions: 'json',
+    created_at: 'text',
+    updated_at: 'text',
+  },
+  quest_items: {
+    user_id: 'text',
+    quest_id: 'text',
+    kind: 'text',
+    position: 'integer',
+    done: 'boolean',
+    payload: 'json',
+    payload_version: 'integer',
+    field_versions: 'json',
+    created_at: 'text',
+    updated_at: 'text',
+  },
+  notes: {
+    user_id: 'text',
+    quest_id: 'text',
+    source_item_id: 'text',
+    body: 'text',
+    page: 'text',
+    field_versions: 'json',
+    created_at: 'text',
+    updated_at: 'text',
+  },
+  events: {
+    user_id: 'text',
+    type: 'text',
+    occurred_at: 'text',
+    local_day: 'text',
+    dedup_key: 'text',
+    payload: 'json',
+    received_at: 'text',
+  },
+} as const satisfies Record<string, Record<string, ColumnKind>>;
+
+export type SyncedTable = keyof typeof SYNCED_TABLES;
+
+export function isSyncedTable(table: string): table is SyncedTable {
+  return Object.hasOwn(SYNCED_TABLES, table);
+}
+
+export function columnsOf(table: SyncedTable): Readonly<Record<string, ColumnKind>> {
+  return SYNCED_TABLES[table];
+}
+
+/** Übersetzt einen Wert der App in die Form, die SQLite ablegt. */
+export function toStored(kind: ColumnKind, value: unknown): unknown {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  switch (kind) {
+    case 'json':
+      return typeof value === 'string' ? value : JSON.stringify(value);
+    case 'boolean':
+      return value === true || value === 1 ? 1 : 0;
+    default:
+      return value;
+  }
+}
+
+/** Übersetzt einen Wert aus SQLite in die Form, die die API erwartet. */
+export function fromStored(kind: ColumnKind, value: unknown): unknown {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  switch (kind) {
+    case 'json':
+      return typeof value === 'string' ? (JSON.parse(value) as unknown) : value;
+    case 'boolean':
+      return value === 1 || value === true || value === '1';
+    default:
+      return value;
+  }
+}

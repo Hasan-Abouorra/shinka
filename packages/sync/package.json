@@ -1,0 +1,22 @@
+{
+  "name": "@shinka/sync",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Anbindung an PowerSync und die eigene API: lokales Schema, Sync-Token, Schreiben mit Feldstempeln und Upload (ADR 0011, 0018).",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@powersync/common": "2.5.1",
+    "@shinka/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@powersync/service-sync-rules": "0.45.5",
+    "esbuild": "0.28.2",
+    "yaml": "2.9.1"
+  }
+}
