@@ -25,8 +25,11 @@ export interface LocalWriterOptions {
 export type RowValues = Readonly<Record<string, unknown>>;
 
 export interface LocalWriter {
-  /** Legt eine Zeile an, mit einem Stempel für alle Felder; liefert die neue ID. */
-  insert(table: string, values: RowValues): Promise<string>;
+  /**
+   * Legt eine Zeile an, mit einem Stempel für alle Felder; liefert die neue ID. Eine eigene ID gibt
+   * nur das Übernehmen eines Rettungspakets vor, damit Verweise auf die Zeile gültig bleiben.
+   */
+  insert(table: string, values: RowValues, given?: { readonly id?: string }): Promise<string>;
   /** Ändert Felder einer Zeile; jedes geänderte Feld oder jede Feldgruppe bekommt einen neuen Stempel. */
   update(table: string, id: string, changes: RowValues): Promise<void>;
   /** Löscht eine Zeile; wiederherstellen geht nur über die API (ADR 0015). */
@@ -45,10 +48,10 @@ export function createLocalWriter(options: LocalWriterOptions): LocalWriter {
   const now = options.now ?? (() => new Date());
 
   return {
-    async insert(table, values) {
+    async insert(table, values, given) {
       const synced = requireTable(table, ['fields-lww', 'append-only']);
       const columns = columnsOf(synced);
-      const id = options.newId();
+      const id = given?.id ?? options.newId();
       const row: Record<string, unknown> = {};
       for (const [field, value] of Object.entries(values)) {
         requireColumn(synced, field);

@@ -3,20 +3,36 @@ import { createUuidV7, type UuidSource } from '@shinka/core';
 import {
   ApiClient,
   DeviceClock,
+  STORAGE_KEYS,
+  applyChangeSet,
+  claimLocalData,
+  createChangeSet,
   createLocalWriter,
   createSyncAuthenticator,
   createUploader,
+  readUnsentChanges,
+  rescueAndWipe,
+  rescueStoreIn,
+  resumePendingWipe,
+  signOutAndWipe,
+  waitForUploads,
   type ApiProblem,
+  type ApplyReport,
+  type ChangeSet,
+  type LocalDataAdapters,
   type LocalWriter,
+  type RevokedReport,
+  type SignOutReport,
   type UploadResult,
 } from '@shinka/sync';
 import type { SyncConfig } from './config';
+import { localDataAdapters } from './local-data';
 import { openDatabase } from './open-database';
-import { deviceStorage } from './storage';
+import { takeRestartNotice } from './restart';
+import { deviceStorage, keyValueStore } from './storage';
 import { testLogin } from './test-login';
 
-const DEVICE_KEY = 'shinka.device-id';
-const SESSION_KEY = 'shinka.auth-session';
+const rescueStore = rescueStoreIn(keyValueStore);
 
 const uuidSource: UuidSource = {
   now: () => Date.now(),
@@ -33,27 +49,56 @@ export interface Session {
   readonly userId: string;
 }
 
-/** Geräte-ID, beim ersten Start erzeugt und danach behalten (ADR 0012, `device-id`). */
+/**
+ * Geräte-ID, beim ersten Start erzeugt und behalten, bis Abmelden, Kontowechsel oder eine
+ * Abmeldung durch den Server sie löscht (ADR 0012, `device-id`).
+ */
 export function deviceId(): string {
-  let id = deviceStorage.get(DEVICE_KEY);
+  let id = deviceStorage.get(STORAGE_KEYS.deviceId);
   if (id === null) {
     id = createUuidV7(uuidSource);
-    deviceStorage.set(DEVICE_KEY, id);
+    deviceStorage.set(STORAGE_KEYS.deviceId, id);
   }
   return id;
 }
 
 export function storedSession(): Session | null {
-  const text = deviceStorage.get(SESSION_KEY);
+  const text = deviceStorage.get(STORAGE_KEYS.authSession);
   if (text === null) {
     return null;
   }
   try {
     return JSON.parse(text) as Session;
   } catch {
-    deviceStorage.remove(SESSION_KEY);
+    deviceStorage.remove(STORAGE_KEYS.authSession);
     return null;
   }
+}
+
+/** Ohne geöffnete Datenbank: für das Fortsetzen eines Löschens und die Prüfung beim Start. */
+const closedLocalData = (): LocalDataAdapters => localDataAdapters(() => null);
+
+export interface Start {
+  readonly session: Session | null;
+  /** Hinweis für die Anmeldung, etwa nach einer Abmeldung durch den Server. */
+  readonly notice: string | null;
+}
+
+/**
+ * Beim Start, bevor die App etwas öffnet (ADR 0012): Ein abgebrochenes Löschen läuft zu Ende,
+ * und lokale Daten eines anderen Kontos verschwinden. Liefert die Sitzung, die dann noch gilt.
+ */
+export async function prepareStart(): Promise<Start> {
+  let notice = takeRestartNotice();
+  const resumed = await resumePendingWipe({ adapters: closedLocalData(), store: keyValueStore });
+  if (resumed !== null && resumed.erase.failed.length > 0) {
+    notice = 'Einige lokale Daten ließen sich nicht löschen; die App versucht es beim nächsten Start erneut.';
+  }
+  const session = storedSession();
+  if (session !== null) {
+    await claimLocalData(session.userId, { adapters: closedLocalData(), store: keyValueStore, rescue: rescueStore });
+  }
+  return { session, notice };
 }
 
 /** Meldet sich beim Test-Anmeldedienst an und legt das Konto an oder findet es (ADR 0017). */
@@ -64,8 +109,9 @@ export async function signInForTest(config: SyncConfig, name: string): Promise<S
   const accessToken = await testLogin(config.testLoginUrl, name);
   const api = new ApiClient({ baseUrl: config.apiUrl, accessToken: async () => accessToken });
   const account = await api.createAccount();
+  await claimLocalData(account.userId, { adapters: closedLocalData(), store: keyValueStore, rescue: rescueStore });
   const session: Session = { name, accessToken, userId: account.userId };
-  deviceStorage.set(SESSION_KEY, JSON.stringify(session));
+  deviceStorage.set(STORAGE_KEYS.authSession, JSON.stringify(session));
   return session;
 }
 
@@ -87,6 +133,9 @@ export class SyncClient {
   readonly deviceId: string;
   readonly session: Session;
   readonly #connect: () => Promise<void>;
+  readonly #api: ApiClient;
+  readonly #localData: LocalDataAdapters;
+  #closed = false;
 
   constructor(config: SyncConfig, session: Session, { onProblem, onRejected }: SyncEvents) {
     this.session = session;
@@ -94,6 +143,8 @@ export class SyncClient {
     this.database = openDatabase(session.userId);
     const clock = new DeviceClock(this.deviceId);
     const api = new ApiClient({ baseUrl: config.apiUrl, accessToken: async () => session.accessToken });
+    this.#api = api;
+    this.#localData = localDataAdapters(() => (this.#closed ? null : this.database));
     this.writer = createLocalWriter({
       database: this.database,
       clock,
@@ -130,17 +181,73 @@ export class SyncClient {
 
   /** Trennt und schließt; die Daten bleiben für den nächsten Start. */
   async close(): Promise<void> {
+    if (this.#closed) {
+      return;
+    }
+    this.#closed = true;
     await this.database.disconnect();
     await this.database.close();
   }
 
+  async pendingUploads(): Promise<number> {
+    return (await this.database.getUploadQueueStats()).count;
+  }
+
+  /** Wartet, bis PowerSync alles hochgeladen hat; liefert, was danach noch wartet. */
+  waitForUploads(timeoutMs = 20_000): Promise<number> {
+    return waitForUploads(this.database, { timeoutMs });
+  }
+
+  /** Was noch nicht hochgeladen ist, als Datei zum Sichern vor dem Abmelden (ADR 0012, Punkt 4). */
+  async unsentChanges(): Promise<ChangeSet> {
+    const changes = await readUnsentChanges(this.database);
+    return createChangeSet({ userId: this.session.userId, deviceId: this.deviceId, now: new Date() }, changes);
+  }
+
   /**
-   * Abmelden: trennt, löscht die lokale Datenbank samt Upload-Queue und die Sitzung. Den
-   * vollständigen Ablauf mit Rettungspaket und allen Einträgen aus LOCAL_DATA bringt Teil 2.
+   * Abmelden oder Konto wechseln (ADR 0012, Punkte 3 und 4): Gerät beim Server abmelden, dann
+   * alle lokalen Daten löschen. Hochladen oder Sichern bietet die Ansicht vorher an.
    */
-  async signOut(): Promise<void> {
-    await this.database.disconnectAndClear();
-    await this.database.close();
-    deviceStorage.remove(SESSION_KEY);
+  async signOut(reason: 'sign-out' | 'account-switch' = 'sign-out'): Promise<SignOutReport> {
+    const report = await signOutAndWipe({
+      reason,
+      api: this.#api,
+      deviceId: this.deviceId,
+      adapters: this.#localData,
+      store: keyValueStore,
+    });
+    this.#closed = true;
+    return report;
+  }
+
+  /** Der Server hat das Gerät abgemeldet (409): Ungesendetes retten, dann alles andere löschen. */
+  async rescueAfterRevocation(): Promise<RevokedReport> {
+    const report = await rescueAndWipe({
+      database: this.database,
+      userId: this.session.userId,
+      deviceId: this.deviceId,
+      rescue: rescueStore,
+      adapters: this.#localData,
+      store: keyValueStore,
+    });
+    this.#closed = true;
+    return report;
+  }
+
+  /** Gerettete Änderungen dieses Kontos aus einer früheren Abmeldung durch den Server. */
+  async rescuedChanges(): Promise<ChangeSet | null> {
+    const set = await rescueStore.load();
+    return set !== null && set.userId === this.session.userId ? set : null;
+  }
+
+  /** Übernimmt gerettete Änderungen als neue Änderungen; danach ist das Paket weg. */
+  async applyRescued(set: ChangeSet): Promise<ApplyReport> {
+    const report = await applyChangeSet(set, { writer: this.writer, database: this.database });
+    await rescueStore.remove();
+    return report;
+  }
+
+  discardRescued(): Promise<void> {
+    return rescueStore.remove();
   }
 }

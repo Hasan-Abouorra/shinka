@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { COLORS, TYPOGRAPHY } from '@shinka/ui';
-import type { ApiProblem } from '@shinka/sync';
+import type { ApiProblem, ChangeSet, SignOutReport } from '@shinka/sync';
 import { syncConfig, type SyncConfig } from '../src/sync/config';
 import { useRows, useSyncState, type SyncState } from '../src/sync/hooks';
-import { SyncClient, signInForTest, storedSession, type Session } from '../src/sync/sync-client';
+import { restartToFinishWipe } from '../src/sync/restart';
+import { saveChangeSet } from '../src/sync/save-file';
+import { SyncClient, prepareStart, signInForTest, type Session } from '../src/sync/sync-client';
 
 const colors = COLORS.yoru;
 const scale = TYPOGRAPHY.scale;
@@ -37,10 +39,52 @@ export default function SyncCheckScreen() {
   return <SignedIn config={config} />;
 }
 
+/** „1 Änderung“, „2 Änderungen“ */
+function changes(count: number): string {
+  return count === 1 ? '1 Änderung' : `${count} Änderungen`;
+}
+
+function messageOf(thrown: unknown): string {
+  return thrown instanceof Error ? thrown.message : String(thrown);
+}
+
 function SignedIn({ config }: { config: SyncConfig }) {
-  const [session, setSession] = useState<Session | null>(storedSession);
+  const [ready, setReady] = useState(false);
+  const [session, setSession] = useState<Session | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  useEffect(() => {
+    let active = true;
+    // Vor allem anderen: abgebrochenes Löschen fortsetzen, fremde lokale Daten entfernen (ADR 0012).
+    prepareStart().then(
+      (start) => {
+        if (active) {
+          setSession(start.session);
+          setNotice(start.notice);
+          setReady(true);
+        }
+      },
+      (thrown: unknown) => {
+        if (active) {
+          setNotice(`Lokale Daten ließen sich nicht aufräumen: ${messageOf(thrown)}`);
+          setReady(true);
+        }
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (!ready) {
+    return (
+      <View style={styles.page}>
+        <Text style={styles.muted} testID="sync-starting">
+          Lädt …
+        </Text>
+      </View>
+    );
+  }
   if (session === null) {
     return <SignIn config={config} notice={notice} onSignedIn={setSession} />;
   }
@@ -49,8 +93,14 @@ function SignedIn({ config }: { config: SyncConfig }) {
       key={session.userId}
       config={config}
       session={session}
-      onSignedOut={(message) => {
-        setNotice(message);
+      onSignedOut={(message, incomplete) => {
+        // Bleibt im Browser etwas zurück, beendet ein Neuladen das Löschen (restart.web.ts).
+        if (incomplete && restartToFinishWipe(message)) {
+          return;
+        }
+        setNotice(
+          incomplete ? 'Einige lokale Daten ließen sich nicht löschen; die App versucht es beim nächsten Start erneut.' : message,
+        );
         setSession(null);
       }}
     />
@@ -77,7 +127,7 @@ function SignIn({ config, notice, onSignedIn }: { config: SyncConfig; notice: st
     try {
       onSignedIn(await signInForTest(config, name.trim()));
     } catch (thrown) {
-      setError(thrown instanceof Error ? thrown.message : String(thrown));
+      setError(messageOf(thrown));
     } finally {
       setBusy(false);
     }
@@ -87,7 +137,11 @@ function SignIn({ config, notice, onSignedIn }: { config: SyncConfig; notice: st
     <View style={styles.page}>
       <Text style={styles.title}>Sync-Prüfung</Text>
       <Text style={styles.muted}>Anmeldung über den Test-Anmeldedienst, nur für Entwicklung und Tests.</Text>
-      {notice !== null && <Text style={styles.critical}>{notice}</Text>}
+      {notice !== null && (
+        <Text style={styles.critical} testID="sign-in-notice">
+          {notice}
+        </Text>
+      )}
       <View style={styles.formRow}>
         <TextInput
           testID="login-name"
@@ -116,7 +170,7 @@ function SyncedQuests({
 }: {
   config: SyncConfig;
   session: Session;
-  onSignedOut: (message: string | null) => void;
+  onSignedOut: (message: string | null, incomplete: boolean) => void;
 }) {
   const [problem, setProblem] = useState<ApiProblem | null>(null);
   const [rejected, setRejected] = useState(0);
@@ -131,11 +185,52 @@ function SyncedQuests({
     };
   }, [client]);
 
+  // Ein Problem mit Konto oder Gerät beendet die Sitzung genau einmal, auch wenn es öfter gemeldet wird.
+  const ending = useRef(false);
   useEffect(() => {
-    if (problem?.endsSession) {
-      void client.signOut().then(() => onSignedOut('Das Konto ist gesperrt oder gelöscht; die lokalen Daten sind entfernt.'));
+    if (problem === null || ending.current) {
+      return;
+    }
+    if (problem.endsSession) {
+      ending.current = true;
+      void client
+        .signOut()
+        .then((report) =>
+          onSignedOut('Das Konto ist gesperrt oder gelöscht; die lokalen Daten sind entfernt.', report.erase.failed.length > 0),
+        );
+    } else if (problem.kind === 'device-revoked') {
+      ending.current = true;
+      void client.rescueAfterRevocation().then(
+        ({ rescued, erase }) =>
+          onSignedOut(
+            rescued === 0
+              ? 'Dieses Gerät wurde beim Server abgemeldet. Die lokalen Daten sind entfernt; melde dich erneut an.'
+              : `Dieses Gerät wurde beim Server abgemeldet. ${changes(rescued)} vor dem Hochladen gesichert; melde dich mit demselben Konto wieder an, um sie zu übernehmen.`,
+            erase.failed.length > 0,
+          ),
+        // Ließ sich nichts sichern, bleibt alles, wie es ist; ein Neuladen würde nur dasselbe wiederholen.
+        (thrown: unknown) => onSignedOut(`Dieses Gerät wurde beim Server abgemeldet: ${messageOf(thrown)}`, false),
+      );
     }
   }, [problem, client, onSignedOut]);
+
+  // Gerettete Änderungen bietet die App erst nach dem ersten vollständigen Abgleich an.
+  const [rescued, setRescued] = useState<ChangeSet | null>(null);
+  useEffect(() => {
+    let active = true;
+    client.database
+      .waitForFirstSync()
+      .then(() => client.rescuedChanges())
+      .then((set) => {
+        if (active) {
+          setRescued(set);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [client]);
 
   const state = useSyncState(client.database);
   const quests = useRows<QuestRow>(client.database, 'SELECT id, title, status, updated_at FROM quests ORDER BY id');
@@ -163,9 +258,7 @@ function SyncedQuests({
           Vom Server abgelehnt: {rejected}
         </Text>
       )}
-      {problem?.kind === 'device-revoked' && (
-        <Text style={styles.critical}>Dieses Gerät ist beim Server abgemeldet; der Neuabgleich folgt in Teil 2.</Text>
-      )}
+      {rescued !== null && <RescuePanel set={rescued} client={client} onDone={() => setRescued(null)} />}
 
       <View style={styles.formRow}>
         <TextInput
@@ -193,10 +286,209 @@ function SyncedQuests({
         ))}
       </View>
 
-      <Pressable testID="sign-out" style={styles.secondaryButton} onPress={() => void client.signOut().then(() => onSignedOut(null))}>
+      <SignOut client={client} connected={state.connected} onSignedOut={onSignedOut} />
+    </ScrollView>
+  );
+}
+
+function signedOutMessage(report: SignOutReport): string | null {
+  return report.serverSignedOut
+    ? null
+    : 'Abgemeldet. Der Server war nicht erreichbar; dort läuft das Gerät nach 180 Tagen ohne Kontakt ab.';
+}
+
+/**
+ * Abmelden (ADR 0012, Punkt 4): Wartet noch etwas auf den Upload, bietet die App an, es erst
+ * hochzuladen oder als Datei zu sichern. Verwerfen geht nur ausdrücklich.
+ */
+function SignOut({
+  client,
+  connected,
+  onSignedOut,
+}: {
+  client: SyncClient;
+  connected: boolean;
+  onSignedOut: (message: string | null, incomplete: boolean) => void;
+}) {
+  const [pending, setPending] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [exported, setExported] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+
+  const finish = async () => {
+    setBusy(true);
+    const report = await client.signOut();
+    onSignedOut(signedOutMessage(report), report.erase.failed.length > 0);
+  };
+
+  const start = async () => {
+    const count = await client.pendingUploads();
+    if (count === 0) {
+      await finish();
+    } else {
+      setPending(count);
+    }
+  };
+
+  const uploadFirst = async () => {
+    setBusy(true);
+    setFailure(null);
+    const left = await client.waitForUploads();
+    if (left === 0) {
+      await finish();
+    } else {
+      setPending(left);
+      setFailure(`${changes(left)} noch nicht hochgeladen. Versuche es erneut oder sichere sie als Datei.`);
+      setBusy(false);
+    }
+  };
+
+  const exportFirst = async () => {
+    setFailure(null);
+    try {
+      await saveChangeSet(await client.unsentChanges());
+      setExported(true);
+    } catch (thrown) {
+      setFailure(`Sichern ging nicht: ${messageOf(thrown)}`);
+    }
+  };
+
+  if (pending === null) {
+    return (
+      <Pressable role="button" testID="sign-out" style={styles.secondaryButton} disabled={busy} onPress={() => void start()}>
         <Text style={styles.secondaryButtonText}>Abmelden und lokale Daten löschen</Text>
       </Pressable>
-    </ScrollView>
+    );
+  }
+  return (
+    <View style={styles.panel} testID="sign-out-panel">
+      <Text style={styles.sectionTitle} testID="sign-out-pending">
+        {changes(pending)} noch nicht hochgeladen
+      </Text>
+      <Text style={styles.muted}>
+        Lade sie vor dem Abmelden hoch oder sichere sie als Datei. Beim Abmelden verschwinden alle lokalen Daten dieses Kontos.
+      </Text>
+      <View style={styles.buttonRow}>
+        <Pressable
+            role="button"
+          testID="sign-out-upload"
+          style={[styles.button, (!connected || busy) && styles.disabled]}
+          disabled={!connected || busy}
+          onPress={() => void uploadFirst()}
+        >
+          <Text style={styles.buttonText}>{connected ? 'Hochladen und abmelden' : 'Hochladen geht nur mit Netz'}</Text>
+        </Pressable>
+        <Pressable role="button" testID="sign-out-export" style={styles.chip} disabled={busy} onPress={() => void exportFirst()}>
+          <Text style={styles.chipText}>Als Datei sichern</Text>
+        </Pressable>
+      </View>
+      {exported && (
+        <Text style={styles.muted} testID="sign-out-exported">
+          Als Datei gesichert.
+        </Text>
+      )}
+      {failure !== null && (
+        <Text style={styles.critical} testID="sign-out-failure">
+          {failure}
+        </Text>
+      )}
+      <View style={styles.buttonRow}>
+        <Pressable role="button" testID="sign-out-discard" style={styles.chip} disabled={busy} onPress={() => void finish()}>
+          <Text style={[styles.chipText, { color: colors.critical }]}>
+            {exported ? 'Abmelden' : 'Verwerfen und abmelden'}
+          </Text>
+        </Pressable>
+        <Pressable role="button" testID="sign-out-cancel" style={styles.chip} disabled={busy} onPress={() => setPending(null)}>
+          <Text style={styles.chipText}>Abbrechen</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+/** Gerettete Änderungen nach einer Abmeldung durch den Server übernehmen, sichern oder verwerfen. */
+function RescuePanel({ set, client, onDone }: { set: ChangeSet; client: SyncClient; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<string | null>(null);
+
+  const act = async (action: () => Promise<string | null>) => {
+    setBusy(true);
+    try {
+      const message = await action();
+      if (message === null) {
+        onDone();
+      } else {
+        setResult(message);
+      }
+    } catch (thrown) {
+      setResult(`Das ging nicht: ${messageOf(thrown)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View style={styles.panel} testID="rescue-panel">
+      <Text style={styles.sectionTitle} testID="rescue-count">
+        {changes(set.changes.length)} gerettet
+      </Text>
+      <Text style={styles.muted}>Sie stammen aus der Zeit, bevor der Server dieses Gerät abgemeldet hat, und wurden nie hochgeladen.</Text>
+      {result === null ? (
+        <View style={styles.buttonRow}>
+          <Pressable
+            role="button"
+            testID="rescue-apply"
+            style={styles.button}
+            disabled={busy}
+            onPress={() =>
+              void act(async () => {
+                const { applied, skipped } = await client.applyRescued(set);
+                return skipped === 0 ? `${changes(applied)} übernommen.` : `${changes(applied)} übernommen, ${skipped} übersprungen.`;
+              })
+            }
+          >
+            <Text style={styles.buttonText}>Übernehmen</Text>
+          </Pressable>
+          <Pressable
+            role="button"
+            testID="rescue-export"
+            style={styles.chip}
+            disabled={busy}
+            onPress={() =>
+              void act(async () => {
+                await saveChangeSet(set);
+                return 'Als Datei gesichert. Das Paket bleibt, bis du es übernimmst oder verwirfst.';
+              })
+            }
+          >
+            <Text style={styles.chipText}>Als Datei sichern</Text>
+          </Pressable>
+          <Pressable
+            role="button"
+            testID="rescue-discard"
+            style={styles.chip}
+            disabled={busy}
+            onPress={() =>
+              void act(async () => {
+                await client.discardRescued();
+                return null;
+              })
+            }
+          >
+            <Text style={[styles.chipText, { color: colors.critical }]}>Verwerfen</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <View style={styles.buttonRow}>
+          <Text style={styles.muted} testID="rescue-result">
+            {result}
+          </Text>
+          <Pressable role="button" testID="rescue-close" style={styles.chip} onPress={onDone}>
+            <Text style={styles.chipText}>Schließen</Text>
+          </Pressable>
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -250,7 +542,7 @@ function QuestCard({ quest, client }: { quest: QuestRow; client: SyncClient }) {
             onSubmitEditing={save}
             autoFocus
           />
-          <Pressable testID={`quest-save-${quest.id}`} style={styles.button} onPress={save}>
+          <Pressable role="button" testID={`quest-save-${quest.id}`} style={styles.button} onPress={save}>
             <Text style={styles.buttonText}>Speichern</Text>
           </Pressable>
         </View>
@@ -261,6 +553,7 @@ function QuestCard({ quest, client }: { quest: QuestRow; client: SyncClient }) {
       )}
       <View style={styles.cardActions}>
         <Pressable
+            role="button"
           testID={`quest-status-${quest.id}`}
           style={[styles.chip, { borderColor: done ? colors.positive : colors.line }]}
           onPress={() => void client.writer.update('quests', quest.id, { status: done ? 'open' : 'done' })}
@@ -269,6 +562,7 @@ function QuestCard({ quest, client }: { quest: QuestRow; client: SyncClient }) {
         </Pressable>
         {!editing && (
           <Pressable
+            role="button"
             testID={`quest-edit-${quest.id}`}
             style={styles.chip}
             onPress={() => {
@@ -373,6 +667,23 @@ const styles = StyleSheet.create({
   },
   list: {
     gap: 10,
+  },
+  panel: {
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: 14,
+    gap: 10,
+  },
+  buttonRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    alignItems: 'center',
+  },
+  disabled: {
+    opacity: 0.5,
   },
   card: {
     backgroundColor: colors.surface,

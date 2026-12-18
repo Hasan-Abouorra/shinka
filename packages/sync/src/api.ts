@@ -113,6 +113,14 @@ export class ApiClient {
     return response.results;
   }
 
+  /**
+   * Meldet dieses Gerät beim Server ab, damit er keine Löschvermerke mehr dafür festhält
+   * (ADR 0012 und 0015). Wiederholungen ändern nichts.
+   */
+  async signOutDevice(deviceId: string, signal?: AbortSignal): Promise<void> {
+    await this.#post<undefined>(`/v1/devices/${encodeURIComponent(deviceId)}/sign-out`, undefined, signal);
+  }
+
   async #post<T>(path: string, body: unknown, signal: AbortSignal | undefined): Promise<T> {
     const headers: Record<string, string> = { authorization: `Bearer ${await this.#accessToken()}` };
     if (body !== undefined) {
@@ -126,6 +134,9 @@ export class ApiClient {
     });
     if (!response.ok) {
       throw new ApiProblem(response.status, await problemType(response));
+    }
+    if (response.status === 204) {
+      return undefined as T;
     }
     return (await response.json()) as T;
   }

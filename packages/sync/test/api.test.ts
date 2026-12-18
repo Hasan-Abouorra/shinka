@@ -37,4 +37,19 @@ describe('API-Client', () => {
       expect({ kind: (error as ApiProblem).kind, endsSession: (error as ApiProblem).endsSession }).toEqual({ kind, endsSession });
     }
   });
+
+  it('meldet ein Gerät beim Server ab und erwartet dafür keine Antwort mit Inhalt', async () => {
+    let seen: { url: string; method: string | undefined } | null = null;
+    const api = new ApiClient({
+      baseUrl: 'https://api.test',
+      accessToken: async () => 'zugang',
+      fetch: async (url, init) => {
+        seen = { url: String(url), method: init?.method };
+        return new Response(null, { status: 204 });
+      },
+    });
+    await expect(api.signOutDevice('0193a5b0-7c00-7000-8000-00000000d001')).resolves.toBeUndefined();
+    expect(seen).toEqual({ url: 'https://api.test/v1/devices/0193a5b0-7c00-7000-8000-00000000d001/sign-out', method: 'POST' });
+    await expect(client(409, { type: '/probleme/geraet-abgemeldet' }).signOutDevice('d')).rejects.toBeInstanceOf(ApiProblem);
+  });
 });
