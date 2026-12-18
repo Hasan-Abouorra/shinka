@@ -86,11 +86,16 @@ jobs:
     needs: java
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
     env:
       # Nur Testwerte für diesen Lauf; nichts davon gilt im Betrieb.
       DB_PASSWORD: shinka-e2e
       TEST_LOGIN_SECRET: sb_secret_nur_fuer_den_e2e_test
       LOGS: /tmp/e2e-logs
+      # Docker-Tag und Compiler der Sync-Regeln (packages/sync) gehören zur selben PowerSync-Version.
+      POWERSYNC_IMAGE: journeyapps/powersync-service:1.31.1
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v6
@@ -108,15 +113,18 @@ jobs:
           path: build/api
       - run: pnpm install --frozen-lockfile
       - name: ffmpeg für das Video
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg
-      - name: PostgreSQL mit logischer Replikation starten
         run: |
           mkdir -p "$LOGS"
+          sudo apt-get update -qq 2>&1 | tee "$LOGS/apt.log" > /dev/null
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg 2>&1 | tee -a "$LOGS/apt.log" > /dev/null
+      - name: PostgreSQL mit logischer Replikation starten
+        run: |
           docker run -d --name postgres --network host -e POSTGRES_DB=shinka -e POSTGRES_USER=shinka \
-            -e POSTGRES_PASSWORD="$DB_PASSWORD" postgres:17 -c wal_level=logical
+            -e POSTGRES_PASSWORD="$DB_PASSWORD" postgres:17 -c wal_level=logical 2>&1 | tee "$LOGS/start-postgres.log"
           for _ in $(seq 1 60); do docker exec postgres pg_isready -U shinka -d shinka -h localhost && break; sleep 1; done
           docker exec postgres psql -U shinka -d shinka -v ON_ERROR_STOP=1 \
-            -c "CREATE ROLE powersync_repl LOGIN REPLICATION PASSWORD 'repl-e2e'" -c "CREATE DATABASE powersync_storage"
+            -c "CREATE ROLE powersync_repl LOGIN REPLICATION PASSWORD 'repl-e2e'" -c "CREATE DATABASE powersync_storage" \
+            2>&1 | tee -a "$LOGS/start-postgres.log"
       - name: Test-Anmeldedienst und API starten
         run: |
           TEST_LOGIN_PORT=6061 TEST_LOGIN_PUBLIC_URL=http://localhost:6061 \
@@ -126,13 +134,13 @@ jobs:
           SHINKA_AUTH_ISSUER=http://localhost:6061/auth/v1 SHINKA_SUPABASE_SECRET_KEY="$TEST_LOGIN_SECRET" \
           SHINKA_SYNC_AUDIENCE=http://powersync.shinka.test:8090 SHINKA_SYNC_ISSUER=http://api.shinka.test:8080 \
           SHINKA_SYNC_SIGNING_KEY="$(node tools/generate-sync-key.mjs)" SHINKA_WEB_ORIGINS=http://localhost:8081 \
-          SHINKA_MAINTENANCE_CRON=- SERVER_PORT=8080 \
+          SHINKA_MAINTENANCE_CRON=- \
             nohup java -jar build/api/shinka-app-*.jar > "$LOGS/api.log" 2>&1 &
           node e2e/wait-for.mjs http://localhost:8080/actuator/health 120
       - name: Quelldatenbank vorbereiten und PowerSync starten
         run: |
           docker exec -i postgres psql -U shinka -d shinka -v ON_ERROR_STOP=1 -v replication_role=powersync_repl \
-            < infra/powersync/source-setup.sql
+            < infra/powersync/source-setup.sql 2>&1 | tee "$LOGS/start-powersync.log"
           docker run -d --name powersync --network host \
             -v "$PWD/infra/powersync/service.yaml:/config/service.yaml:ro" \
             -v "$PWD/sync/sync-config.yaml:/config/sync-config.yaml:ro" \
@@ -140,11 +148,11 @@ jobs:
             -e PS_STORAGE_URI="postgresql://shinka:$DB_PASSWORD@localhost:5432/powersync_storage" \
             -e PS_PORT=8090 -e PS_JWKS_URI=http://localhost:8080/.well-known/jwks.json \
             -e PS_AUDIENCE=http://powersync.shinka.test:8090 \
-            journeyapps/powersync-service:1.32.1 start -r unified -c /config/service.yaml
+            "$POWERSYNC_IMAGE" start -r unified -c /config/service.yaml 2>&1 | tee -a "$LOGS/start-powersync.log"
           node e2e/wait-for.mjs http://localhost:8090/probes/liveness 120
       - name: Web-App für die Testadressen bauen und ausliefern
         run: |
-          pnpm --filter @shinka/app export:web
+          pnpm --filter @shinka/app export:web > "$LOGS/export-web.log" 2>&1
           nohup node e2e/static-server.mjs apps/app/dist 8081 > "$LOGS/static.log" 2>&1 &
           node e2e/wait-for.mjs http://localhost:8081/sync 30
         env:
@@ -153,12 +161,15 @@ jobs:
           EXPO_PUBLIC_SHINKA_POWERSYNC_URL: http://powersync.shinka.test:8090
           EXPO_PUBLIC_SHINKA_TEST_LOGIN_URL: http://login.shinka.test:6061
       - name: Zwei Geräte offline testen und aufnehmen
-        run: E2E_CHROME="$(command -v google-chrome)" node e2e/two-devices.mjs
+        run: E2E_CHROME="$(command -v google-chrome)" node e2e/two-devices.mjs 2>&1 | tee "$LOGS/e2e.log"
       - name: Protokolle der Dienste sichern
         if: always()
         run: |
           docker logs powersync > "$LOGS/powersync.log" 2>&1 || true
           docker logs postgres > "$LOGS/postgres.log" 2>&1 || true
+      - name: Fehler als Hinweise zeigen
+        if: failure()
+        run: node e2e/report-failure.mjs "$LOGS" e2e/out/konsole.log
       - name: Video, Bericht und Protokolle bereitstellen
         if: always()
         uses: actions/upload-artifact@v7

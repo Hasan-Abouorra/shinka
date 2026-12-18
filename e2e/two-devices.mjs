@@ -123,7 +123,7 @@ class Device {
 async function main() {
   const browser = await chromium.launch({
     executablePath: process.env.E2E_CHROME || undefined,
-    args: ['--disable-component-update', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : [])],
+    args: ['--disable-component-update', '--disable-background-networking', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : [])],
   });
   const recorder = VIDEO === '' ? null : await Recorder.start(browser);
   const devices = [];

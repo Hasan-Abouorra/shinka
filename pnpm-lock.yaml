@@ -155,8 +155,8 @@ importers:
         version: link:../core
     devDependencies:
       '@powersync/service-sync-rules':
-        specifier: 0.45.5
-        version: 0.45.5
+        specifier: 0.45.3
+        version: 0.45.3
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
@@ -1104,8 +1104,8 @@ packages:
   '@powersync/service-rust-types@0.1.1':
     resolution: {integrity: sha512-b2IkrbGFMvAylg98+YuEjGKWwFRH5wfRmASUolWmD3h+Y0N537gtXBaIcNfn07GkRX6vuynUZxgM50pbWhDWMQ==}
 
-  '@powersync/service-sync-rules@0.45.5':
-    resolution: {integrity: sha512-MbYN86HI8PFCvPO1aBctMalJV/rzNSEnTUm4v7B+edZndjRuj1nXU76E/6wKs0WxgiTIkNipNBhs0O+TkIUdNg==}
+  '@powersync/service-sync-rules@0.45.3':
+    resolution: {integrity: sha512-B4RzP/UT0FY0tURHzTcYjiQH+S4aB1jOS6xvaE20nG1fV3PARbGJCeqZW2/vl3Qex4ugqUyhLWLbxBV0itmmLw==}
 
   '@powersync/shared-internals@1.6.1':
     resolution: {integrity: sha512-ynrF6g9mrBSnYfcsNX54WL3vaSuAkm2jAvMbKnrZ82PlReU467xP4nyJ+TB4ikgJJztXSVmswS2UQtzU3FirLQ==}
@@ -1816,9 +1816,9 @@ packages:
   bser@2.1.2:
     resolution: {integrity: sha512-V2o8YS2EhrKMO9AumnkK0ynynfFlsajpYupwq7S46H5mhcanwxDkNTw3K67wPIcKTH1ffkA4vhMOtAc7gRmPZw==}
 
-  bson@7.3.4:
-    resolution: {integrity: sha512-eb33j2Ha6xgygjJ8bhI3sYaI9cLAbSaopZLRJQ5/rxk32XyBSoVVcbeHIzVGJx1SyQpyyoElkoEZgQrg+RVVoA==}
-    engines: {node: '>=20.19.0'}
+  bson@6.10.4:
+    resolution: {integrity: sha512-WIsKqkSC0ABoBJuT1LEX+2HEvNmNKKgnTAyd0fL8qzK4SH2i9NXg+t08YtdZp/V9IZ33cxe3iV4yM0qg8lMQng==}
+    engines: {node: '>=16.20.1'}
 
   buffer-from@1.1.2:
     resolution: {integrity: sha512-E+XQCRwSbaaiChtv6k6Dwgc+bx+Bs6vuKJHHl5kox/BaKbhiXzqQOwK4cO22yElGp2OCmjwVhT3HmxgyPGnJfQ==}
@@ -4893,13 +4893,13 @@ snapshots:
     dependencies:
       winston: 3.19.0
 
-  '@powersync/service-sync-rules@0.45.5':
+  '@powersync/service-sync-rules@0.45.3':
     dependencies:
       '@powersync/service-jsonbig': 0.18.0
       '@powersync/service-rust-types': 0.1.1
       '@syncpoint/wkx': 0.5.2
       ajv: 8.20.0
-      bson: 7.3.4
+      bson: 6.10.4
       pgsql-ast-parser: 11.2.0
       ts-codec: 1.3.0
       uuid: 14.0.3
@@ -5671,7 +5671,7 @@ snapshots:
     dependencies:
       node-int64: 0.4.0
 
-  bson@7.3.4: {}
+  bson@6.10.4: {}
 
   buffer-from@1.1.2: {}
 
