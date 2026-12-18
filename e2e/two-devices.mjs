@@ -251,6 +251,16 @@ async function main() {
     await browser.close();
   }
   console.log(report.passed ? `Bestanden: ${report.steps.length} Schritte` : 'Nicht bestanden');
+  if (process.env.GITHUB_ACTIONS === 'true') {
+    // Ergebnis als Hinweis am Lauf: auf der Seite des Pull Requests und über die API lesbar.
+    const lines = [
+      report.passed ? `Bestanden: ${report.steps.length} von ${TOTAL_STEPS} Schritten` : `Nicht bestanden: ${report.error}`,
+      ...report.steps.map((step) => `${step.step}. ${step.text} (${step.ms} ms)`),
+      `Video: ${report.video ?? 'keins'}`,
+    ];
+    const text = lines.join('\n').replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
+    console.log(`::${report.passed ? 'notice' : 'error'} title=Zwei Geräte offline::${text}`);
+  }
   process.exit(report.passed ? 0 : 1);
 }
 

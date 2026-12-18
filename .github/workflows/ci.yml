@@ -73,6 +73,14 @@ jobs:
             exit 1
           fi
           echo "Ausgeführte Testklassen: $(find apps/api -path '*/target/surefire-reports/TEST-*.xml' | wc -l)"
+          # Zahl der Testfälle je Modul als Hinweis am Lauf, über die API lesbar.
+          counts=""
+          for module in shinka-domain shinka-persistence shinka-app; do
+            total=$(cat apps/api/"$module"/target/surefire-reports/TEST-*.xml | grep -o '<testsuite [^>]*' \
+              | grep -o ' tests="[0-9]*"' | grep -o '[0-9]*' | awk '{ sum += $1 } END { print sum + 0 }')
+            counts="$counts $module $total,"
+          done
+          echo "::notice title=Backend-Tests::Testfälle je Modul:${counts%,}; keiner übersprungen"
       - name: API-Archiv für den Ende-zu-Ende-Test bereitstellen
         uses: actions/upload-artifact@v7
         with:
