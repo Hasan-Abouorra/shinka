@@ -28,7 +28,7 @@ const VIDEO = process.env.E2E_VIDEO ?? join(here, 'out', 'zwei-geraete.mp4');
 const TIMEOUT = Number(process.env.E2E_TIMEOUT_MS ?? 20_000);
 const ACCOUNT = `e2e-${Date.now().toString(36)}`;
 const OTHER_ACCOUNT = `${ACCOUNT}-zwei`;
-const TOTAL_STEPS = 7;
+const TOTAL_STEPS = 8;
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const report = { account: ACCOUNT, started: new Date().toISOString(), steps: [], passed: false };
@@ -202,13 +202,32 @@ async function main() {
       }
     });
 
-    await step('Beide ändern denselben Titel, B ohne Netz und später: die spätere Änderung gewinnt', async () => {
+    // Entscheidend ist der Feldstempel, nicht die Reihenfolge der Uploads (ADR 0011): Die ältere
+    // Änderung kommt hier zuletzt an und darf trotzdem nicht gewinnen.
+    await step('Gleicher Titel, zuerst B ohne Netz, dann A: A gewinnt, obwohl B zuletzt hochlädt', async () => {
       await setOnline(b, false);
       await eventually('B ist getrennt', async () => !(await b.connected()));
-      await a.rename('Offline angelegt', 'Titel von A');
+      await b.rename('Offline angelegt', 'Titel von B, früher');
+      await pause(1_000);
+      await a.rename('Offline angelegt', 'Titel von A, später');
+      await eventually('A hat hochgeladen', async () => (await a.pending()) === 0);
+      await setOnline(b, true);
+      await eventually('B hat hochgeladen', async () => (await b.pending()) === 0);
+      for (const device of devices) {
+        await eventually(`${device.id} zeigt „Titel von A, später“`, async () => {
+          const titles = await device.titles();
+          return titles.includes('Titel von A, später') && !titles.includes('Titel von B, früher');
+        });
+      }
+    });
+
+    await step('Gleicher Titel, zuerst A, dann B ohne Netz: B gewinnt, weil seine Änderung die spätere ist', async () => {
+      await setOnline(b, false);
+      await eventually('B ist getrennt', async () => !(await b.connected()));
+      await a.rename('Titel von A, später', 'Titel von A');
       await eventually('A hat hochgeladen', async () => (await a.pending()) === 0);
       await pause(1_000);
-      await b.rename('Offline angelegt', 'Titel von B');
+      await b.rename('Titel von A, später', 'Titel von B');
       await setOnline(b, true);
       for (const device of devices) {
         await eventually(`${device.id} zeigt „Titel von B“`, async () => {
