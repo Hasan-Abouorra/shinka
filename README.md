@@ -103,4 +103,4 @@ Die Synchronisierung braucht fünf Dienste: PostgreSQL mit logischer Replikation
 
 ## Nächste Schritte
 
-Roadmap-Schritt 2 ist abgeschlossen und mit Pull Request #1 in `main`. Schritt 3, Teil 1 liegt in Pull Request #2: Synchronisierung über PowerSync im Web, geprüft mit zwei Geräten ohne Netz (ADR 0018, freigegeben als E15). Teil 2 bringt iOS und Android mit verschlüsselter lokaler Datenbank, das vollständige Abmelden nach ADR 0012, die Anmeldung mit Supabase und PowerSync Cloud. Details stehen in der [Bestandsaufnahme](docs/bestandsaufnahme.md), Abschnitt 18.
+Roadmap-Schritt 2 ist abgeschlossen und mit Pull Request #1 in `main`. Schritt 3, Teil 1 ist mit Pull Request #2 in `main`: Synchronisierung über PowerSync im Web, geprüft mit zwei Geräten ohne Netz (ADR 0018, freigegeben als E15). Teil 2 bringt iOS und Android mit verschlüsselter lokaler Datenbank, das vollständige Abmelden nach ADR 0012, die Anmeldung mit Supabase und PowerSync Cloud. Details stehen in der [Bestandsaufnahme](docs/bestandsaufnahme.md), Abschnitt 18.
