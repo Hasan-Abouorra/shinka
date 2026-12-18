@@ -1,6 +1,6 @@
 # 0018 PowerSync-Anbindung, Teil 1: Sync Streams, Web-Client und Test mit zwei Geräten
 
-- Status: Vorschlag vom 18. Dezember 2026, umgesetzt in Pull Request #2; Freigabe offen
+- Status: festgelegt am 18. Dezember 2026 in Roadmap-Schritt 3, Teil 1, umgesetzt in Pull Request #2; freigegeben am 19. Dezember 2026 als E15, zusammen mit der Aufteilung von Schritt 3 in zwei Teile
 - Grundlage: Roadmap-Schritt 3; ergänzt ADR 0002, 0003, 0011, 0012, 0015 und 0017, ändert keine davon
 
 ## Kontext

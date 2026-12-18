@@ -392,7 +392,7 @@ Maven meldet zwei Warnungen: Die Metadaten zweier Repositories, die Flyway-Abhä
 
 ## 18. Roadmap-Schritt 3, Teil 1: PowerSync im Web und zwei Geräte ohne Netz
 
-Freigegeben am 18. Dezember 2026, zusammen mit dem Auftrag, die Anwendung selbstständig zu testen und das Ergebnis als Video zu zeigen. Die Entscheidungen stehen in ADR 0018 (Vorschlag, Freigabe offen). Kosten und Lizenz von PowerSync stehen in ADR 0003.
+Freigegeben am 18. Dezember 2026, zusammen mit dem Auftrag, die Anwendung selbstständig zu testen und das Ergebnis als Video zu zeigen. Die Entscheidungen stehen in ADR 0018. Hasan hat sie am 19. Dezember 2026 als E15 freigegeben, zusammen mit der Aufteilung von Schritt 3 in zwei Teile. Kosten und Lizenz von PowerSync stehen in ADR 0003.
 
 ### Umgesetzt
 

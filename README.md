@@ -2,7 +2,7 @@
 
 Personal Productivity Universe: eine adaptive To-do- und Productivity-App für iOS, Android und Web. Produktkonzept, Architektur und Freigaben stehen im [Konzeptdokument](https://claude.ai/artifact/Wr3uVYXp1Vzz7TfKX9h7Tb), die Architekturentscheidungen in [docs/adr](docs/adr).
 
-Dieser Stand umfasst das Fundament für das MVP (Projektstruktur, Domänenkern mit Typerkennung und Wiederholungsplanung, Verträge, Datenbankschema, Architekturtests) Roadmap-Schritt 2 (die API mit Konten, Anmeldung, Geräten, Upload, Export und Kontolöschung) und den ersten Teil von Schritt 3: Synchronisierung über PowerSync im Web, geprüft mit zwei Geräten ohne Netz (ADR 0018). iOS und Android, die verschlüsselte lokale Datenbank, die Anmeldung mit Supabase und die Screens folgen. Was davon tatsächlich läuft, was nur ein Gerüst ist und welche Risiken offen sind, steht in der [technischen Bestandsaufnahme](docs/bestandsaufnahme.md).
+Dieser Stand umfasst das Fundament für das MVP (Projektstruktur, Domänenkern mit Typerkennung und Wiederholungsplanung, Verträge, Datenbankschema, Architekturtests), Roadmap-Schritt 2 (die API mit Konten, Anmeldung, Geräten, Upload, Export und Kontolöschung) und den ersten Teil von Schritt 3: Synchronisierung über PowerSync im Web, geprüft mit zwei Geräten ohne Netz (ADR 0018). iOS und Android, die verschlüsselte lokale Datenbank, die Anmeldung mit Supabase und die Screens folgen. Was davon tatsächlich läuft, was nur ein Gerüst ist und welche Risiken offen sind, steht in der [technischen Bestandsaufnahme](docs/bestandsaufnahme.md).
 
 ## Aufbau
 
@@ -103,4 +103,4 @@ Die Synchronisierung braucht fünf Dienste: PostgreSQL mit logischer Replikation
 
 ## Nächste Schritte
 
-Roadmap-Schritt 2 ist abgeschlossen und mit Pull Request #1 in `main`. Schritt 3, Teil 1 liegt in Pull Request #2: Synchronisierung über PowerSync im Web, geprüft mit zwei Geräten ohne Netz (ADR 0018). Teil 2 bringt iOS und Android mit verschlüsselter lokaler Datenbank, das vollständige Abmelden nach ADR 0012, die Anmeldung mit Supabase und PowerSync Cloud. Details stehen in der [Bestandsaufnahme](docs/bestandsaufnahme.md), Abschnitt 18.
+Roadmap-Schritt 2 ist abgeschlossen und mit Pull Request #1 in `main`. Schritt 3, Teil 1 liegt in Pull Request #2: Synchronisierung über PowerSync im Web, geprüft mit zwei Geräten ohne Netz (ADR 0018, freigegeben als E15). Teil 2 bringt iOS und Android mit verschlüsselter lokaler Datenbank, das vollständige Abmelden nach ADR 0012, die Anmeldung mit Supabase und PowerSync Cloud. Details stehen in der [Bestandsaufnahme](docs/bestandsaufnahme.md), Abschnitt 18.
