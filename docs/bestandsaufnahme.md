@@ -1,0 +1,391 @@
+# Technische Bestandsaufnahme
+
+- Stand: 8. Dezember 2026, ergänzt am 11., 13. und 15. Dezember 2026 (Abschnitte 13 bis 17), Branch `schritt-1-bestandsaufnahme`
+- Grundlage: der Code in diesem Repository und die tatsächlich ausgeführten Prüfungen, nicht die Beschreibungen im Konzept
+
+## 1. Was es gibt
+
+### Umgesetzt und getestet
+
+| Bereich | Inhalt | Geprüft durch |
+| --- | --- | --- |
+| Domänenkern | UUIDv7, Ereignisse mit fachlichem Schlüssel, XP und Stufen, Wochenrhythmus, Konfliktregeln je Tabelle | Vitest |
+| Lens-Katalog | Fünf Lenses (Dev, Fitness, Sprache, Wissen, Allgemein), je ein Ordner mit versionierten Zod-Schemas und Migrationskette | Vitest, Typprüfung |
+| Typerkennung | Schnellerfassung: Lens, Titel, Termin, Uhrzeit, Wiederholung, Priorität, Dauer und Lens-Angaben wie Sätze oder Seiten; Vorschläge bei Unsicherheit; Lernen aus Korrekturen | Fester Testsatz mit 200 Sätzen und weitere Tests |
+| Wiederholung nach FSRS | Paket `@shinka/srs` mit ts-fsrs 5.4.2: Kartenzustand aus den Bewertungen, fällige und neue Karten, Behaltenswahrscheinlichkeit | Vitest |
+| Verträge | Export von 16 JSON Schemas, Konfliktregeln und Schlüsselvorlagen als Dateien für Java, OpenAPI 3.1 | Exportabgleich, Parität Zod/Ajv, Redocly |
+| Upload-Verarbeitung | Reine Java-Fachlogik: Konfliktregeln, Idempotenz, Nutzlast-Prüfung, Besitzprüfung | 25 JUnit-Tests, lokal mit JDK 25 |
+| Datenbank | Migration V1 für den Kern | 8 SQL-Prüfungen gegen PostgreSQL 16 |
+| Architektur | 13 Abhängigkeitsregeln, Selbstprobe mit 16 Proben, Lint | dependency-cruiser, ESLint |
+
+### Grundgerüst, aber noch nicht ausgeführt oder ohne Funktion
+
+| Bereich | Stand |
+| --- | --- |
+| Spring-Modul | Sicherheitskonfiguration, Schema-Prüfung, ArchUnit- und Paritätstest sind geschrieben, aber nie gebaut worden: Maven Central war in der Arbeitsumgebung gesperrt, und die CI ist noch nicht gelaufen. Schema-Prüfung und Paritätstest wurden gegen nachgebaute Schnittstellen der Bibliotheken übersetzt. Nachtrag: Seit dem 15. Dezember 2026 baut die CI es mit Maven, und alle Tests sind grün (Abschnitt 17). |
+| Expo-App | Ein Platzhalter-Screen; Typprüfung, Web-Build und Darstellung im Browser geprüft. iOS- und Android-Builds wurden nie erstellt. |
+| Designsystem | Nur Tokens (Farben der drei Welten, Typografie, Bewegung); noch keine Komponenten. |
+| CI | Workflow mit drei Jobs, mit actionlint und shellcheck geprüft, aber noch nie gelaufen. Nachtrag: Seit dem 15. Dezember 2026 läuft er auf GitHub, alle drei Jobs grün (Abschnitt 17). |
+| Lokale Datenbank | Docker Compose geschrieben, hier nicht gestartet. |
+
+### Nur dokumentiert
+
+Konzept, ADRs oder OpenAPI beschreiben diese Teile, Code gibt es dafür noch nicht: API-Endpunkte für Upload, Sync-Token, Export und Löschung; Anmeldung und Zuordnung der Identitäten; PowerSync mit Sync Streams; lokale SQLite-Datenbank und ihre Verschlüsselung; Tabellen des Sprachmoduls und das Anpassungs-Log; Personalisierung, Screens, Widgets, Push; Row Level Security, Monitoring und die Datenschutz-Unterlagen.
+
+## 2. Kritische Prüfung
+
+### 2.1 Verschlüsselung der lokalen SQLite-Datenbank
+
+Im Code gibt es noch keine lokale Datenbank; das Konzept verlangt Verschlüsselung mit einem Schlüssel im sicheren Gerätespeicher. Eine gewöhnliche SQLite-Datei ist unverschlüsselt.
+
+PowerSync bietet dafür zwei Wege. Für React Native gibt es SQLCipher über `@powersync/op-sqlite`, eingeschaltet in der `package.json` und mit einem Schlüssel beim Öffnen. Das Web-SDK verschlüsselt mit SQLite3MultipleCiphers.
+
+| Risiko | Folge | Vorschlag |
+| --- | --- | --- |
+| Native Module | Expo Go reicht nicht mehr; nötig ist ein Development Build | EAS Development Build für Android anlegen, sobald PowerSync kommt |
+| Schlüsselverlust | Etwa nach einer Neuinstallation lässt sich die lokale Datei nicht mehr öffnen; nicht hochgeladene Änderungen gehen verloren | Schlüssel mit 32 Zufallsbytes beim ersten Start in `expo-secure-store`; bei Verlust lokale Datei verwerfen und neu synchronisieren |
+| Web | Der Browser hat keinen sicheren Schlüsselspeicher; ein dort abgelegter Schlüssel schützt kaum | Entscheidung offen, siehe Abschnitt 8 |
+
+Prüfung in Schritt 3: Die Datenbankdatei lässt sich ohne Schlüssel nicht lesen.
+
+### 2.2 Löschungen über PowerSync
+
+PowerSync erkennt Zeilen an ihrer Replica Identity, standardmäßig am Primärschlüssel, und überträgt damit auch Löschungen. Nur Tabellen ohne Replica Identity können ausschließlich einfügen. Alle Tabellen in V1 haben einen Primärschlüssel; der Standard genügt.
+
+| Risiko | Stand |
+| --- | --- |
+| Eine gelöschte Zeile entsteht neu: PowerSync macht aus jedem INSERT ein PUT, und der Server übernimmt ein PUT als Upsert. Schreibt ein Gerät per „INSERT OR REPLACE“ auf eine Zeile, die ein anderes Gerät gelöscht hat, ist sie wieder da. | Offen. Die App schreibt Änderungen nur als UPDATE; ob der Server zusätzlich Löschvermerke prüft, wird in Schritt 2 entschieden. |
+| Eine Feldänderung nach einer Löschung | Gelöst: Die Löschung gewinnt (Test in der Domäne). |
+| Kaskaden bei der Kontolöschung | In der Datenbank geprüft. Dass jede kaskadierte Löschung auch auf den Geräten ankommt, prüft der Zwei-Geräte-Test in Schritt 3. |
+
+### 2.3 Transaktionen und Idempotenz beim Upload
+
+Wiederholte Uploads sind sicher: Ereignisse zählen über ID und fachlichen Schlüssel genau einmal (Domäne und eindeutiger Index), PUT, PATCH und DELETE lassen sich wiederholen. Transaktionen gibt es dagegen noch nicht, weil der Spring-Adapter fehlt. PowerSync bündelt Änderungen je lokaler Transaktion, der Upload-Vertrag kennt bisher nur eine flache Liste.
+
+Risiken:
+
+- Verletzt eine Operation eine Datenbankregel, bricht PostgreSQL die ganze Transaktion ab. Ohne Savepoint scheitert der ganze Upload, wird wiederholt und blockiert die Queue.
+- Zusammengehörige Änderungen, etwa „Quest erledigt“ und das Ereignis dazu, könnten nur teilweise übernommen werden.
+
+Vorschlag für Schritt 2: Der Upload-Vertrag bekommt eine Transaktionsklammer. Jede Transaktion des Geräts wird in einer eigenen Datenbanktransaktion übernommen, ganz oder gar nicht; eine abgelehnte Operation lehnt ihre Transaktion ab und wird protokolliert, die übrigen laufen weiter. Unerwartete Fehler ergeben 5xx; die Wiederholung bleibt idempotent. Testcontainers-Tests decken Abbruch mitten im Paket, Wiederholung und Regelverletzung ab.
+
+Jetzt behoben: Eine neue Quest ohne Nutzlast und ein Wechsel der Lens ohne passende Nutzlast hätten erst in der Datenbank einen Fehler ausgelöst; die Domäne lehnt beides jetzt vorher ab.
+
+### 2.4 Parallele Änderungen auf mehreren Geräten
+
+| Datenart | Regel | Bewertung |
+| --- | --- | --- |
+| Einfache Felder | Je Feld gewinnt der zuletzt hochgeladene Wert; PATCH enthält nur geänderte Felder | Änderungen an verschiedenen Feldern verschmelzen. Aber: Ein Gerät, das lange offline war, überschreibt beim Hochladen neuere Werte anderer Geräte im selben Feld. |
+| Listen | Eigene Zeilen je Schritt, Satz, Quelle | Ergänzungen gehen nicht verloren. |
+| Ereignisse | Nur anhängen, fachlicher Schlüssel | Doppelte Erledigungen zählen einmal; der Server behält das zuerst hochgeladene Ereignis, alle Geräte übernehmen danach diesen Stand. |
+| Löschung gegen Änderung | Löschung gewinnt | Siehe 2.2 zum PUT. |
+
+Die Regel für Felder ist eine offene Entscheidung (Abschnitt 8).
+
+### 2.5 Sicherheit der Benutzer- und Datenzugriffe
+
+Jetzt behoben:
+
+- Tokens: Geprüft wurden nur Signatur und Ablauf. Jetzt verlangt die Konfiguration auch Aussteller und Zielgruppe; mit `jwk-set-uri` fragt die API den Anmeldedienst dabei nicht beim Start ab. Ungeprüft, bis die CI läuft.
+- Fremde Verweise: Eine Zeile konnte über eine bekannte ID auf die Zeile eines anderen Kontos zeigen, weil Fremdschlüssel nur die ID prüften. Jetzt laufen alle Verweise über `(id, user_id)`; eine SQL-Prüfung zeigt, dass es verboten ist, und schlägt gegen die alte Migration an.
+- Die Besitzprüfung vergleicht `user_id` als UUID statt als Text.
+
+Offen: Der Datenbank-Adapter muss jede Abfrage auf `user_id` beschränken (Vertrag im Port `RowStore`, Test in Schritt 2). Row Level Security als zweite Sperre, Begrenzung der Anfragen und ein Prüfprotokoll fehlen. Sync Streams müssen nach der Nutzer-ID aus dem eigenen Sync-Token filtern (Schritt 3). `upload_errors` speichert abgelehnte Daten und braucht eine Löschfrist (R3).
+
+Stand 11. Dezember (Abschnitt 14): Jede Anweisung der Adapter filtert nach `user_id`; Tests gegen PostgreSQL und über HTTP versuchen fremde IDs und scheitern wie erwartet. Die Prüfung der Tokens hatte eine Lücke: Spring Boot nimmt ohne weitere Einstellung nur RS256 an, Supabase signiert neue Projekte mit ES256. Ein eigener Decoder erlaubt ES256 und RS256 und prüft `iss`, `aud` und `sub`. Weiter offen: Row Level Security, Begrenzung der Anfragen, Prüfprotokoll, Löschfrist für `upload_errors`.
+
+### 2.6 Lange Offline-Nutzung
+
+- Die Queue wächst beliebig; die App lädt in Paketen bis 500 Operationen hoch.
+- Ist die Sitzung beim Anmeldedienst abgelaufen, muss der Nutzer sich neu anmelden; die lokalen Daten bleiben.
+- Der Server nimmt jede exportierte Schema-Version an. Regel: Alte Versionen werden nicht entfernt, solange Geräte sie noch senden können; die App hebt Nutzlasten vor dem Upload auf die aktuelle Version.
+- Die Reihenfolge der Ereignisse folgt der Geräteuhr. Eine falsch gestellte Uhr verschiebt höchstens die XP-Tagesregel.
+- Ereignisse und Bewertungen wachsen ohne Ende, und XP wie FSRS rechnen aus allen. Später braucht es Zwischenstände.
+- Der FSRS-Zustand hängt nur von der Menge der Bewertungen ab, nicht von der Reihenfolge ihres Eintreffens. Zufällige Streuung der Abstände bleibt aus, damit Telefon und Web dieselben Termine zeigen.
+
+## 3. TypeScript, Zod, JSON Schema und Java
+
+Abgedeckt: Exportabgleich der Schemas, Parität Zod und Ajv auf gemeinsamen Beispiel-Nutzlasten, Parität des Java-Validators (Test geschrieben, läuft mit der CI), Konfliktregeln, Upload-Protokoll und Schlüsselvorlagen über erzeugte Dateien (`ContractAlignmentTest`), Ereignistypen gegen Schemas zur Übersetzungszeit. Einmalig lokal geprüft: Alle exportierten Muster urteilen in JavaScript und `java.util.regex` über 1.078 Kombinationen gleich.
+
+Jetzt behoben: Fachliche Schlüssel nehmen nur Text auf. Zahlen hätte Java als „5.0“ und JavaScript als „5“ geschrieben.
+
+Offen: Ein Abgleich von OpenAPI und Java-Klassen fehlt, weil es diese Klassen erst mit Schritt 2 gibt. `SyncTables` kennt schon die Tabellen des Sprachmoduls und das Anpassungs-Log, V1 legt sie aber nicht an; bis Schritt 6 muss der Adapter Uploads dorthin ablehnen.
+
+## 4. Datenbankmodell und Flyway
+
+- V1 deckt den Kern ab; Sprach- und Anpassungstabellen fehlen bewusst.
+- Jetzt behoben: Verweise über `(id, user_id)`, optionale Verweise mit `ON DELETE SET NULL (spalte)` (ab PostgreSQL 15).
+- Offen: `updated_at` setzt kein Trigger, das übernimmt der Adapter, ebenso `payload_version` aus `payload.v`.
+- Offen: `quests.due_on` ist ein Tag ohne Uhrzeit, die Typerkennung liefert aber Uhrzeiten wie „18 Uhr“.
+- V1 wurde noch nirgends angewandt. Bis zum ersten Deployment darf V1 sich ändern, danach nur über neue Migrationen.
+
+## 5. Spring-Boot-Integration
+
+Das Modul wurde nie gebaut. Wahrscheinliche Fehlerquellen sind Namen von Startern und Bibliotheken in Spring Boot 4.2 und die API des JSON-Schema-Validators. Es fehlen: Controller, Adapter für die Ports `RowStore`, `EventStore` und `UploadErrorLog`, Transaktionen, Zuordnung der Identitäten, Ausgabe der Sync-Tokens und Tests mit Testcontainers.
+
+Stand 11. Dezember (Abschnitt 14): Controller, Transaktionen, Zuordnung der Identitäten, Sync-Tokens und Wartungsaufgaben sind geschrieben, die Adapter verdrahtet. Statt Testcontainers laufen die HTTP-Tests gegen die PostgreSQL der CI. Gebaut wurde das Modul weiterhin nie; lokal ist es nur gegen nachgebildete Schnittstellen übersetzt.
+
+## 6. Qualität und Aussagekraft der Tests
+
+Stark: der feste Testsatz der Typerkennung, Paritätstests auf gemeinsamen Dateien, SQL-Prüfungen gegen echtes PostgreSQL, die Selbstprobe der Architekturregeln und Gegenproben. Absichtlich eingebaute Fehler wurden jeweils erkannt, etwa eine gelockerte Entscheidungsregel der Typerkennung (5 Tests schlagen an) oder die alte Migration ohne Besitzbindung.
+
+Schwach: Die Upload-Verarbeitung läuft nur gegen Fakes im Speicher. Es gibt keine Integrationstests für Spring mit Datenbank, keine UI-Tests, keine Zwei-Geräte-Tests und kein Maß für die Abdeckung.
+
+Stand 11. Dezember: Die Upload-Verarbeitung läuft zusätzlich gegen PostgreSQL (Abschnitt 12), und es gibt HTTP-Tests der Spring-Anwendung mit Datenbank (Abschnitt 14), die erst in der CI laufen. Weiter fehlen UI-Tests, Zwei-Geräte-Tests in der App und ein Maß für die Abdeckung.
+
+## 7. Expo-Projekt und Plattformen
+
+SDK 58, React Native 0.88 und Expo Router sind eingerichtet; Web-Build und Darstellung sind geprüft. Es fehlen Bundle-ID und Paketname, Icons, Splash, `eas.json` und ein Development Build. Der Platzhalter sollte sich mit Expo Go auf einem Android-Telefon öffnen lassen (`pnpm --filter @shinka/app start`), das ist aber ungeprüft. Sobald PowerSync, OP-SQLite und SecureStore dazukommen, reicht Expo Go nicht mehr.
+
+## 8. Offene Entscheidungen
+
+Alle fünf am 8. Dezember 2026 entschieden; Umsetzung und Prüfung in Abschnitt 11.
+
+1. **Felder nach langer Offline-Zeit:** Stempel je Feld mit hybrider Uhr und Geräte-ID als Tie-Breaker (E9, ADR 0011).
+2. **Verschlüsselung im Web:** Verschlüsselung im MVP nur auf iOS und Android; im Web zunächst nicht, aber architektonisch vorbereitet. Vollständiges Löschen beim Abmelden und Kontowechsel, keine Inhalte in Logs und Caches (E10, ADR 0012).
+3. **Ritual und GRW:** eigene, schlanke Ritual-Lens (E11, ADR 0013).
+4. **Uhrzeit für Termine:** Tag für ganztägige Aufgaben, Zeitpunkt mit Zeitzone für Termine (E12, ADR 0014).
+5. **Löschvermerke auf dem Server** mit ausdrücklicher Wiederherstellung (E13, ADR 0015).
+
+## 9. Offene Aufgaben, nach Priorität
+
+Erledigt: Typerkennung und FSRS mit Tests; die Entscheidungen E9 bis E13 mit Auflagen (Abschnitte 11 und 13); Roadmap-Schritt 2 (Abschnitte 12 und 14).
+
+1. CI zum ersten Mal ausführen und den Spring-Teil grün bekommen: Maven-Build, HTTP-Tests, Vertragstest, Java-Parität und ArchUnit. Blockiert, bis das Repository auf GitHub liegt.
+2. Test der Cache-Header über HTTP; Löschfrist für `upload_errors`; Begrenzung der Anfragen.
+3. Schritt 3: Upload-Adapter der App nach `sync/README.md`, Uhrkorrektur mit der Serverzeit, Löschadapter für jeden Eintrag in `LOCAL_DATA` samt Rettungspaket, Umgang mit `401`, `403`, `409` und `503`, Sync Streams mit Filter auf die Nutzer-ID und nur für aktive Konten; Löschablauf in den Einstellungen mit verpflichtendem Exportangebot (ADR 0017).
+4. Mit dem Sprachmodul: Vokabeln als CSV. Vor dem Store-Start: Frist der Backups und Aufbewahrung der Protokolle (ADR 0004).
+5. Offen zur Kontolöschung (ADR 0017): erneute Anmeldung vor der Löschung; Push für die Warnung an ein inaktives Gerät folgt später.
+
+## Quellen
+
+- PowerSync, Data Encryption: https://docs.powersync.com/client-sdks/advanced/data-encryption
+- PowerSync, `@powersync/op-sqlite`: https://www.npmjs.com/package/@powersync/op-sqlite
+- PowerSync, Implementing Schema Changes (Replica Identity): https://docs.powersync.com/maintenance-ops/implementing-schema-changes
+- PowerSync Service, Issue 397 (Replica Identity): https://github.com/powersync-ja/powersync-service/issues/397
+- Spring Security, OAuth 2.0 Resource Server JWT: https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/jwt.html
+
+## 10. Auswirkungen der Entscheidungen E9 bis E13
+
+Geprüft am 8. Dezember 2026 vor den Änderungen. Ausgangsstand: alle lokalen Prüfungen grün (413 TypeScript-Tests, 25 Java-Tests, 8 SQL-Prüfungen, Verträge, Architekturregeln).
+
+| Entscheidung | Betroffen | Auswirkung | Umgang |
+| --- | --- | --- | --- |
+| E9 Feldweise Konfliktlösung | Kern (Konfliktregeln), Verträge, Java-Domäne (`UploadProcessor`, Port `RowStore`), alle Tabellen mit `fields-lww`, OpenAPI | Die Regel `fields-lww` bekommt eine neue Bedeutung: Je Feld gewinnt die letzte Änderung nach hybrider Uhr und Geräte-ID, nicht mehr der letzte Upload. PUT und PATCH bringen je Feld einen Zeitstempel mit. Der Server muss den gespeicherten Stand lesen, statt blind zu überschreiben. | Port `RowStore` neu geschnitten, Spalte `field_versions` je Tabelle, neue Antwort `IGNORED_STALE`. Bestehende Tests behalten ihre Aussage und bekommen Zeitstempel; neue Tests prüfen, dass jede Reihenfolge der Uploads dasselbe Ergebnis liefert. |
+| E9 zusammen mit E12 | Terminfelder | Feldweise Auflösung könnte Tag, Zeitpunkt und Zeitzone von verschiedenen Geräten mischen und einen ungültigen Termin erzeugen. | Feldgruppen: `due` (Tag, Zeitpunkt, Zone) und `payload` (Lens oder Art und Nutzlast) teilen sich einen Zeitstempel und ändern sich nur gemeinsam. Die bisherige Regel „Lens nur mit Nutzlast“ geht darin auf. |
+| E13 Löschvermerke | Datenbank (neue Tabelle, Trigger), Java-Domäne, OpenAPI, Konfliktregeln | Ein PUT auf eine gelöschte ID wird ignoriert statt angelegt. Auch Löschungen per Kaskade brauchen Vermerke. Zum Aufräumen muss der Server wissen, welches Gerät wann zuletzt synchronisiert hat. | Trigger schreibt Vermerke und sperrt das Wiedereinfügen; die Domäne prüft zusätzlich. Wiederherstellen ist eine eigene Operation. Geräte melden ihren Sync-Stand beim Abruf des Sync-Tokens. |
+| E12 Termine mit Zeitzone | Tabelle `quests`, Kern, Typerkennung | Neue Spalten für Zeitpunkt und Zeitzone samt Prüfungen. Die Typerkennung liefert Tag und Uhrzeit, daraus wird eine ganztägige Aufgabe oder ein Termin. | Umrechnung mit Sommerzeit im Kern, getestet für Europe/Berlin. |
+| E11 Ritual-Lens | Lens-Katalog, Typerkennung, Beispielsätze, Verträge, App-Ansicht | Neuer Lens-Ordner; Kern, Server-Code und Datenbankschema bleiben unverändert. Signale wie Journaling oder Meditation wandern von Allgemein zur Ritual-Lens; die Beispielsätze dazu erwarten künftig Ritual. Das ist eine fachliche Änderung, keine Abschwächung. | Drei neue Schemas mit Beispiel-Nutzlasten, neue Beispielsätze. |
+| E10 Lokale Daten | ADR 0004, App ab Schritt 3, Java-Klassen mit Nutzlast | Kein Datenmodell betroffen. `UploadOperation.toString()` gibt bisher die ganze Nutzlast aus; landet eine Operation in einem Log, stehen dort Inhalte. | `toString()` ohne Inhalte, Hilfsfunktion für sichere Logs im Kern, Löschregeln als Abnahmekriterien für Schritt 3. |
+| Migrationen | V1 | V1 wurde nie ausgerollt; die Änderungen gehen deshalb in V1 statt in eine V2. Wer V1 lokal angewandt hat, legt die Datenbank neu an. | Hinweis im README. |
+| PowerSync | Sync Streams ab Schritt 3 | `field_versions` wird mitsynchronisiert, damit Geräte ihre hybride Uhr nachziehen können. Löschvermerke bleiben auf dem Server. Zeitpunkte kommen als ISO-Text an. Löschungen laufen weiter über die Replica Identity. | In `sync/README.md` festgehalten. |
+
+## 11. Ergebnis der Umsetzung von E9 bis E13
+
+Geprüft am 8. Dezember 2026 nach den Änderungen. Alle lokalen Prüfungen grün.
+
+| Bereich | Vorher | Nachher |
+| --- | --- | --- |
+| TypeScript-Tests | 413 | 488 |
+| Sätze im festen Testsatz der Typerkennung | 200 | 216 |
+| Schemas und Regeldateien in `contracts` | 16 und 3 | 19 und 5 |
+| Java-Tests der Domäne | 25 | 59 |
+| SQL-Prüfungen | 8 | 8 und 11 in `v1_sync.sql` |
+| Web-Build der App mit Darstellung | 5 Lenses | 6 Lenses, ohne Konsolenfehler |
+
+Ob die neuen Tests etwas aussagen, wurde mit absichtlich eingebauten Fehlern geprüft. Alle wurden erkannt:
+
+- Schema: Aufräumen ohne Rücksicht auf Geräte, Einfügen trotz Löschvermerk, fehlender Trigger für eine Tabelle, ungeprüfter Tag eines Termins.
+- Java: gleicher Stempel gewinnt, keine Begrenzung von Stempeln aus der Zukunft, Löschvermerk übergangen, Feldgruppen ungeprüft, Geräte-ID nicht als Tie-Breaker.
+
+### Bestehende Tests, die angepasst wurden
+
+Keine Prüfung wurde entfernt oder abgeschwächt.
+
+- `UploadProcessorTest`: Die Hilfsfunktionen für PUT und PATCH fügen Stempel hinzu, `process` bekommt eine Geräte-ID. Die erwarteten Ergebnisse sind unverändert.
+- `capture-examples.ts`: Fünf Sätze („Journaling heute Abend“, „Meditieren jeden Morgen“, „Weekly Review“, „Tagebuch schreiben“, „Morgenroutine aufschreiben“) erwarten Ritual statt Allgemein, bei gleicher Strenge und zusätzlich mit der Art des Rituals.
+- `openapi.test.ts` erwartet die neue Antwort `IGNORED_STALE`, weil Kern und OpenAPI dieselbe Liste führen.
+
+### Änderungen am Datenmodell
+
+- `field_versions` in allen sieben Tabellen mit einfachen Feldern.
+- `quests.due_at` und `quests.due_tz` mit Prüfungen; `profiles.timezone` muss eine IANA-Zone sein.
+- `profiles.id` ist die ID des Kontos, damit zwei Geräte dasselbe Profil schreiben.
+- `devices.last_sync_at` entfällt: Den Sync-Zustand führt der Server mit seiner Uhr in `device_sync_states`.
+- Neue Tabelle `tombstones` mit Triggern und den Funktionen `touch_device`, `purge_tombstones`, `retire_inactive_devices`.
+
+### Bewusste Grenzen
+
+- Uhren, die mehr als 5 Minuten vorgehen, begrenzt der Server auf seine Zeit. Für sie hängt das Ergebnis vom Ankunftszeitpunkt ab (ADR 0011).
+- Ein Gerät, das sich nach über 180 Tagen wieder meldet, verliert seine noch nicht übertragenen Änderungen (ADR 0015).
+
+Beide Grenzen sind seit den Auflagen vom 8. Dezember aufgehoben (Abschnitt 13).
+
+### Weiterhin nicht lokal prüfbar
+
+Spring-Modul, Java-Parität der Nutzlasten (jetzt mit drei neuen Schemas), ArchUnit und der Maven-Build laufen erst in der CI.
+
+## 12. Roadmap-Schritt 2, erster Teil: Datenbankzugriff
+
+Geprüft am 8. Dezember 2026. Spring Boot lässt sich in dieser Umgebung nicht bauen, deshalb kommt zuerst der Teil, der sich vollständig lokal prüfen lässt: die Adapter für die Ports der Domäne, mit reinem JDBC gegen PostgreSQL (ADR 0016).
+
+| Bereich | Ergebnis |
+| --- | --- |
+| Domäne | Jede Operation läuft in einer eigenen Klammer; lehnt der Speicher sie ab, wird nur sie `REJECTED`. Erst sperren, dann den Löschvermerk lesen. 61 Tests grün. |
+| Datenbankzugriff | Neues Modul `shinka-persistence` mit Adaptern für Zeilen, Löschvermerke, Ereignisse, abgelehnte Operationen und Geräte sowie Sicherungspunkten. 12 Tests grün, 9 davon gegen PostgreSQL 16 mit den echten Migrationen. |
+| Aussagekraft | Sicherungspunkt ohne Rücknahme, Lesen ohne Sperre, Meldung der Datenbank als Grund und ungeprüfte Spaltennamen werden alle erkannt. Ohne Datenbank werden die Integrationstests übersprungen, nicht rot. |
+| Sicherheit | Spaltennamen nur aus dem Schema; ein Versuch, SQL über einen Spaltennamen einzuschleusen, wird abgelehnt und erreicht die Datenbank nicht. Gründe ohne Inhalte, `logServerErrorDetail` aus. |
+| CI | Der Java-Job bekommt eine eigene PostgreSQL 17; `actionlint` ohne Befund. Maven-POMs sind gültiges XML, gebaut werden sie erst in der CI. |
+
+Noch nicht verdrahtet: `shinka-app` hängt noch nicht von `shinka-persistence` ab. Das folgt mit den Endpunkten (erledigt, Abschnitt 14).
+
+## 13. Auflagen zu E9 und E13
+
+Freigegeben am 8. Dezember 2026 mit Auflagen, umgesetzt am selben Tag (ADR 0011, 0012, 0015).
+
+| Auflage | Umsetzung | Geprüft durch |
+| --- | --- | --- |
+| E9: Der Server korrigiert nur den Zeitstempel, protokolliert es und liefert bei Wiederholungen dasselbe Ergebnis | `stamp_corrections`: Derselbe ursprüngliche Stempel bekommt immer dieselbe Korrektur, die Korrekturen eines Geräts steigen streng an, das Ergebnis nennt die Korrektur | `FieldMergeTest`, `FieldStampTest`, `PostgresUploadTest` |
+| E9: Fünf-Minuten-Grenze, Geräte-ID als zweites Kriterium, Stempel im erlaubten Bereich bleiben unverändert | Unverändert aus E9 übernommen | `FieldStampTest`, Grenzfälle in `contracts/generated/stamp-examples.properties` |
+| E13: Warnung nach 150 Tagen, Ablauf nach 180 Tagen, vollständiger Neuabgleich | `mark_expiring_devices`, Ausmusterung, neue Geräte-ID; seit Abschnitt 14 auch ohne Wartungsaufgabe durchgesetzt | `DeviceGenerationTest`, `db/tests/v1_sync.sql`, `SyncApiTest` |
+| E13: Alte Uploads der vorherigen Gerätegeneration bringen nichts zurück | Anfragen mit der alten Geräte-ID scheitern (`409`); Änderungen mit Stempeln abgemeldeter Geräte werden auch unter neuer ID abgelehnt | `DeviceGenerationTest`, `PostgresUploadTest` |
+| E13: Nicht übertragene Änderungen werden nicht stillschweigend gelöscht | Löschplan im Kern mit Rettungspaket: beim Abmelden Export anbieten, bei einem abgelaufenen Gerät aufbewahren und nach dem Neuabgleich zur Übernahme anbieten | `local-data.test.ts` |
+| E13: Löschvermerke erst entfernen, wenn kein gültiges Gerät sie braucht | Unverändert aus E13 | `db/tests/v1_sync.sql` |
+
+### Bestehender Test, der fachlich geändert wurde
+
+`local-data.test.ts`: Der Test „löscht bei jedem Anlass alle lokalen Daten“ verlangte, dass auch ein abgelaufenes Gerät alles löscht. Die Auflage zu E13 verlangt das Gegenteil für nicht übertragene Änderungen. Der Test ist deshalb aufgeteilt: Beim Abmelden und Kontowechsel wird weiterhin alles gelöscht, bei einem abgelaufenen Gerät alles außer dem Rettungspaket, und ein neuer Test verlangt, dass Änderungen nie ohne Angebot verloren gehen. Das ist eine Änderung der Vorgabe, keine Abschwächung.
+
+## 14. Roadmap-Schritt 2, zweiter Teil: Konten, Anmeldung, Geräte, Export, Kontolöschung, Spring
+
+Geprüft am 11. Dezember 2026. Entscheidungen in ADR 0017.
+
+| Bereich | Ergebnis | Wo geprüft |
+| --- | --- | --- |
+| Konten | Eigene Nutzer-ID nur aus dem geprüften Token; gleichzeitige erste Anmeldungen ergeben ein Konto; ein Konto entsteht nur, wenn der Anmeldedienst den Nutzer noch kennt | Domäne, PostgreSQL mit zwei Verbindungen; über HTTP mit acht parallelen Anfragen in der CI |
+| Anmeldung | Eigener Decoder für ES256 und RS256 mit `iss`, `aud`, `sub`; Sync-Tokens mit ES256, `kid` und öffentlichem JWKS | Tests über HTTP mit fremdem Aussteller, fremder Zielgruppe, fremdem Schlüssel, abgelaufenem Token, HS256 und Sync-Token als Anmeldung (CI) |
+| Geräte | Liste, Entfernen und Abmelden nur eigener Geräte; die 180-Tage-Regel gilt bei jedem Kontakt und Upload, auch ohne Wartungsaufgabe | `db/tests/v1_sync.sql`, PostgreSQL, HTTP (CI) |
+| Export | Jede Tabelle mit `user_id`, jede Zeile genau einmal, keine fremden Daten, wiederholbar, als Datei | PostgreSQL; HTTP mit Abgleich gegen den Vertrag (CI) |
+| Kontolöschung | Sofort gesperrt, alle Geräte abgemeldet; Wartungsaufgabe löscht erst beim Anmeldedienst, dann alles per Kaskade; ein altes Token bringt nichts zurück | Domäne, PostgreSQL über alle Tabellen, `db/tests/v1_accounts.sql`, HTTP (CI) |
+| Spring | Controller, Transaktionen, Fehler als Problem Details, Wartungsaufgaben mit Advisory-Sperre | Gegen nachgebildete Schnittstellen übersetzt; ausgeführt nur in der CI |
+| Vertrag | OpenAPI um alle Endpunkte ergänzt, Exportformat korrigiert; ein Test vergleicht die Endpunkte von Spring mit dem Vertrag | TypeScript lokal, Java in der CI |
+
+### Lücken, die dabei gefunden und geschlossen wurden
+
+- Die 180-Tage-Regel hing am Lauf der Wartungsaufgabe. Ein Gerät, das sich nach 200 Tagen vor dem nächsten Lauf meldete, wäre wieder in den Sync gekommen. Jetzt prüfen Token-Abruf und Upload selbst (`device_is_revoked`), und die Ausmusterung bleibt gespeichert, auch wenn die Anfrage mit `409` endet.
+- Ein Token aus der Zeit vor einer Kontolöschung hätte bis zu seinem Ablauf ein neues, leeres Konto anlegen können. Jetzt fragt die API vor dem Anlegen beim Anmeldedienst nach.
+- Die Konfiguration der Token-Prüfung hätte Tokens neuer Supabase-Projekte abgewiesen (nur RS256).
+- Der Entwurf des Exportformats im OpenAPI-Vertrag passte nicht zum tatsächlichen Export.
+
+### Bestehende Tests, die angepasst wurden
+
+Keine Prüfung wurde entfernt oder abgeschwächt. `AccountsTest` und `PostgresAccountsTest` bekommen einen nachgebildeten Anmeldedienst statt einer Liste, weil der Port nun zwei Aufrufe hat; die Erwartungen sind unverändert. Die Tests des Datenbankzugriffs schlagen in der CI fehl, statt übersprungen zu werden, wenn die Datenbank fehlt.
+
+### Aussagekraft
+
+Absichtlich eingebaute Fehler, alle erkannt: Kontakt ohne Ablaufprüfung, Ablauf ohne Ausmusterung, Ablauf erst nach 190 Tagen, Konto ohne Rückfrage beim Anmeldedienst, Löschanfrage legt ein Konto an, Secret Key als Bearer, schon gelöschter Nutzer als Fehler, Anfrage für einen fremden Anmeldedienst, weiche statt endgültiger Löschung, fehlende Kaskade einer Tabelle.
+
+### Nicht lokal prüfbar
+
+Maven Central ist in dieser Umgebung gesperrt. Der Spring-Teil ist deshalb nur gegen nachgebildete Schnittstellen übersetzt, deren Signaturen mit der Dokumentation von Spring Boot 4.2, Spring Security 7.2 und Nimbus abgeglichen wurden. Ob Spring den Kontext startet, Flyway in das Testschema migriert und die 21 HTTP-Tests grün sind, zeigt erst der erste CI-Lauf. Vokabeln als CSV gibt es noch nicht, weil es die Vokabeltabellen noch nicht gibt; der JSON-Export erfasst sie automatisch, sobald sie kommen.
+
+## 15. Freigabe von ADR 0017 mit Festlegungen
+
+Freigegeben am 13. Dezember 2026 als E14. Umgesetzt am selben Tag; Schritt 2 gilt erst nach einem grünen CI-Lauf als abgeschlossen.
+
+| Festlegung | Umsetzung | Geprüft durch |
+| --- | --- | --- |
+| Frist 0, kein Widerruf, Löschung unmittelbar | Die Löschanfrage löscht in derselben Anfrage endgültig; die Einstellung für eine Frist ist entfallen | `AccountsTest`, `AccountApiTest` (CI) |
+| Sitzungen, Sync-Tokens, Geräte | Löschen beim Anmeldedienst beendet dessen Sitzungen; keine neuen Sync-Tokens, ausgestellte laufen nach höchstens 15 Minuten ab; Geräte sofort abgemeldet; alte Tokens ergeben `401` | `AccountApiTest` (CI) |
+| Fehler erkennen und wiederholen | Gescheiterte Versuche am Konto vermerkt und protokolliert, Wiederholung durch die Wartungsaufgabe je Konto in eigener Transaktion, Fehler im Protokoll ab einer Stunde Verzug | `AccountsTest`, `PostgresAccountsTest`, `AccountApiTest` (CI) |
+| Backups und Aufbewahrung | Löschquittung mit interner Nutzer-ID im Protokoll, um Löschungen nach dem Zurückspielen eines Backups zu wiederholen; Fristen vor dem Store-Start in ADR 0004 | Dokumentiert, kein Code außer der Quittung |
+| Export vor der Löschbestätigung | Vertrag und ADR verlangen das Angebot (JSON, Vokabeln als CSV); umgesetzt wird es im Löschablauf der App | Noch kein Code: Einstellungen der App, Vokabeltabellen |
+| Anmeldedienst nicht erreichbar | `503` mit verständlichem Text und `Retry-After: 30`, nichts angelegt, neuer Versuch klappt | `AccountApiTest` (CI) |
+| Warnung nach 150 Tagen | Unverändert | `MaintenanceJobsTest` (CI) |
+
+### Bestehender Test, der fachlich geändert wurde
+
+`AccountsTest`: Der Test „wartet die Frist ab und löscht nie aktive Konten“ prüfte eine Frist, die es nach der Festlegung nicht mehr gibt. An seiner Stelle prüft „löscht ohne Frist sofort und nie aktive Konten“ die neue Vorgabe; der Teil zu aktiven Konten bleibt und prüft zusätzlich, dass der Anmeldedienst ein aktives Konto nie löscht. Das ist eine Änderung der Vorgabe, keine Abschwächung.
+
+### Aussagekraft
+
+Absichtlich eingebaute Fehler, alle erkannt: gescheiterter Versuch ohne Vermerk, aktives Konto beim Anmeldedienst gelöscht, Verzug ohne Altersgrenze gezählt, Wiederholung als Erfolg gezählt, Versuche in der Datenbank nicht hochgezählt.
+
+## 16. Gleichzeitige Löschläufe und Integrationstest gescheiterter Löschungen
+
+Prüfauftrag vom 13. Dezember 2026, umgesetzt am selben Tag. Entscheidung als Nachtrag in ADR 0017, Punkte 23 bis 27.
+
+### Befund
+
+`MaintenanceJobs` führte die drei Aufgaben in SQL unter einer Advisory-Sperre aus, die Wiederholung der Kontolöschungen nicht. Zwei Instanzen, oder die Löschanfrage und die Wartungsaufgabe, konnten deshalb dieselbe offene Löschung zugleich bearbeiten. Das Ergebnis war trotzdem richtig, weil jeder Schritt wiederholbar ist: Der Anmeldedienst meldet eine schon gelöschte Identität als erledigt, und das zweite Löschen in PostgreSQL findet keine Zeile mehr. Zwei echte Fehler gab es aber:
+
+- Der Anmeldedienst wurde für dasselbe Konto doppelt aufgerufen.
+- Eine wiederholte Löschanfrage, etwa ein neuer Versuch der App während einer laufenden Löschung, wartete auf deren Ende, fand dann keine Zeile mehr und endete mit `500` statt `404`.
+
+Dazu kam eine Lücke in der Reihenfolge: Die Wartungsaufgabe nahm immer die ältesten 50 offenen Löschungen. Scheitern genau diese dauerhaft, kämen neuere nie an die Reihe.
+
+### Umsetzung
+
+| Punkt | Umsetzung |
+| --- | --- |
+| Reservierung | Jeder Versuch reserviert sein Konto zu Beginn seiner Transaktion: `SELECT … FOR UPDATE SKIP LOCKED` auf `users`, nur bei `deletion_requested`. Ein zweiter Lauf wartet nicht, sondern meldet `IN_PROGRESS` und ruft den Anmeldedienst nicht auf |
+| Abbruch | Die Sperre endet mit der Transaktion, auch wenn der Prozess abbricht. Hängt ein Lauf, beendet PostgreSQL seine Sitzung nach zwei Minuten ohne Anweisung (`idle_in_transaction_session_timeout`, nur für diese Transaktion) |
+| Kein verlorener Auftrag | Der Auftrag steht im Konto und verschwindet erst mit der erfolgreichen Löschung |
+| Reihenfolge | Erst Löschungen ohne Fehlversuch, dann die am längsten nicht versuchten |
+| Wiederholte Löschanfrage | Findet sie kein Konto mehr, antwortet die API `404` wie bei jeder späteren Wiederholung; `IN_PROGRESS` ergibt `deletion_requested` |
+| Wartungslauf | Ein Konto, dessen Fehlversuch sich nicht einmal vermerken lässt, hält die übrigen nicht mehr auf; der Bericht zählt übersprungene Konten (`inProgress`) |
+
+Eine Advisory-Sperre für den ganzen Lauf scheidet aus: Sie müsste über viele Transaktionen gehalten werden, bliebe nach einem Fehler an einer Verbindung im Pool hängen und deckte die Löschung in der Anfrage selbst nicht ab.
+
+### Tests und wo sie gelaufen sind
+
+| Test | Prüft | Lokal | GitHub-CI |
+| --- | --- | --- | --- |
+| `PostgresAccountDeletionTest`, 6 Tests | Festgeschriebene Transaktionen auf getrennten Verbindungen gegen PostgreSQL: Anmeldedienst scheitert, Konto bleibt gesperrt, Fehlversuch gezählt, Wiederholung löscht bei Supabase und dann alles in PostgreSQL, ein weiterer Lauf ruft nichts mehr auf; Supabase löscht, die Transaktion in PostgreSQL scheitert (Testtrigger), der nächste Versuch löst es auf; zwei Läufe zugleich und Abbruch des ersten; hängender Lauf; Grenze nur für die Löschtransaktion; Löschanfrage während der Löschung | Grün gegen PostgreSQL 16 | Grün gegen PostgreSQL 17.12 |
+| `PostgresAccountsTest`, neuer Test | Reihenfolge der Wiederholungen | Grün | Grün |
+| `AccountsTest`, 2 neue Tests | Überspringen bei fremder Reservierung, Löschanfrage ohne Konto | Grün | Grün |
+| `AccountDeletionRetryTest`, 3 Tests | Der ganze Ablauf über HTTP und `MaintenanceJobs.runAll()` mit der echten Anwendung, samt Protokollzeilen: Ausfall des Anmeldedienstes, Fehler in PostgreSQL nach der Löschung bei Supabase, eine zweite Instanz hält das Konto und bricht ab | Nicht ausgeführt, nur gegen nachgebildete Schnittstellen übersetzt | Grün, erstmals am 15. Dezember 2026 |
+
+### Bestehende Tests, die angepasst wurden
+
+Keine Prüfung wurde entfernt oder abgeschwächt. `AccountsTest` und `PostgresAccountsTest` erwarten den Zeitpunkt der Löschanfrage nun als `Optional`, weil die Anfrage kein Konto mehr finden kann; die erwarteten Werte sind gleich. Die Hilfe `assertAllDataGone` ist aus `AccountApiTest` in die gemeinsame Testbasis gewandert, und der nachgebildete Anmeldedienst zählt seine Löschaufrufe.
+
+### Aussagekraft
+
+Absichtlich eingebaute Fehler, alle erkannt: Reservierung ohne `SKIP LOCKED`, Reservierung ohne Zeilensperre, keine Grenze für hängende Läufe, Löschanfrage ohne Konto wirft, alte Reihenfolge, Versuch ohne Reservierung, fremde Reservierung als erledigt gewertet. Nicht erkannt und ohne Wirkung: Geräte eines schon gelöschten Kontos abmelden, denn es gibt keine mehr.
+
+## 17. Erster CI-Lauf auf GitHub
+
+Am 15. Dezember 2026 ist das Repository `Hasan-Abouorra/shinka` angelegt worden. `main` (`5cb03a6`) und `schritt-1-bestandsaufnahme` (`0bcc678`) sind mit voller Historie gepusht, Pull Request #1 führt die 15 Commits nach `main`. Beide CI-Läufe waren beim ersten Versuch grün: der für `main` nach dem Push und der für den Pull Request. Eine Korrektur war nicht nötig.
+
+### Umgebung
+
+GitHub Actions auf Ubuntu 24.04, JDK 25.0.5, Maven mit allen vier Modulen, Spring Boot 4.2.0 und PostgreSQL 17.12 als Dienst.
+
+### Ergebnis je Job
+
+| Job | Ergebnis |
+| --- | --- |
+| TypeScript, Lint, Verträge und Architekturregeln | 19 Testdateien mit 494 Tests grün, 25 Vertragsdateien aktuell, OpenAPI gültig, keine Verstöße gegen Abhängigkeitsregeln, alle 16 Proben schlagen an, Web-Build der App erfolgreich |
+| Migrationen und Zusagen der Datenbank | Migration in Versionsreihenfolge angewendet; `v1_accounts.sql`, `v1_invariants.sql` und `v1_sync.sql` bestanden |
+| Backend | Maven-Build erfolgreich. Domäne 91 Tests, Datenbankzugriff 31, Spring-Anwendung 158; keine Fehler, keiner übersprungen, und der Schritt „Kein Test darf übersprungen worden sein“ bestätigt das anhand der Surefire-Berichte |
+
+Die 158 Testfälle der Spring-Anwendung stammen aus 46 Testmethoden: Die Schema-Parität erzeugt aus 2 Testfabriken 114 einzelne Fälle.
+
+### Lokal gegenüber CI
+
+| Prüfung | Lokal | GitHub-CI |
+| --- | --- | --- |
+| Echter Maven-Build mit den Spring-Abhängigkeiten | Nicht möglich, nur Übersetzung gegen nachgebildete Schnittstellen | Grün |
+| Spring-Tests über HTTP gegen PostgreSQL (26) | Nicht ausgeführt | Grün |
+| ArchUnit (5), Schema-Parität (117 Fälle), Vertragstest (2), Token-Signatur (4), Transaktionsprüfung (1) | Nicht ausgeführt | Grün |
+| Supabase-Adapter (5) | Grün | Grün |
+| Domäne (91) und Datenbankzugriff (31) | Grün, ohne Maven gegen PostgreSQL 16 | Grün, mit Maven gegen PostgreSQL 17.12 |
+| TypeScript, Verträge, Architekturregeln, SQL-Prüfungen | Grün | Grün |
+| Web-Build der App | Zuletzt am 8. Dezember | Grün |
+
+Erst in der CI erfolgreich waren also der Maven-Build mit den echten Spring-Abhängigkeiten und alle Spring-Tests außer denen des Supabase-Adapters, darunter alle 26 über HTTP. Damit ist die Bedingung für den Abschluss von Roadmap-Schritt 2 erfüllt.
+
+### Hinweis aus dem Build
+
+Maven meldet zwei Warnungen: Die Metadaten zweier Repositories, die Flyway-Abhängigkeiten angeben (`flyway-community-db-support` bei GitHub Packages und ein Feed von Redgate), antworten mit `401`. Der Build bekommt trotzdem alles, was er braucht, und das Ergebnis ändert sich dadurch nicht. Geändert wurde deshalb nichts.

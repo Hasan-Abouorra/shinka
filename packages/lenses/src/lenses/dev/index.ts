@@ -1,6 +1,7 @@
 /** Dev-Lens: Branch, Pull Request, Umgebung, Bugs und Schritte. Zahlt auf DEV ein. */
 import { z } from 'zod';
 import type { LensModule } from '../../lens';
+import { devCapture } from './capture';
 import { definePayloadFamily } from '../../payload';
 import { httpsUrl, multiLineText, singleLineText, uuidV7 } from '../../primitives';
 
@@ -36,4 +37,7 @@ export const devLens = {
   events: {
     'dev.step_completed': definePayloadFamily('event.dev.step_completed', [{ version: 1, schema: stepCompletedV1 }]),
   },
+  capture: devCapture,
 } as const satisfies LensModule;
+
+export * from './capture';

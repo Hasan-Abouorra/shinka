@@ -11,6 +11,7 @@ import { fitnessLens } from './lenses/fitness';
 import { generalLens } from './lenses/general';
 import { knowledgeLens } from './lenses/knowledge';
 import { languageLens } from './lenses/language';
+import { ritualLens } from './lenses/ritual';
 import type { PayloadFamily } from './payload';
 import { sharedEventPayloads } from './shared/events';
 import { sharedItemPayloads } from './shared/items';
@@ -20,6 +21,8 @@ export const LENS_MODULES = {
   fitness: fitnessLens,
   language: languageLens,
   knowledge: knowledgeLens,
+  ritual: ritualLens,
+  // Zuletzt: Bei Gleichstand gewinnt die frühere Lens, und „Allgemein“ ist der Rückfall.
   general: generalLens,
 } as const;
 

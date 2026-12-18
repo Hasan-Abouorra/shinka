@@ -21,6 +21,11 @@
             <version>${project.version}</version>
         </dependency>
         <dependency>
+            <groupId>app.shinka</groupId>
+            <artifactId>shinka-persistence</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
@@ -87,6 +92,14 @@
             <testResource>
                 <directory>${project.basedir}/../../../contracts/fixtures</directory>
                 <targetPath>contracts/fixtures</targetPath>
+            </testResource>
+            <!-- Der OpenAPI-Vertrag als JSON, erzeugt aus contracts/openapi; die Tests gleichen Endpunkte und Antworten damit ab. -->
+            <testResource>
+                <directory>${project.basedir}/../../../contracts/generated</directory>
+                <targetPath>contracts/generated</targetPath>
+                <includes>
+                    <include>openapi.json</include>
+                </includes>
             </testResource>
         </testResources>
         <plugins>

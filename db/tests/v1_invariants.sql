@@ -70,7 +70,46 @@ EXCEPTION WHEN check_violation THEN
     NULL;
 END $$;
 
--- 6. Eine Kontolöschung entfernt alle Daten des Kontos, aber keine fremden.
+-- 6. Keine Zeile zeigt auf die Zeile eines anderen Kontos, auch wenn deren ID bekannt ist.
+DO $$
+BEGIN
+    INSERT INTO quests (id, user_id, title, lens, payload, payload_version)
+    VALUES ('0193a5b0-7c00-7000-8000-000000000c03', '0193a5b0-7c00-7000-8000-00000000aaaa', 'Leg Day',
+            'fitness', '{"v": 1}', 1);
+    BEGIN
+        INSERT INTO quest_items (id, user_id, quest_id, kind, payload, payload_version)
+        VALUES ('0193a5b0-7c00-7000-8000-000000000d02', '0193a5b0-7c00-7000-8000-00000000bbbb',
+                '0193a5b0-7c00-7000-8000-000000000c03', 'step', '{"v": 1, "title": "Fremd"}', 1);
+        RAISE EXCEPTION 'Element durfte an die Quest eines anderen Kontos';
+    EXCEPTION WHEN foreign_key_violation THEN
+        NULL;
+    END;
+    BEGIN
+        INSERT INTO notes (id, user_id, quest_id, body)
+        VALUES ('0193a5b0-7c00-7000-8000-000000000f01', '0193a5b0-7c00-7000-8000-00000000bbbb',
+                '0193a5b0-7c00-7000-8000-000000000c03', 'Fremde Notiz');
+        RAISE EXCEPTION 'Notiz durfte auf die Quest eines anderen Kontos zeigen';
+    EXCEPTION WHEN foreign_key_violation THEN
+        NULL;
+    END;
+END $$;
+
+-- 7. Wird eine Quest gelöscht, verlieren Notizen nur den Verweis; die Notiz und ihr Konto bleiben.
+DO $$
+DECLARE kept_user uuid;
+BEGIN
+    INSERT INTO quests (id, user_id, title, lens, payload, payload_version)
+    VALUES ('0193a5b0-7c00-7000-8000-000000000c04', '0193a5b0-7c00-7000-8000-00000000bbbb', 'Kapitel 3',
+            'knowledge', '{"v": 1, "researchQuestion": "Was steht in Kapitel 3?"}', 1);
+    INSERT INTO notes (id, user_id, quest_id, body)
+    VALUES ('0193a5b0-7c00-7000-8000-000000000f02', '0193a5b0-7c00-7000-8000-00000000bbbb',
+            '0193a5b0-7c00-7000-8000-000000000c04', 'Erkenntnis');
+    DELETE FROM quests WHERE id = '0193a5b0-7c00-7000-8000-000000000c04';
+    SELECT user_id INTO kept_user FROM notes WHERE id = '0193a5b0-7c00-7000-8000-000000000f02' AND quest_id IS NULL;
+    ASSERT kept_user = '0193a5b0-7c00-7000-8000-00000000bbbb', 'Notiz ging mit der Quest verloren';
+END $$;
+
+-- 8. Eine Kontolöschung entfernt alle Daten des Kontos, aber keine fremden.
 DO $$
 DECLARE remaining integer;
 BEGIN

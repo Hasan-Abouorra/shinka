@@ -6,6 +6,10 @@ import java.util.Map;
  * Bestimmt, gegen welches Schema die Nutzlast einer Zeile geprüft wird:
  * {@code quests} nach {@code lens}, {@code quest_items} nach {@code kind},
  * {@code events} nach {@code type}, jeweils mit der Version {@code payload.v}.
+ *
+ * <p>Art und Nutzlast gehören zusammen: Eine neue Zeile bringt beide mit, und ein
+ * PATCH ändert die Art nie ohne passende Nutzlast. Sonst stünde etwa eine
+ * Fitness-Nutzlast unter {@code lens = 'dev'}.
  */
 public sealed interface PayloadTarget {
 
@@ -19,14 +23,23 @@ public sealed interface PayloadTarget {
     record Invalid(String reason) implements PayloadTarget {
     }
 
-    static PayloadTarget resolve(String table, Map<String, Object> data) {
+    static PayloadTarget resolve(OpType op, String table, Map<String, Object> data) {
         String discriminator = switch (table) {
             case "quests" -> "lens";
             case "quest_items" -> "kind";
             case "events" -> "type";
             default -> null;
         };
-        if (discriminator == null || !data.containsKey("payload")) {
+        if (discriminator == null || op == OpType.DELETE) {
+            return new None();
+        }
+        if (!data.containsKey("payload")) {
+            if (op == OpType.PUT) {
+                return new Invalid("Neue Zeile ohne Nutzlast");
+            }
+            if (data.containsKey(discriminator)) {
+                return new Invalid(discriminator + " ändert sich nur zusammen mit einer passenden Nutzlast");
+            }
             return new None();
         }
         String prefix = switch (table) {

@@ -1,16 +1,27 @@
 /**
  * Erzeugt die Verträge aus den Quellen im Code:
  * - `schemas/<id>.schema.json` aus den Zod-Schemas in `@shinka/lenses`,
- * - `generated/sync-policies.properties` und `generated/sync-protocol.properties`
- *   aus den Konfliktregeln und dem Upload-Protokoll in `@shinka/core`,
- * - `generated/dedup-keys.properties` aus den Vorlagen der fachlichen Schlüssel.
+ * - `generated/sync-policies.properties`, `generated/sync-protocol.properties` und
+ *   `generated/field-groups.properties` aus den Konfliktregeln, dem Upload-Protokoll
+ *   und den Feldgruppen in `@shinka/core`,
+ * - `generated/stamp-examples.properties` mit Grenzfällen der Stempel-Reihenfolge,
+ * - `generated/dedup-keys.properties` aus den Vorlagen der fachlichen Schlüssel,
+ * - `generated/openapi.json` aus `openapi/shinka-api.yaml`, damit die Spring-Tests den Vertrag ohne
+ *   YAML-Bibliothek lesen.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { dedupKeyTemplatesAsProperties, syncPoliciesAsProperties, syncProtocolAsProperties } from '@shinka/core';
+import {
+  dedupKeyTemplatesAsProperties,
+  fieldGroupsAsProperties,
+  stampExamplesAsProperties,
+  syncPoliciesAsProperties,
+  syncProtocolAsProperties,
+} from '@shinka/core';
 import { exportableSchemas } from '@shinka/lenses';
+import { parse } from 'yaml';
 import { toContractSchema } from './contract-schema';
-import { GENERATED_DIR, SCHEMAS_DIR, schemaFile } from './paths';
+import { CONTRACTS_DIR, GENERATED_DIR, SCHEMAS_DIR, schemaFile } from './paths';
 
 export interface GeneratedFile {
   readonly path: string;
@@ -26,8 +37,16 @@ export function generateContractFiles(): GeneratedFile[] {
     ...schemas,
     { path: join(GENERATED_DIR, 'sync-policies.properties'), content: syncPoliciesAsProperties() },
     { path: join(GENERATED_DIR, 'sync-protocol.properties'), content: syncProtocolAsProperties() },
+    { path: join(GENERATED_DIR, 'field-groups.properties'), content: fieldGroupsAsProperties() },
+    { path: join(GENERATED_DIR, 'stamp-examples.properties'), content: stampExamplesAsProperties() },
     { path: join(GENERATED_DIR, 'dedup-keys.properties'), content: dedupKeyTemplatesAsProperties() },
+    { path: join(GENERATED_DIR, 'openapi.json'), content: openApiAsJson() },
   ];
+}
+
+function openApiAsJson(): string {
+  const source = readFileSync(join(CONTRACTS_DIR, 'openapi', 'shinka-api.yaml'), 'utf8');
+  return `${JSON.stringify(parse(source), null, 2)}\n`;
 }
 
 /** Abweichungen zwischen erzeugten und vorhandenen Dateien, einschließlich verwaister Schemas. */

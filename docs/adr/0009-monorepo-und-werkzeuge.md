@@ -5,7 +5,8 @@
 
 ## Entscheidung
 
-- Ein Repository für App, Pakete, Verträge, Backend und Datenbank. Der pnpm-Workspace umfasst `apps/app`, `packages/*` und `contracts`.
+- Ein Repository für App, Pakete, Verträge, Backend und Datenbank. Der pnpm-Workspace umfasst `apps/app`, `packages/*` (core, lenses, srs, ui) und `contracts`.
+- Node.js 22. Node.js 24 ist die neuere LTS-Linie; der Wechsel lohnt sich spätestens mit ts-fsrs 6 (ADR 0008).
 - `node-linker=hoisted`, weil Metro ein flaches `node_modules` erwartet. Damit fehlende Einträge in einer `package.json` nicht unbemerkt bleiben, prüft die Architekturregel `nur-deklarierte-pakete` jeden Import (ADR 0010).
 - Pakete exportieren ihre TypeScript-Quellen direkt (`"exports": { ".": "./src/index.ts" }`), ohne eigenen Build. Importe stehen ohne Dateiendung, damit Metro, Vitest und tsc dieselben Pfade auflösen.
 - TypeScript 6 streng: `strict`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`, `isolatedModules`.

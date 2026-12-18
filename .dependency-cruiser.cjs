@@ -33,11 +33,18 @@ module.exports = {
       to: { pathNot: ['^packages/lenses/src/', '^packages/core/src/index\\.ts$', '^node_modules/zod/'] },
     },
     {
+      name: 'wiederholung-nur-mit-kern-und-fsrs',
+      severity: 'error',
+      comment: 'Die Wiederholungsplanung kennt nur den Kern und ts-fsrs, weder UI noch Lens-Schemas (ADR 0008).',
+      from: { path: '^packages/srs/src/' },
+      to: { pathNot: ['^packages/srs/src/', '^packages/core/src/index\\.ts$', '^node_modules/ts-fsrs/'] },
+    },
+    {
       name: 'designsystem-ohne-fachschemas',
       severity: 'error',
-      comment: 'Das Designsystem kennt weder Lens-Schemas noch Verträge noch die App.',
+      comment: 'Das Designsystem kennt weder Lens-Schemas noch Wiederholungsplanung, Verträge oder App.',
       from: { path: '^packages/ui/src/' },
-      to: { path: ['^packages/lenses/', '^contracts/', '^apps/', '^@shinka/(lenses|contracts|app)$'] },
+      to: { path: ['^packages/(lenses|srs)/', '^contracts/', '^apps/', '^@shinka/(lenses|srs|contracts|app)$'] },
     },
     {
       name: 'pakete-nur-ueber-ihren-einstieg',

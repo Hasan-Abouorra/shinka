@@ -9,4 +9,6 @@ export * from './lenses/dev';
 export * from './lenses/fitness';
 export * from './lenses/language';
 export * from './lenses/knowledge';
+export * from './lenses/ritual';
 export * from './lenses/general';
+export * from './capture';

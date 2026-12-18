@@ -1,0 +1,17 @@
+{
+  "name": "@shinka/srs",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Wiederholungsplanung nach FSRS für das Sprachlernmodul, ohne UI (ADR 0008).",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@shinka/core": "workspace:*",
+    "ts-fsrs": "5.4.2"
+  }
+}

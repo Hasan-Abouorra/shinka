@@ -1,0 +1,55 @@
+{
+  "$comment": "Beispiel-Nutzlasten für item.reflection.v1. Zod, Ajv und der Java-Validator müssen gleich urteilen.",
+  "valid": [
+    {
+      "v": 1,
+      "occurrence": "2026-12-08",
+      "text": "Ruhiger Tag.\nMorgen früher anfangen."
+    },
+    {
+      "v": 1,
+      "occurrence": "once",
+      "promptId": "0193a5b0-7c00-7000-8000-000000000a01",
+      "text": ""
+    },
+    {
+      "v": 1,
+      "occurrence": "2026-12-08",
+      "text": "Drei Dinge 🙏\n1. Sport\n2. Familie\n3. Ruhe\n"
+    }
+  ],
+  "invalid": [
+    {
+      "why": "Termin ist kein Tag",
+      "payload": {
+        "v": 1,
+        "occurrence": "gestern",
+        "text": "x"
+      }
+    },
+    {
+      "why": "Frage-ID ist keine UUIDv7",
+      "payload": {
+        "v": 1,
+        "occurrence": "once",
+        "promptId": "3b241101-e2bb-4255-8caf-4136c566a962",
+        "text": "x"
+      }
+    },
+    {
+      "why": "Text fehlt",
+      "payload": {
+        "v": 1,
+        "occurrence": "once"
+      }
+    },
+    {
+      "why": "Text als Zahl",
+      "payload": {
+        "v": 1,
+        "occurrence": "once",
+        "text": 42
+      }
+    }
+  ]
+}

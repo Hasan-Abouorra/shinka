@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:shinka:schema:item.prompt.v1",
+  "title": "item.prompt.v1",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "number",
+      "const": 1
+    },
+    "text": {
+      "type": "string",
+      "pattern": "^[^\\r\\n]{1,300}(?![\\s\\S])"
+    }
+  },
+  "required": [
+    "v",
+    "text"
+  ],
+  "additionalProperties": false
+}

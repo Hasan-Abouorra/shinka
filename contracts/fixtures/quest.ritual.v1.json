@@ -1,0 +1,67 @@
+{
+  "$comment": "Beispiel-Nutzlasten für quest.ritual.v1. Zod, Ajv und der Java-Validator müssen gleich urteilen.",
+  "valid": [
+    {
+      "v": 1,
+      "practice": "meditation",
+      "plannedMinutes": 10
+    },
+    {
+      "v": 1,
+      "practice": "journaling"
+    },
+    {
+      "v": 1,
+      "practice": "review",
+      "plannedMinutes": 240
+    }
+  ],
+  "invalid": [
+    {
+      "why": "Unbekannte Art des Rituals",
+      "payload": {
+        "v": 1,
+        "practice": "yoga"
+      }
+    },
+    {
+      "why": "Art fehlt",
+      "payload": {
+        "v": 1,
+        "plannedMinutes": 10
+      }
+    },
+    {
+      "why": "Null Minuten",
+      "payload": {
+        "v": 1,
+        "practice": "meditation",
+        "plannedMinutes": 0
+      }
+    },
+    {
+      "why": "Mehr als vier Stunden",
+      "payload": {
+        "v": 1,
+        "practice": "meditation",
+        "plannedMinutes": 241
+      }
+    },
+    {
+      "why": "Minuten mit Nachkommastelle",
+      "payload": {
+        "v": 1,
+        "practice": "meditation",
+        "plannedMinutes": 10.5
+      }
+    },
+    {
+      "why": "Unbekanntes Feld",
+      "payload": {
+        "v": 1,
+        "practice": "routine",
+        "mood": "gut"
+      }
+    }
+  ]
+}

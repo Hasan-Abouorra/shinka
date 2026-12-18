@@ -96,10 +96,11 @@ export function dedupKeyFor<T extends EventType>(type: T, payload: EventPayloads
   }
   return template.replace(PLACEHOLDER, (_match, field: string) => {
     const value = (payload as unknown as Record<string, unknown>)[field];
-    if (typeof value !== 'string' && typeof value !== 'number') {
-      throw new TypeError(`${type}: Feld ${field} fehlt für den fachlichen Schlüssel`);
+    // Nur Text: Zahlen schreiben JavaScript und Java verschieden (5 gegenüber 5.0).
+    if (typeof value !== 'string' || value === '') {
+      throw new TypeError(`${type}: Feld ${field} fehlt oder ist kein Text für den fachlichen Schlüssel`);
     }
-    return String(value);
+    return value;
   });
 }
 

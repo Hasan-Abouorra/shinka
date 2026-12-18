@@ -35,7 +35,7 @@ public final class DedupKeys {
     /**
      * Liefert den Schlüssel oder leer, wenn der Typ keinen hat.
      *
-     * @throws IllegalArgumentException wenn der Typ unbekannt ist oder ein Feld fehlt
+     * @throws IllegalArgumentException wenn der Typ unbekannt ist oder ein Feld fehlt oder kein Text ist
      */
     public static Optional<String> compute(String type, Map<?, ?> payload) {
         String template = TEMPLATES.get(type);
@@ -48,11 +48,11 @@ public final class DedupKeys {
         Matcher matcher = PLACEHOLDER.matcher(template);
         StringBuilder key = new StringBuilder();
         while (matcher.find()) {
-            Object value = payload.get(matcher.group(1));
-            if (!(value instanceof String) && !(value instanceof Number)) {
-                throw new IllegalArgumentException(type + ": Feld " + matcher.group(1) + " fehlt");
+            // Nur Text: Zahlen schreiben Java und JavaScript verschieden (5.0 gegenüber 5).
+            if (!(payload.get(matcher.group(1)) instanceof String value) || value.isEmpty()) {
+                throw new IllegalArgumentException(type + ": Feld " + matcher.group(1) + " fehlt oder ist kein Text");
             }
-            matcher.appendReplacement(key, Matcher.quoteReplacement(value.toString()));
+            matcher.appendReplacement(key, Matcher.quoteReplacement(value));
         }
         matcher.appendTail(key);
         return Optional.of(key.toString());

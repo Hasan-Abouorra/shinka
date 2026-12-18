@@ -39,6 +39,13 @@ describe('Fachliche Schlüssel', () => {
     });
     expect(key).toBeNull();
   });
+
+  it('nehmen nur Text auf, damit Java und JavaScript denselben Schlüssel bilden', () => {
+    const numeric = { v: 1, questId: 5, occurrence: 'once', stat: null, effortMinutes: 0 };
+    expect(() => dedupKeyFor('quest.completed', numeric as never)).toThrow(TypeError);
+    const empty = { v: 1, questId: '', occurrence: 'once', stat: null, effortMinutes: 0 };
+    expect(() => dedupKeyFor('quest.completed', empty as never)).toThrow(TypeError);
+  });
 });
 
 describe('createEvent', () => {
