@@ -1,0 +1,23 @@
+# Sync Streams für PowerSync (ADR 0001, 0003, 0005 und 0018).
+#
+# Jedes Gerät erhält nur Zeilen seines eigenen Kontos, und nur solange das Konto aktiv ist:
+# Liegt eine Löschanfrage vor (ADR 0017), liefert die Unterabfrage auf users nichts mehr, und
+# PowerSync nimmt die Daten auch vom Gerät. Welche Tabellen hier stehen, bestimmt
+# contracts/generated/sync-policies.properties: fields-lww und append-only werden verteilt,
+# server-managed und local-only nie. Ein Test hält beides und die Publikation in
+# infra/powersync/source-setup.sql gleich.
+config:
+  edition: 3
+
+streams:
+  own_data:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM profiles WHERE user_id IN (SELECT id FROM users WHERE id = auth.user_id() AND status = 'active')
+      - SELECT * FROM devices WHERE user_id IN (SELECT id FROM users WHERE id = auth.user_id() AND status = 'active')
+      - SELECT * FROM campaigns WHERE user_id IN (SELECT id FROM users WHERE id = auth.user_id() AND status = 'active')
+      - SELECT * FROM missions WHERE user_id IN (SELECT id FROM users WHERE id = auth.user_id() AND status = 'active')
+      - SELECT * FROM quests WHERE user_id IN (SELECT id FROM users WHERE id = auth.user_id() AND status = 'active')
+      - SELECT * FROM quest_items WHERE user_id IN (SELECT id FROM users WHERE id = auth.user_id() AND status = 'active')
+      - SELECT * FROM notes WHERE user_id IN (SELECT id FROM users WHERE id = auth.user_id() AND status = 'active')
+      - SELECT * FROM events WHERE user_id IN (SELECT id FROM users WHERE id = auth.user_id() AND status = 'active')

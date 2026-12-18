@@ -1,0 +1,26 @@
+# PowerSync Open Edition für Entwicklung und automatische Tests (ADR 0003 und 0018).
+# Im Betrieb läuft PowerSync Cloud in der EU; dort stehen dieselben Werte in der Instanz.
+# Alle Werte kommen aus Umgebungsvariablen, die mit PS_ beginnen müssen.
+replication:
+  connections:
+    - type: postgresql
+      uri: !env PS_SOURCE_URI
+      sslmode: disable
+
+storage:
+  type: postgresql
+  uri: !env PS_STORAGE_URI
+  sslmode: disable
+
+port: !env PS_PORT::number
+
+sync_config:
+  path: sync-config.yaml
+
+client_auth:
+  # Sync-Tokens stellt die eigene API aus (ADR 0002 und 0017); PowerSync prüft sie über deren JWKS.
+  jwks_uri: !env PS_JWKS_URI
+  audience:
+    - !env PS_AUDIENCE
+  # Nur für Entwicklung und Tests: Die API läuft dort auf localhost oder im Docker-Netz.
+  block_local_jwks: false

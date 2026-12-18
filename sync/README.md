@@ -1,13 +1,17 @@
 # Sync Streams
 
-Hier liegen ab Roadmap-Schritt 3 die Sync Streams für PowerSync. Sie sind versioniert und werden mit der App ausgerollt (ADR 0001, ADR 0003).
+Hier liegen die Sync Streams für PowerSync (ADR 0018). Sie sind versioniert und werden mit der App ausgerollt (ADR 0001, ADR 0003).
 
-Was dann gilt:
+- `sync-config.yaml` liest PowerSync zusammen mit `infra/powersync/service.yaml` aus demselben Verzeichnis.
+- Die Publikation und die Leserechte der Replikationsrolle stehen in `infra/powersync/source-setup.sql`, nicht in Flyway.
+- Eine neue verteilte Tabelle braucht einen Eintrag in der Migration, hier und in `source-setup.sql`. `packages/sync/test/sync-config.test.ts` prüft, dass alles zusammenpasst, mit dem Compiler der PowerSync-Version aus der CI (1.31.1, Compiler 0.45.3).
+
+Was gilt:
 
 - Jedes Gerät erhält nur Zeilen mit der eigenen `user_id` (ADR 0005).
 - Wie jede Tabelle synchronisiert wird, steht in `contracts/generated/sync-policies.properties`. Tabellen mit `local-only`, etwa der FSRS-Kartenzustand, werden nie verteilt. Tabellen mit `server-managed` wie `tombstones` und `device_sync_states` bleiben ebenfalls auf dem Server.
 - Das Sync-Token stellt die eigene API aus (`POST /v1/sync/token`, ADR 0002 und 0017): ES256 mit `kid`, standardmäßig 15 Minuten gültig, höchstens 60. `sub` ist die eigene Nutzer-ID; danach filtern die Sync Streams, und sie liefern nur Daten von Konten mit Status `active` (ADR 0017). PowerSync prüft das Token über `https://<api>/.well-known/jwks.json` und erwartet als `aud` die URL der Instanz (`SHINKA_SYNC_AUDIENCE`). Beim Abruf meldet die App ihre Geräte-ID und die Zahl wartender Uploads; die Antwort enthält die Serverzeit.
-- Vor der Anbindung werden Kosten und Lizenz von PowerSync geprüft und in ADR 0003 festgehalten.
+- Kosten und Lizenz von PowerSync stehen in ADR 0003, geprüft am 18. Dezember 2026.
 
 ## Feldweise Konfliktlösung (ADR 0011)
 
@@ -22,5 +26,7 @@ Was dann gilt:
 - Löschungen erreichen die Geräte über die Replica Identity der Tabellen. Zeitpunkte kommen als ISO-Text an.
 - Eine gelöschte Zeile hinterlässt auf dem Server einen Löschvermerk. Ein späteres PUT oder PATCH darauf ergibt `IGNORED_DELETED`.
 - Rückgängig machen geht nur über `POST /v1/sync/restore`, nicht über die Upload-Queue.
-- Antwortet die API mit `409`, ist das Gerät abgemeldet oder nach 180 Tagen ohne Kontakt abgelaufen. Die App sichert noch nicht übertragene Änderungen im Rettungspaket, löscht die übrigen lokalen Daten, meldet sich mit neuer Geräte-ID an und lädt alles neu (ADR 0012, ADR 0015). Alte Uploads der vorherigen Gerätegeneration lehnt der Server ab.
-- Antwortet die API mit `403` und dem Typ `/probleme/konto-gesperrt`, liegt eine Löschanfrage vor; mit `401` und `/probleme/anmeldung-unbekannt` gibt es das Konto nicht mehr. In beiden Fällen meldet sich die App ab.
+- Antwortet die API mit `409`, ist das Gerät abgemeldet oder nach 180 Tagen ohne Kontakt abgelaufen.
+  - Vorgesehen (ADR 0012, ADR 0015): Die App sichert noch nicht übertragene Änderungen im Rettungspaket, löscht die übrigen lokalen Daten, meldet sich mit neuer Geräte-ID an und lädt alles neu. Alte Uploads der vorherigen Gerätegeneration lehnt der Server ab.
+  - Stand von Teil 1: Die Upload-Queue bleibt stehen, und die Testansicht meldet das Problem. Das Rettungspaket und den Neuabgleich bringt Teil 2.
+- Antwortet die API mit `403` und dem Typ `/probleme/konto-gesperrt`, liegt eine Löschanfrage vor; mit `401` und `/probleme/anmeldung-unbekannt` gibt es das Konto nicht mehr. In beiden Fällen meldet sich die App ab und löscht die lokale Datenbank.

@@ -1,6 +1,6 @@
 # Technische Bestandsaufnahme
 
-- Stand: 8. Dezember 2026, ergänzt am 11., 13. und 15. Dezember 2026 (Abschnitte 13 bis 17), Branch `schritt-1-bestandsaufnahme`
+- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15. und 18. Dezember 2026 (Abschnitte 13 bis 18). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`
 - Grundlage: der Code in diesem Repository und die tatsächlich ausgeführten Prüfungen, nicht die Beschreibungen im Konzept
 
 ## 1. Was es gibt
@@ -389,3 +389,74 @@ Erst in der CI erfolgreich waren also der Maven-Build mit den echten Spring-Abh�
 ### Hinweis aus dem Build
 
 Maven meldet zwei Warnungen: Die Metadaten zweier Repositories, die Flyway-Abhängigkeiten angeben (`flyway-community-db-support` bei GitHub Packages und ein Feed von Redgate), antworten mit `401`. Der Build bekommt trotzdem alles, was er braucht, und das Ergebnis ändert sich dadurch nicht. Geändert wurde deshalb nichts.
+
+## 18. Roadmap-Schritt 3, Teil 1: PowerSync im Web und zwei Geräte ohne Netz
+
+Freigegeben am 18. Dezember 2026, zusammen mit dem Auftrag, die Anwendung selbstständig zu testen und das Ergebnis als Video zu zeigen. Die Entscheidungen stehen in ADR 0018. Hasan hat sie am 19. Dezember 2026 als E15 freigegeben, zusammen mit der Aufteilung von Schritt 3 in zwei Teile. Kosten und Lizenz von PowerSync stehen in ADR 0003.
+
+### Umgesetzt
+
+| Bereich | Inhalt |
+| --- | --- |
+| Sync Streams | `sync/sync-config.yaml`: ein Stream für die acht verteilten Tabellen, nur eigene Zeilen und nur bei aktivem Konto |
+| Quelldatenbank | `infra/powersync/source-setup.sql` mit Publikation und Leserechten, `infra/powersync/service.yaml` |
+| Paket `@shinka/sync` | Lokales Schema, Spalten und Umwandlung, Schreiben mit Feldstempeln, Upload, Sync-Tokens, hybride Uhr; eigene Architekturregel |
+| App | Lokale Datenbank im Browser (wa-sqlite im Worker), eine Datei je Konto, Testansicht `/sync` |
+| API | CORS für die Herkünfte aus `SHINKA_WEB_ORIGINS` |
+| Test-Anmeldedienst | `infra/test-login/server.mjs`, nur für Entwicklung und CI |
+| Test mit zwei Geräten | `e2e/two-devices.mjs` mit Video, CI-Job `e2e` |
+
+### Tests und wo sie gelaufen sind
+
+| Prüfung | Lokal | GitHub-CI |
+| --- | --- | --- |
+| `pnpm verify`: 521 Tests, darunter 27 für `@shinka/sync`, 14 Architekturregeln, 18 Proben | Grün | Grün |
+| Sync-Konfiguration mit dem Compiler von PowerSync | Grün | Grün |
+| Sync Streams gegen laufendes PowerSync: das eigene Konto erhält seine Zeilen, ein fremdes nichts, nach einer Löschanfrage verschwinden die Daten | Von Hand geprüft, einmalig | Nur mittelbar über den Kontowechsel im Test mit zwei Geräten |
+| `CorsTest` (3 Tests): erlaubte Herkunft, fremde Herkunft abgewiesen, Antwort ohne Token mit CORS-Kopfzeile | Nicht ausgeführt, nur gegen nachgebildete Schnittstellen übersetzt | Grün |
+| Übrige Spring-Tests, zusammen 161 Testfälle | Nicht ausgeführt | Grün, keiner übersprungen |
+| Test mit zwei Geräten | Grün gegen eine vorläufige Nachbildung der API (Node, nicht im Repository), PowerSync 1.31.1 aus npm und PostgreSQL 16 | Grün gegen die echte API (das JAR aus dem Backend-Job), PostgreSQL 17 und PowerSync 1.31.1 als Docker-Image |
+
+Den echten Maven-Build gibt es hier weiterhin nicht, weil Maven Central gesperrt ist. Die Artefakte der CI, darunter das Video des Laufs gegen die echte API, lassen sich hier ebenfalls nicht herunterladen. Ihr Speicher ist gesperrt. Deshalb melden die Jobs ihre Ergebnisse zusätzlich als Hinweise am Lauf. Diese Hinweise sind über die API lesbar.
+
+### Die acht Schritte des Tests
+
+1. Beide Geräte melden sich mit demselben Testkonto an.
+2. A legt eine Quest an, sie erscheint auf B.
+3. A verliert das Netz.
+4. A legt ohne Netz eine Quest an und ändert einen Titel; B hakt dieselbe Quest ab.
+5. A ist wieder online: Titel von A und Status von B bleiben beide erhalten.
+6. Gleicher Titel, zuerst B ohne Netz, dann A: A gewinnt, obwohl B zuletzt hochlädt.
+7. Gleicher Titel, zuerst A, dann B ohne Netz: B gewinnt, weil seine Änderung die spätere ist.
+8. B meldet sich ab und mit einem anderen Konto an und sieht nichts; A behält seine Quests.
+
+### Lücken, die dabei gefunden und geschlossen wurden
+
+- **Konflikttest ohne Aussagekraft.** Der Konfliktschritt der ersten Fassung hätte einen Server nicht erkannt, der nach der Reihenfolge der Uploads entscheidet statt nach Feldstempeln. Seit Schritt 6 kommt die ältere Änderung zuletzt an und darf trotzdem nicht gewinnen.
+- **Gemeinsamer Verbindungspool im Testaufbau.** Die Netze der beiden Geräte teilten sich einen Pool. Schaltete der Test B ab, riss das auch Verbindungen von A ab. Jetzt hat jedes Gerät seinen eigenen Pool.
+- **Docker-Image.** PowerSync 1.32.1 gibt es auf Docker Hub nur als `1.32.1-next`, der erste CI-Lauf brach deshalb ab. Jetzt gilt überall 1.31.1, das neueste stabile Image, mit dem passenden Compiler 0.45.3.
+- **Node 22.** Der Compiler der Sync-Regeln nutzt `using`, das Node 22 nicht ausführt. Vitest übersetzt das Paket deshalb für Node 22. Das Projekt bleibt bei Node 22 (ADR 0009). Nur der lokal aus npm gestartete PowerSync-Dienst läuft mit Node 24.
+- **Sichere Herkunft.** Im Browser gibt es `crypto.randomUUID` nur unter HTTPS oder `localhost`, deshalb läuft die Web-App im Test unter `localhost`.
+
+### Bestehende Tests, die angepasst wurden
+
+Keine Prüfung wurde entfernt oder abgeschwächt. Die gemeinsame Testbasis der Spring-Tests setzt zusätzlich eine erlaubte Herkunft für `CorsTest`. Die Selbstprobe der Architekturregeln hat zwei Proben mehr, für die neue Regel.
+
+### Aussagekraft
+
+Die Fehler wurden lokal in die Umgebung eingebaut, nicht in den Code. Beide hat der Test erkannt:
+
+| Eingebauter Fehler | Ergebnis |
+| --- | --- |
+| Die Nachbildung der API übernimmt jede Änderung in der Reihenfolge der Ankunft und beachtet die Feldstempel nicht | Erkannt in Schritt 6 |
+| Der Stream für `quests` hat keinen Kontofilter | Erkannt in Schritt 5: Gerät A zeigte Quests anderer Konten aus früheren Läufen |
+
+Die Feldstempel der echten API sichern weiterhin ihre eigenen Tests aus Schritt 2 ab.
+
+### Bewusste Grenzen von Teil 1
+
+- Nur Web. iOS, Android und die Verschlüsselung mit SQLCipher folgen in Teil 2.
+- Anmeldung über den Test-Anmeldedienst statt Supabase.
+- PowerSync als selbst betriebene Open Edition statt Cloud.
+- Das Abmelden der Testansicht löscht die lokale Datenbank samt Upload-Queue und die Sitzung. Die Geräte-ID bleibt, das Gerät wird beim Server nicht abgemeldet, und ein Rettungspaket bei 409 gibt es noch nicht. Den vollständigen Ablauf nach ADR 0012 bringt Teil 2.
+- Das Video aus der Arbeitsumgebung zeigt den Lauf gegen die Nachbildung der API. Das Video gegen die echte API liegt im Artefakt `e2e-zwei-geraete` des CI-Laufs.

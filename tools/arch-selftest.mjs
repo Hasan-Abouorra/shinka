@@ -51,6 +51,14 @@ const PROBES = [
     files: { 'packages/srs/src/__arch_probe__.ts': "export { rhythmStreak } from '../../core/src/rhythm';\n" },
   },
   {
+    rule: 'sync-nur-mit-kern-und-powersync',
+    files: { 'packages/sync/src/__arch_probe__.ts': "export { View } from 'react-native';\n" },
+  },
+  {
+    rule: 'sync-nur-mit-kern-und-powersync',
+    files: { 'packages/sync/src/__arch_probe__.ts': "export { rhythmStreak } from '../../core/src/rhythm';\n" },
+  },
+  {
     rule: 'designsystem-ohne-fachschemas',
     files: { 'packages/ui/src/__arch_probe__.ts': "export type { LensId } from '@shinka/lenses';\n" },
   },

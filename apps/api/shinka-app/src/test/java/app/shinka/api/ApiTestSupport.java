@@ -70,6 +70,8 @@ public abstract class ApiTestSupport {
     protected static final String ISSUER = "https://auth.test.invalid/auth/v1";
     protected static final String SYNC_AUDIENCE = "https://powersync.test.invalid";
     protected static final String SYNC_ISSUER = "https://api.test.invalid";
+    /** Herkunft der Web-App, die die API im Browser aufrufen darf (ADR 0018). */
+    protected static final String WEB_ORIGIN = "https://app.test.invalid";
     protected static final ECKey AUTH_KEY = generateKey("auth-test");
     protected static final ECKey SYNC_KEY = generateKey("sync-test");
     protected static final FakeIdentityProvider PROVIDER = new FakeIdentityProvider();
@@ -104,6 +106,7 @@ public abstract class ApiTestSupport {
         registry.add("shinka.sync.issuer", () -> SYNC_ISSUER);
         registry.add("shinka.sync.signing-key", SYNC_KEY::toJSONString);
         registry.add("shinka.maintenance.cron", () -> "-");
+        registry.add("shinka.web.allowed-origins", () -> WEB_ORIGIN);
     }
 
     /** Ersetzt nur den Anmeldedienst; alles andere ist die echte Anwendung. */
@@ -254,6 +257,11 @@ public abstract class ApiTestSupport {
                     + ", Antwort: " + body);
             return this;
         }
+    }
+
+    /** Adresse des laufenden Servers für Tests, die Anfragen selbst bauen. */
+    protected String baseUrl() {
+        return "http://127.0.0.1:" + port;
     }
 
     protected Response get(String path, String token) {

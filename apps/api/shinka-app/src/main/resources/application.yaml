@@ -40,6 +40,9 @@ shinka:
     # Gelöscht wird direkt nach der Anfrage, ohne Frist und Widerruf (ADR 0017). Die Wartungsaufgabe
     # wiederholt gescheiterte Löschungen, je Lauf höchstens so viele.
     purge-batch-size: 50
+  web:
+    # Herkünfte der Web-App, durch Kommas getrennt, etwa https://app.example.org (ADR 0018).
+    allowed-origins: ${SHINKA_WEB_ORIGINS:}
   maintenance:
     # Spring-Cron mit Sekunden, in UTC; "-" schaltet die Wartungsaufgaben ab.
     cron: ${SHINKA_MAINTENANCE_CRON:0 */15 * * * *}

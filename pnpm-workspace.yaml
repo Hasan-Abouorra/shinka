@@ -2,6 +2,7 @@ packages:
   - apps/app
   - packages/*
   - contracts
+  - e2e
 
 # Abhängigkeiten, deren Installationsskripte laufen dürfen.
 onlyBuiltDependencies:
