@@ -4,6 +4,10 @@ name: Anmelden, Verschlüsselung prüfen und eine Quest anlegen
 ---
 - launchApp:
     clearState: true
+# Erst wenn die Startseite steht, hört die App auf Links; ein früherer Link geht beim Start verloren.
+- extendedWaitUntil:
+    visible: SHINKA
+    timeout: 90000
 - openLink: shinka://sync
 - extendedWaitUntil:
     visible:
