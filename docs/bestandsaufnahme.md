@@ -1,6 +1,6 @@
 # Technische Bestandsaufnahme
 
-- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18. und 19. Dezember 2026 (Abschnitte 13 bis 20). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2` und Abschnitt 20 auf `schritt-4-teil-1`
+- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18. und 19. Dezember 2026 (Abschnitte 13 bis 21). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1` und Abschnitt 21 auf `schritt-4-teil-2`
 - Grundlage: der Code in diesem Repository und die tatsächlich ausgeführten Prüfungen, nicht die Beschreibungen im Konzept
 
 ## 1. Was es gibt
@@ -604,5 +604,71 @@ Für den Emulator-Ablauf gibt es keine Probe mit eingebautem Fehler, weil er hie
 - Sprach-Quests sind bis Schritt 6 allgemeine Quests.
 - Das Vokabular der Typerkennung ist ein Feld: Lernen zwei Geräte ohne Netz gleichzeitig, gewinnt das spätere ganz.
 - Im Web lädt die App beim ersten Besuch 7,2 MB Schrift und zeigt bis dahin nur den Hintergrund.
+- iOS wird weiterhin nicht gebaut.
+- Die lokalen Browser-Tests laufen gegen die Nachbildung der API, die in der CI gegen die echte.
+
+## 21. Roadmap-Schritt 4, Teil 2: Board, Desktop-Ansicht und Befehlspalette
+
+Begonnen am 19. Dezember 2026. Hasan hat drei Fragen entschieden: Karten im Browser ziehen und den Status überall in den Details wählen; „Fertig“ ist Abhaken; „Fertig“ zeigt die letzten sieben Tage. Sie stehen mit den übrigen Festlegungen in ADR 0021. Pull Request #5 bringt Teil 2.
+
+### Umgesetzt
+
+| Bereich | Inhalt |
+| --- | --- |
+| Datenbank | Migration V2 mit den Status `active` und `review`, SQL-Prüfung `db/tests/v2_board.sql` |
+| Board | Umschalter „Liste“ und „Board“, vier Spalten, wiederkehrende Quests nur in der Liste, „Fertig“ mit sieben Tagen, Ziehen mit der Maus, Status in den Details als Stufen, Aktiv und Review in der Liste |
+| Desktop und Tablet | Seitenleiste bzw. schmale Leiste statt Tabs, Liste oder Board neben den Details, Tagesfortschritt, Tastenkürzel J, K, X und Escape |
+| Befehlspalette | Strg+K bzw. ⌘K, Anlegen mit Typerkennung samt Vorschlägen und Lernen, Suche nach Quests, Befehle für Ansichten |
+| Lenses | Status des Boards und `moveQuest`: „Fertig“ hakt ab, aus „Fertig“ heraus öffnet wieder |
+| Tests | Browser-Test `e2e/board.mjs` mit Desktop und Smartphone, Board im Android-Ablauf mit Prüfung in PostgreSQL, Vitest für Board, Tagesfortschritt, Palette und Navigation |
+
+### Tests und wo sie gelaufen sind
+
+| Prüfung | Lokal | GitHub-CI |
+| --- | --- | --- |
+| `pnpm verify`: 36 Testdateien mit 617 Tests, darunter 32 für die App und 279 für die Lenses; 14 Architekturregeln, 18 Proben | Grün | Ausstehend |
+| Datenbank: V1 und V2 mit den vier SQL-Prüfungen | Grün gegen PostgreSQL 16; `v2_board.sql` schlägt ohne V2 an | Ausstehend |
+| Board, Desktop und Befehlspalette, 9 Schritte | Grün gegen die Nachbildung der API | Ausstehend |
+| Die vier Browser-Tests aus den Schritten 3 und 4 | Grün gegen die Nachbildung der API | Ausstehend |
+| Android im Emulator mit dem Board | Nicht ausgeführt: Hier gibt es kein Android SDK | Ausstehend |
+| CI-Workflow und Skript für den Emulator | actionlint und shellcheck ohne Befund | Ausstehend |
+| iOS | Nicht gebaut | Nicht gebaut |
+
+### Lücken, die dabei gefunden und geschlossen wurden
+
+- **Klick nach dem Ziehen.** Im Browser folgte auf das Loslassen ein Klick, der die Details öffnete. Das Board wurde schmaler, und die nächste Spalte lag hinter den Details. Gefunden hat das der neue Browser-Test; jetzt ignoriert das Board diesen Klick.
+- **Breiten im Browser.** `flex: 0` mit fester Breite ergab in React Native Web eine Basis von 0 %, und die Liste der geteilten Ansicht war unsichtbar. `maxWidth: undefined` hob die Begrenzung der Seite nicht auf, und das Board blieb 720 Pixel schmal. Gefunden über Bildschirmfotos.
+- **Wechsel der Details.** Beim Wechsel der Quest zeigten die Details kurz „Diese Quest gibt es nicht mehr“, bis die Abfrage antwortete. Jetzt warten sie auf ihr Ergebnis (`useRowsState`).
+- **Doppeltes Abhaken im Tagesfortschritt.** Ein erneutes Abhaken desselben Termins liegt lokal doppelt vor, bis der Server es verwirft. Der Tagesfortschritt zählt jeden fachlichen Schlüssel einmal; der Fall steht im Vitest-Test.
+
+Für Teil 2 wurden zwei Stücke herausgelöst, ohne ihr Verhalten zu ändern: Die Details sind eine Komponente für den eigenen Screen und die geteilte Ansicht. Das Lernen aus Korrekturen liegt in `apps/app/src/quests/learn.ts`, damit Schnellerfassung und Befehlspalette gleich lernen.
+
+### Bestehende Tests, die angepasst wurden
+
+Keine Prüfung wurde entfernt oder abgeschwächt.
+
+- `e2e/harness.mjs` und `e2e/recorder.mjs` können einem Gerät eine eigene Fenstergröße geben. Ohne Angabe bleiben es Smartphones wie bisher.
+- `e2e/android/quest-erfassen-und-abhaken.yaml` öffnet zusätzlich das Board, und `e2e/android/run.sh` prüft danach den Status. Die bisherigen Schritte und Prüfungen sind unverändert.
+- `packages/lenses/test/quests.test.ts` hat sechs neue Fälle; die bisherigen 18 sind unverändert.
+- In den Details ersetzen bei einmaligen Quests die Stufen die Knöpfe „Erledigt“ und „Wieder öffnen“. Kein Test nutzte sie; wiederkehrende Quests behalten „Erledigt“.
+
+### Aussagekraft
+
+Die Fehler wurden lokal eingebaut, jeweils gegen einen eigenen Bau des Browser-Tests; danach wurde der Code wiederhergestellt. Den Fehler in der Datenbank setzte eine Prüfung wie in V1, danach wieder V2. Alle vier hat der Test erkannt:
+
+| Eingebauter Fehler | Ergebnis |
+| --- | --- |
+| „Fertig“ ändert nur den Status, ohne Ereignis | Erkannt in Schritt 6: B zeigte keine XP für Fitness |
+| Der Klick nach dem Ziehen öffnet wieder die Details | Erkannt in Schritt 6: Die Spalte „Fertig“ war nicht erreichbar |
+| X hakt nicht ab | Erkannt in Schritt 8: Der Bug blieb im Backlog |
+| Der Server kennt die Status aus V2 nicht | Erkannt in Schritt 4: B zeigte die Karte nicht unter Aktiv |
+
+### Bewusste Grenzen von Teil 2
+
+- Ziehen gibt es nur mit Maus im Browser; auf Touch-Geräten ändert man den Status in den Details.
+- Innerhalb einer Spalte sortiert das Board selbst; eine eigene Reihenfolge der Karten gibt es nicht.
+- Die Taste F für Fokus und die Wochenplanung per Drag-and-drop aus dem Konzept fehlen; sie kommen mit Fokus-Sessions und Planung.
+- Home bleibt auf dem Desktop einspaltig; das Raster mit Widgets kommt später.
+- Die Befehlspalette gibt es nur im Browser.
 - iOS wird weiterhin nicht gebaut.
 - Die lokalen Browser-Tests laufen gegen die Nachbildung der API, die in der CI gegen die echte.

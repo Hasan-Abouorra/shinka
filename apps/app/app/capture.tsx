@@ -1,20 +1,13 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import {
-  captureQuest,
-  learnFromCorrection,
-  LENSES,
-  questDraft,
-  type CaptureResult,
-  type LensId,
-  type QuestDraft,
-} from '@shinka/lenses';
+import { captureQuest, LENSES, questDraft, type CaptureResult, type LensId, type QuestDraft } from '@shinka/lenses';
 import { useAccount } from '../src/account/account';
-import { saveVocabulary, todayIn, useProfile, type Profile } from '../src/account/profile';
+import { todayIn, useProfile } from '../src/account/profile';
 import { messageOf } from '../src/account/text';
 import { LENS_VIEWS, lensViewOf } from '../src/lens-views';
 import { createQuest } from '../src/quests/actions';
+import { learnCorrection } from '../src/quests/learn';
 import { dayLabel, priorityLabel, recurrenceLabel } from '../src/quests/labels';
 import type { SyncClient } from '../src/sync/sync-client';
 import { Icon } from '../src/ui/icons';
@@ -82,7 +75,7 @@ function Capture({ client }: { client: SyncClient }) {
     try {
       await createQuest(client.writer, draft, profile.timeZone);
       if (chosen !== null) {
-        await learn(client, profile, text, today, chosen);
+        await learnCorrection(client, profile, text, today, chosen);
       }
       setCreated(draft);
       setText('');
@@ -177,18 +170,6 @@ function Capture({ client }: { client: SyncClient }) {
       </View>
     </View>
   );
-}
-
-/** Lernt aus der Korrektur: Wörter der Eingabe zeigen künftig auf den gewählten Bereich. */
-async function learn(client: SyncClient, profile: Profile, input: string, today: string, lens: LensId): Promise<void> {
-  const detected = captureQuest(input, { today, vocabulary: profile.vocabulary });
-  if (detected.lens === lens && detected.decision === 'switch') {
-    return;
-  }
-  const vocabulary = learnFromCorrection(profile.vocabulary, input, lens);
-  if (JSON.stringify(vocabulary) !== JSON.stringify(profile.vocabulary)) {
-    await saveVocabulary(client, profile, vocabulary);
-  }
 }
 
 function Detection({

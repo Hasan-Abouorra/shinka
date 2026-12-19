@@ -3,6 +3,7 @@
 # Quest an und lädt sie hoch. Von außen prüft das Skript, dass die Datei auf dem Gerät nicht als
 # SQLite lesbar ist und die Quest beim Server ankommt. Danach erfasst die App eine Quest über die
 # Schnellerfassung und hakt sie ab (ADR 0020); Quest und XP-Ereignis müssen beim Server ankommen.
+# Auf dem Board setzt sie eine Quest in den Details auf Aktiv; der Server muss den Status aus V2 haben.
 # Ein zweites Gerät lädt über die API eine Quest hoch, die auf dem Android-Gerät erscheint. Nach dem Abmelden liegt keine Datenbankdatei und kein
 # Wert der App mehr auf dem Gerät. Erwartet APK, LOGS und das Maestro-Programm im PATH.
 set -Eeuo pipefail
@@ -70,6 +71,17 @@ if [ "$completed" != "1" ]; then
   exit 1
 fi
 report "Schnellerfassung und Abhaken auf Android: Quest erledigt, XP-Ereignis liegt in PostgreSQL"
+active=""
+for _ in $(seq 1 30); do
+  active=$(docker exec postgres psql -U shinka -d shinka -tAc "SELECT status FROM quests WHERE title = 'Quest von Android'")
+  [ "$active" = "active" ] && break
+  sleep 2
+done
+if [ "$active" != "active" ]; then
+  echo "::error::Status Aktiv vom Board auf Android fehlt beim Server ($active)"
+  exit 1
+fi
+report "Board auf Android: Status Aktiv aus den Details liegt in PostgreSQL"
 
 before=$(adb shell "cat $DATA/shared_prefs/*.xml 2>/dev/null" | tr -d '\r' | grep -c 'shinka\.' || true)
 if [ "$before" = "0" ]; then

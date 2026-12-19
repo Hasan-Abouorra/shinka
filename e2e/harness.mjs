@@ -183,8 +183,10 @@ export async function api(device, method, path) {
  * Führt ein Szenario mit zwei Geräten aus. Am Ende prüft ein eigener Schritt, dass kein Text, den
  * der Test eingetippt hat, in den Konsolen der Browser auftaucht (ADR 0012, Punkt 6).
  *
- * @param {{ name: string, title: string, intro: string, steps: number, video: string, path?: string }} options
+ * @param {{ name: string, title: string, intro: string, steps: number, video: string, path?: string,
+ *   viewports?: { a?: { width: number, height: number }, b?: { width: number, height: number } } }} options
  *   `path` öffnet statt der Sync-Testansicht eine andere Seite der App, etwa `/` für die Screens aus Schritt 4.
+ *   `viewports` gibt einem Gerät eine andere Fenstergröße, etwa einen Desktop; sonst ein Smartphone.
  * @param {(context: { a: Device, b: Device, devices: Device[], step: Function, setOnline: Function }) => Promise<void>} scenario
  */
 export async function runScenario(options, scenario) {
@@ -195,7 +197,8 @@ export async function runScenario(options, scenario) {
     executablePath: process.env.E2E_CHROME || undefined,
     args: ['--disable-component-update', '--disable-background-networking', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : [])],
   });
-  const recorder = video === '' ? null : await Recorder.start(browser);
+  const viewports = { a: options.viewports?.a ?? DEVICE_VIEWPORT, b: options.viewports?.b ?? DEVICE_VIEWPORT };
+  const recorder = video === '' ? null : await Recorder.start(browser, viewports);
   const devices = [];
   const typed = new Set();
   const consoleLog = [];
@@ -220,7 +223,7 @@ export async function runScenario(options, scenario) {
   try {
     for (const id of ['a', 'b']) {
       const network = new DeviceNetwork(`Gerät ${id.toUpperCase()}`);
-      const context = await browser.newContext({ viewport: DEVICE_VIEWPORT, proxy: { server: await network.start() }, acceptDownloads: true });
+      const context = await browser.newContext({ viewport: viewports[id], proxy: { server: await network.start() }, acceptDownloads: true });
       const page = await context.newPage();
       const record = (source) => (message) => consoleLog.push(`${new Date().toISOString()} [${id}${source}] ${message.type()} ${message.text()}`);
       page.on('pageerror', (error) => console.error(`[${id}] ${error.message}`));

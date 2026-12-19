@@ -217,3 +217,42 @@ export function completeQuest(quest: CompletableQuest, context: CompletionContex
       : dueOf(nextDay, null, context.timeZone);
   return { event, changes: dueToColumns(next) };
 }
+
+/**
+ * Status einer Quest (E17, V2): Backlog ist `open`, Aktiv `active`, Review `review`, Fertig `done`.
+ * Archivierte Quests stehen weder in der Liste noch auf dem Board.
+ */
+export const QUEST_STATUSES = ['open', 'active', 'review', 'done', 'archived'] as const;
+export type QuestStatus = (typeof QUEST_STATUSES)[number];
+
+/** Spalten des Boards in ihrer Reihenfolge. */
+export const BOARD_STATUSES = ['open', 'active', 'review', 'done'] as const;
+export type BoardStatus = (typeof BOARD_STATUSES)[number];
+
+export function isBoardStatus(value: string): value is BoardStatus {
+  return (BOARD_STATUSES as readonly string[]).includes(value);
+}
+
+/** Was die App aus einer Zeile von `quests` zum Verschieben braucht. */
+export interface MovableQuest extends CompletableQuest {
+  readonly status: string;
+}
+
+/** Ergebnis eines Verschiebens: beim Abhaken mit Ereignis, sonst nur der neue Status. */
+export type Move = Completion | { readonly event: null; readonly changes: { readonly status: BoardStatus } };
+
+/**
+ * Verschiebt eine Quest auf dem Board (ADR 0021). „Fertig“ ist Abhaken, mit demselben Ereignis wie
+ * das Häkchen in der Liste. Aus „Fertig“ heraus öffnet die Quest wieder, in der Zielspalte; das
+ * Ereignis bleibt, und erneutes Abhaken zählt wegen des fachlichen Schlüssels nicht doppelt.
+ * Ohne Änderung oder bei archivierten Quests gibt es nichts zu tun.
+ */
+export function moveQuest(quest: MovableQuest, target: BoardStatus, context: CompletionContext): Move | null {
+  if (quest.status === target || quest.status === 'archived') {
+    return null;
+  }
+  if (target === 'done') {
+    return completeQuest(quest, context);
+  }
+  return { event: null, changes: { status: target } };
+}

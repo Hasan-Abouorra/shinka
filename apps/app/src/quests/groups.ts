@@ -26,11 +26,15 @@ export interface QuestGroup {
 /** Alle Bereiche oder eine Lens. */
 export type LensFilter = 'all' | LensId;
 
+export function isRecurring(quest: Pick<QuestRow, 'recurrence_rule'>): boolean {
+  return quest.recurrence_rule !== null && quest.recurrence_rule !== '';
+}
+
 export function groupOf(quest: QuestRow, today: string): GroupId {
   if (quest.status === 'done') {
     return 'done';
   }
-  if (quest.recurrence_rule !== null && quest.recurrence_rule !== '') {
+  if (isRecurring(quest)) {
     return 'recurring';
   }
   if (quest.due_on === null) {
@@ -47,7 +51,7 @@ export function groupOf(quest: QuestRow, today: string): GroupId {
 }
 
 /** Offene Quests nach Termin, dann Uhrzeit, Priorität und Titel; erledigte zuletzt geänderte zuerst. */
-function compare(a: QuestRow, b: QuestRow): number {
+export function compareQuests(a: QuestRow, b: QuestRow): number {
   if (a.status === 'done' && b.status === 'done') {
     return (b.updated_at ?? '').localeCompare(a.updated_at ?? '');
   }
@@ -64,6 +68,6 @@ export function groupQuests(quests: readonly QuestRow[], today: string, filter: 
   return GROUPS.map(({ id, title }) => ({
     id,
     title,
-    quests: visible.filter((quest) => groupOf(quest, today) === id).sort(compare),
+    quests: visible.filter((quest) => groupOf(quest, today) === id).sort(compareQuests),
   })).filter((group) => group.quests.length > 0);
 }

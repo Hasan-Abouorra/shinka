@@ -164,6 +164,9 @@ jobs:
       - name: Quest-Liste und Schnellerfassung testen und aufnehmen
         if: ${{ !cancelled() }}
         run: E2E_CHROME="$(command -v google-chrome)" node e2e/quests.mjs 2>&1 | tee "$LOGS/e2e-quests.log"
+      - name: Board, Desktop und Befehlspalette testen und aufnehmen
+        if: ${{ !cancelled() }}
+        run: E2E_CHROME="$(command -v google-chrome)" node e2e/board.mjs 2>&1 | tee "$LOGS/e2e-board.log"
       - name: Protokolle der Dienste sichern
         if: always()
         run: |
@@ -171,7 +174,7 @@ jobs:
           docker logs postgres > "$LOGS/postgres.log" 2>&1 || true
       - name: Fehler als Hinweise zeigen
         if: failure()
-        run: node e2e/report-failure.mjs "$LOGS" e2e/out/zwei-geraete-konsole.log e2e/out/abmelden-konsole.log e2e/out/e-mail-anmeldung-konsole.log e2e/out/quests-konsole.log
+        run: node e2e/report-failure.mjs "$LOGS" e2e/out/zwei-geraete-konsole.log e2e/out/abmelden-konsole.log e2e/out/e-mail-anmeldung-konsole.log e2e/out/quests-konsole.log e2e/out/board-konsole.log
       - name: Video, Bericht und Protokolle bereitstellen
         if: always()
         uses: actions/upload-artifact@v7

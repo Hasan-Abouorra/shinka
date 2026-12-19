@@ -2,7 +2,7 @@
 
 Personal Productivity Universe: eine adaptive To-do- und Productivity-App für iOS, Android und Web. Produktkonzept, Architektur und Freigaben stehen im [Konzeptdokument](https://claude.ai/artifact/Wr3uVYXp1Vzz7TfKX9h7Tb), die Architekturentscheidungen in [docs/adr](docs/adr).
 
-Dieser Stand umfasst das Fundament für das MVP (Projektstruktur, Domänenkern mit Typerkennung und Wiederholungsplanung, Verträge, Datenbankschema, Architekturtests), Roadmap-Schritt 2 (die API mit Konten, Anmeldung, Geräten, Upload, Export und Kontolöschung) und Roadmap-Schritt 3. Teil 1 bringt die Synchronisierung über PowerSync im Web, geprüft mit zwei Geräten ohne Netz (ADR 0018). Teil 2 bringt das Abmelden nach ADR 0012 mit Rettungspaket, iOS und Android mit SQLCipher und die Anmeldung per E-Mail-Code über Supabase (ADR 0019). Von Roadmap-Schritt 4 ist Teil 1 umgesetzt: die ersten Screens mit Quest-Liste, Schnellerfassung mit Typerkennung, Details und Abhaken mit XP (ADR 0020). Board und Desktop-Ansicht folgen mit Teil 2. Was davon tatsächlich läuft, was nur ein Gerüst ist und welche Risiken offen sind, steht in der [technischen Bestandsaufnahme](docs/bestandsaufnahme.md).
+Dieser Stand umfasst das Fundament für das MVP (Projektstruktur, Domänenkern mit Typerkennung und Wiederholungsplanung, Verträge, Datenbankschema, Architekturtests), Roadmap-Schritt 2 (die API mit Konten, Anmeldung, Geräten, Upload, Export und Kontolöschung) und Roadmap-Schritt 3. Teil 1 bringt die Synchronisierung über PowerSync im Web, geprüft mit zwei Geräten ohne Netz (ADR 0018). Teil 2 bringt das Abmelden nach ADR 0012 mit Rettungspaket, iOS und Android mit SQLCipher und die Anmeldung per E-Mail-Code über Supabase (ADR 0019). Von Roadmap-Schritt 4 ist Teil 1 umgesetzt: die ersten Screens mit Quest-Liste, Schnellerfassung mit Typerkennung, Details und Abhaken mit XP (ADR 0020). Teil 2 bringt das Board mit den Status aus Migration V2, die Desktop-Ansicht mit Seitenleiste und Liste neben den Details, Tastenkürzel und die Befehlspalette (ADR 0021). Was davon tatsächlich läuft, was nur ein Gerüst ist und welche Risiken offen sind, steht in der [technischen Bestandsaufnahme](docs/bestandsaufnahme.md).
 
 ## Aufbau
 
@@ -43,16 +43,18 @@ Dieser Stand umfasst das Fundament für das MVP (Projektstruktur, Domänenkern m
 | `mvn -f apps/api/pom.xml verify` | Backend bauen und testen, einschließlich Schema-Parität und ArchUnit |
 | `docker compose -f infra/docker-compose.yml up -d` | Lokale PostgreSQL mit logischer Replikation starten |
 | `pnpm --filter @shinka/app exec expo run:android` | Entwicklungsbau auf Android; Expo Go reicht wegen SQLCipher nicht mehr (für iOS: `run:ios` auf einem Mac) |
-| `node e2e/two-devices.mjs`, `node e2e/sign-out.mjs`, `node e2e/email-sign-in.mjs`, `node e2e/quests.mjs` | Browser-Tests gegen laufende Dienste; Video und Bericht nach `e2e/out/` |
+| `node e2e/two-devices.mjs`, `node e2e/sign-out.mjs`, `node e2e/email-sign-in.mjs`, `node e2e/quests.mjs`, `node e2e/board.mjs` | Browser-Tests gegen laufende Dienste; Video und Bericht nach `e2e/out/` |
 
 Migration und Datenbankprüfungen lokal:
 
 ```sh
 export PGHOST=localhost PGUSER=shinka PGPASSWORD=shinka-local PGDATABASE=shinka
 psql -v ON_ERROR_STOP=1 -f db/migrations/V1__initial_schema.sql
+psql -v ON_ERROR_STOP=1 -f db/migrations/V2__quest_status_board.sql
 psql -v ON_ERROR_STOP=1 -f db/tests/v1_invariants.sql
 psql -v ON_ERROR_STOP=1 -f db/tests/v1_sync.sql
 psql -v ON_ERROR_STOP=1 -f db/tests/v1_accounts.sql
+psql -v ON_ERROR_STOP=1 -f db/tests/v2_board.sql
 ```
 
 Die Prüfungen laufen in einer Transaktion und hinterlassen keine Daten.
