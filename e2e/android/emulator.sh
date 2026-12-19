@@ -93,3 +93,7 @@ for setting in window_animation_scale transition_animation_scale animator_durati
   adb shell settings put global "$setting" 0
 done
 notice "Android $API hochgefahren nach $(( $(date +%s) - start )) s"
+# Spätere Schritte des Jobs brauchen adb im Suchpfad.
+if [ -n "${GITHUB_PATH:-}" ]; then
+  echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+fi
