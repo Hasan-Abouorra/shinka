@@ -626,12 +626,14 @@ Begonnen am 19. Dezember 2026. Hasan hat drei Fragen entschieden: Karten im Brow
 
 | Prüfung | Lokal | GitHub-CI |
 | --- | --- | --- |
-| `pnpm verify`: 36 Testdateien mit 617 Tests, darunter 32 für die App und 279 für die Lenses; 14 Architekturregeln, 18 Proben | Grün | Ausstehend |
-| Datenbank: V1 und V2 mit den vier SQL-Prüfungen | Grün gegen PostgreSQL 16; `v2_board.sql` schlägt ohne V2 an | Ausstehend |
-| Board, Desktop und Befehlspalette, 9 Schritte | Grün gegen die Nachbildung der API | Ausstehend |
-| Die vier Browser-Tests aus den Schritten 3 und 4 | Grün gegen die Nachbildung der API | Ausstehend |
-| Android im Emulator mit dem Board | Nicht ausgeführt: Hier gibt es kein Android SDK | Ausstehend |
-| CI-Workflow und Skript für den Emulator | actionlint und shellcheck ohne Befund | Ausstehend |
+| `pnpm verify`: 36 Testdateien mit 617 Tests, darunter 32 für die App und 279 für die Lenses; 14 Architekturregeln, 18 Proben | Grün | Grün, 617 Tests |
+| Datenbank: V1 und V2 mit den vier SQL-Prüfungen | Grün gegen PostgreSQL 16; `v2_board.sql` schlägt ohne V2 an | Grün gegen PostgreSQL 17 |
+| Backend: Domäne 91, Datenbankzugriff 31, Spring-Anwendung 161 Testfälle (unverändert), Flyway mit V2 | Nicht ausgeführt | Grün, keiner übersprungen |
+| Board, Desktop und Befehlspalette, 9 Schritte | Grün gegen die Nachbildung der API | Grün gegen die echte API mit V2 |
+| Die vier Browser-Tests aus den Schritten 3 und 4 | Grün gegen die Nachbildung der API | Grün gegen die echte API |
+| Android-Bau | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün: SQLCipher nachgewiesen, APK 44 MB |
+| Android im Emulator mit dem Board | Nicht ausgeführt | Grün: Status „Aktiv“ aus den Details liegt in PostgreSQL; die bisherigen Prüfungen ebenfalls grün |
+| CI-Workflow und Skript für den Emulator | actionlint und shellcheck ohne Befund | Alle sechs Jobs grün |
 | iOS | Nicht gebaut | Nicht gebaut |
 
 ### Lücken, die dabei gefunden und geschlossen wurden
