@@ -4,11 +4,34 @@
 # SQLite lesbar ist und die Quest beim Server ankommt. Ein zweites Gerät lädt über die API eine Quest
 # hoch, die auf dem Android-Gerät erscheint. Nach dem Abmelden liegt keine Datenbankdatei und kein
 # Wert der App mehr auf dem Gerät. Erwartet APK, LOGS und das Maestro-Programm im PATH.
-set -euo pipefail
+set -Eeuo pipefail
 ACCOUNT="android-$(date +%s)"
 DATA=/data/data/app.shinka
 mkdir -p "$LOGS"
 report() { echo "::notice title=Android im Emulator::$1"; }
+
+# Scheitert ein Befehl, hält das Skript fest, was die App gerade zeigt und meldet. Die CI zeigt
+# android-fehler.txt als Hinweis, weil ihre Protokolle nicht überall lesbar sind.
+diagnose() {
+  {
+    echo "--- Logcat: JavaScript, React Native und Abstürze"
+    timeout 20 adb logcat -d -v brief ReactNativeJS:V ReactNative:W AndroidRuntime:E '*:S' 2>&1 | tail -40
+    echo "--- Text auf dem Bildschirm"
+    if timeout 20 adb shell uiautomator dump /sdcard/bildschirm.xml > /dev/null 2>&1 &&
+      timeout 20 adb pull /sdcard/bildschirm.xml "$LOGS/bildschirm.xml" > /dev/null 2>&1; then
+      grep -o 'text="[^"]*"' "$LOGS/bildschirm.xml" | sed 's/^text="//; s/"$//' | grep -v '^$' | head -40 || true
+    fi
+    echo "--- Maestro"
+    grep -ho '<failure[^>]*' "$LOGS"/maestro-*.xml 2> /dev/null | head -3 || true
+  } > "$LOGS/android-fehler.txt" 2>&1
+}
+on_error() {
+  local status=$?
+  echo "::error title=Android-Test::Gescheitert in Zeile $1: $2"
+  diagnose
+  exit "$status"
+}
+trap 'on_error "$LINENO" "$BASH_COMMAND"' ERR
 # Maestro läuft mit Java 17 aus dem Runner; Java 25 ist für die API da.
 maestro() { JAVA_HOME="${JAVA_HOME_17_X64:-${JAVA_HOME:-}}" command maestro "$@"; }
 
