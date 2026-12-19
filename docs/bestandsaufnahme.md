@@ -558,11 +558,13 @@ Begonnen am 19. Dezember 2026. Vor dem Start hat Hasan vier Fragen entschieden: 
 
 | Prüfung | Lokal | GitHub-CI |
 | --- | --- | --- |
-| `pnpm verify`: 35 Testdateien mit 591 Tests, darunter 12 für die App, 81 für den Kern und 273 für die Lenses; 14 Architekturregeln, 18 Proben | Grün | Ausstehend |
-| Quest-Liste und Schnellerfassung, 9 Schritte | Grün gegen die Nachbildung der API | Ausstehend |
-| Die drei Browser-Tests aus Schritt 3 (9, 9 und 5 Schritte) | Grün gegen die Nachbildung der API | Ausstehend |
-| Android im Emulator mit dem neuen Ablauf | Nicht ausgeführt: Hier gibt es kein Android SDK | Ausstehend |
-| CI-Workflow und Skript für den Emulator | actionlint und shellcheck ohne Befund | Ausstehend |
+| `pnpm verify`: 35 Testdateien mit 591 Tests, darunter 12 für die App, 81 für den Kern und 273 für die Lenses; 14 Architekturregeln, 18 Proben | Grün | Grün, 591 Tests |
+| Backend: Domäne 91, Datenbankzugriff 31, Spring-Anwendung 161 Testfälle (unverändert) | Nicht ausgeführt | Grün, keiner übersprungen |
+| Quest-Liste und Schnellerfassung, 9 Schritte | Grün gegen die Nachbildung der API | Grün gegen die echte API |
+| Die drei Browser-Tests aus Schritt 3 (9, 9 und 5 Schritte) | Grün gegen die Nachbildung der API | Grün gegen die echte API |
+| Android-Bau | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün: SQLCipher nachgewiesen, APK 44 MB statt 38 MB, vor allem durch die vier Schriftschnitte |
+| Android im Emulator mit dem neuen Ablauf | Nicht ausgeführt | Grün: Quest über die Schnellerfassung erfasst und abgehakt, erledigte Quest und XP-Ereignis in PostgreSQL; die bisherigen Prüfungen ebenfalls grün |
+| CI-Workflow und Skript für den Emulator | actionlint und shellcheck ohne Befund | Alle sechs Jobs grün |
 | iOS | Nicht gebaut | Nicht gebaut |
 
 ### Lücken, die dabei gefunden und geschlossen wurden
