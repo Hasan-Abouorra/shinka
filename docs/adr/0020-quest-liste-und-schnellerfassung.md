@@ -1,6 +1,6 @@
 # 0020 Schritt 4: Quest-Liste, Schnellerfassung und Abhaken (Teil 1), Board und Desktop (Teil 2)
 
-- Status: festgelegt am 19. Dezember 2026 für Roadmap-Schritt 4. Teil 1 ist in Pull Request #4 umgesetzt. Die Punkte 1 bis 4 hat Hasan am 19. Dezember 2026 entschieden. Die übrigen Punkte folgen dem Konzept und dem Prototyp; sie gelten, sobald Hasan dieses ADR freigibt. Keine Entscheidung hier ändert eine freigegebene.
+- Status: festgelegt am 19. Dezember 2026 für Roadmap-Schritt 4. Teil 1 ist in Pull Request #4 umgesetzt. Die Punkte 1 bis 4 hat Hasan am 19. Dezember 2026 entschieden; die übrigen folgen dem Konzept und dem Prototyp. Am selben Tag hat Hasan dieses ADR als E17 freigegeben. Keine Entscheidung hier ändert eine freigegebene.
 - Grundlage: E12 (ADR 0014), E11 (ADR 0013), E9 (ADR 0011), E16 (ADR 0019); ADR 0005 und 0008; Konzept, Abschnitte Typerkennung, Datenmodell und Roadmap; interaktiver Prototyp
 
 ## Kontext

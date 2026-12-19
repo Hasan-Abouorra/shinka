@@ -537,7 +537,7 @@ Der Emulator-Test prüft von außen, was er erwartet, und bricht ab, wenn es vor
 
 ## 20. Roadmap-Schritt 4, Teil 1: Quest-Liste, Schnellerfassung und Abhaken
 
-Begonnen am 19. Dezember 2026. Vor dem Start hat Hasan vier Fragen entschieden: Status für das Board, Aufteilung in zwei Teile, Sprach-Quests als allgemeine Quests bis Schritt 6 und den Aufwand für XP aus der geplanten Dauer. Sie stehen mit den übrigen Festlegungen in ADR 0020. Pull Request #4 bringt Teil 1; Board und Desktop-Ansicht folgen mit Teil 2.
+Begonnen am 19. Dezember 2026. Vor dem Start hat Hasan vier Fragen entschieden: Status für das Board, Aufteilung in zwei Teile, Sprach-Quests als allgemeine Quests bis Schritt 6 und den Aufwand für XP aus der geplanten Dauer. Sie stehen mit den übrigen Festlegungen in ADR 0020, das Hasan am selben Tag als E17 freigegeben hat. Pull Request #4 bringt Teil 1; Board und Desktop-Ansicht folgen mit Teil 2.
 
 ### Umgesetzt
 
