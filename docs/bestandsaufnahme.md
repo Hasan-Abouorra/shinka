@@ -463,7 +463,7 @@ Die Feldstempel der echten API sichern weiterhin ihre eigenen Tests aus Schritt 
 
 ## 19. Roadmap-Schritt 3, Teil 2: Abmelden, iOS und Android mit SQLCipher, Anmeldung per E-Mail-Code
 
-Freigegeben am 19. Dezember 2026. Hasan hat die Entscheidungen innerhalb des Konzepts Claude überlassen; sie stehen in ADR 0019. Pull Request #3 bringt Teil 2 in vier Abschnitten:
+Freigegeben am 19. Dezember 2026. Hasan hat die Entscheidungen innerhalb des Konzepts Claude überlassen; sie stehen in ADR 0019, das er am selben Tag als E16 freigegeben hat. Pull Request #3 bringt Teil 2 in vier Abschnitten:
 
 - 2a: Abmelden, Kontowechsel und Rettungspaket nach ADR 0012
 - 2b: iOS und Android mit SQLCipher, Android-Bau und Emulator-Test in der CI

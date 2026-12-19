@@ -1,6 +1,6 @@
 # 0019 Schritt 3, Teil 2: Abmelden nach ADR 0012, iOS und Android mit SQLCipher, Anmeldung per E-Mail-Code
 
-- Status: festgelegt am 19. Dezember 2026 in Roadmap-Schritt 3, Teil 2, umgesetzt in Pull Request #3. Hasan hat Teil 2 am 19. Dezember 2026 freigegeben und die Entscheidungen innerhalb des Konzepts Claude überlassen. Keine Entscheidung hier ändert eine freigegebene; die Umsetzung von SQLCipher folgt einem neuen Paketnamen (Punkt 9).
+- Status: festgelegt am 19. Dezember 2026 in Roadmap-Schritt 3, Teil 2, umgesetzt in Pull Request #3. Hasan hat Teil 2 am 19. Dezember 2026 freigegeben und die Entscheidungen innerhalb des Konzepts Claude überlassen; am selben Tag hat er dieses ADR als E16 freigegeben. Keine Entscheidung hier ändert eine freigegebene; die Umsetzung von SQLCipher folgt einem neuen Paketnamen (Punkt 9).
 - Grundlage: E2, E7, E10, E13, E15; ADR 0012, 0015, 0017 und 0018
 
 ## Kontext

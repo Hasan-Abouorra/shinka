@@ -122,6 +122,6 @@ Die Synchronisierung braucht fünf Dienste: PostgreSQL mit logischer Replikation
 
 ## Nächste Schritte
 
-Roadmap-Schritt 2 ist abgeschlossen und mit Pull Request #1 in `main`. Schritt 3, Teil 1 ist mit Pull Request #2 in `main`: Synchronisierung über PowerSync im Web, geprüft mit zwei Geräten ohne Netz (ADR 0018, freigegeben als E15). Teil 2 steht in Pull Request #3: Abmelden nach ADR 0012 mit Rettungspaket, iOS und Android mit SQLCipher und die Anmeldung per E-Mail-Code (ADR 0019). Details stehen in der [Bestandsaufnahme](docs/bestandsaufnahme.md), Abschnitt 19.
+Roadmap-Schritt 2 ist abgeschlossen und mit Pull Request #1 in `main`. Schritt 3, Teil 1 ist mit Pull Request #2 in `main`: Synchronisierung über PowerSync im Web, geprüft mit zwei Geräten ohne Netz (ADR 0018, freigegeben als E15). Teil 2 ist mit Pull Request #3 in `main`: Abmelden nach ADR 0012 mit Rettungspaket, iOS und Android mit SQLCipher und die Anmeldung per E-Mail-Code (ADR 0019, freigegeben als E16). Details stehen in der [Bestandsaufnahme](docs/bestandsaufnahme.md), Abschnitt 19.
 
 Für den Betrieb fehlt noch, was Hasans Konten braucht: das Supabase-Projekt und PowerSync Cloud in der EU ([Anleitung](docs/betrieb/cloud-einrichtung.md)) sowie die Entwicklerkonten bei Apple und Google. Offen ist auch, wo PostgreSQL und die API laufen. Schritt 4 bringt die Quest-Liste und das Board.
