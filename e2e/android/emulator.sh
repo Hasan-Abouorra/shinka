@@ -41,7 +41,7 @@ disk.dataPartition.size=4096M
 hw.keyboard=yes
 EOF
 
-notice "$(emulator -version 2>/dev/null | head -1); $(emulator -accel-check 2>&1 | grep -v '^accel' | tr '\n' ' ' | cut -c1-160); $(nproc) Kerne, $(free -g | awk '/Mem/ {print $2}') GB Speicher"
+notice "$(emulator -version 2>&1 | grep -m1 -i 'emulator version'); $(emulator -accel-check 2>&1 | grep -m1 -i 'kvm'); $(nproc) Kerne, $(free -g | awk '/Mem/ {print $2}') GB Speicher"
 
 nohup emulator -avd shinka -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim \
   -camera-back none -camera-front none > "$LOGS/emulator.log" 2>&1 < /dev/null &
