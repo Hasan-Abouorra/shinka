@@ -292,66 +292,6 @@ jobs:
           path: /tmp/e2e-logs/
           retention-days: 14
 
-  android-e2e-schnell:
-    name: Vorläufig, Emulator-Test mit der APK des letzten Laufs
-    permissions:
-      contents: read
-      actions: read
-    needs: [java]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    env:
-      DB_PASSWORD: shinka-e2e
-      TEST_LOGIN_SECRET: sb_secret_nur_fuer_den_e2e_test
-      LOGS: /tmp/e2e-logs
-      POWERSYNC_IMAGE: journeyapps/powersync-service:1.31.1
-      APK: build/android/app-release.apk
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
-        with:
-          node-version-file: .nvmrc
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: 25
-      - uses: actions/download-artifact@v8
-        with:
-          name: shinka-api
-          path: build/api
-      - uses: actions/download-artifact@v8
-        with:
-          name: shinka-android
-          path: build/android
-          run-id: 50431341757
-          github-token: ${{ github.token }}
-      - name: Dienste starten, PostgreSQL, Test-Anmeldung, API und PowerSync
-        run: bash e2e/ci-services.sh
-      - name: Maestro installieren
-        run: |
-          curl -fsSL https://get.maestro.mobile.dev | bash
-          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
-      - name: Emulator mit Android 11 starten
-        run: bash e2e/android/emulator.sh 30 900
-      - name: App im Emulator prüfen
-        run: bash e2e/android/run.sh
-      - name: Protokolle sichern
-        if: always()
-        run: |
-          docker logs powersync > "$LOGS/powersync.log" 2>&1 || true
-          cp -r ~/.maestro/tests "$LOGS/maestro" 2>/dev/null || true
-          timeout 30 adb logcat -d > "$LOGS/logcat.txt" 2>&1 || true
-      - name: Fehler als Hinweise zeigen
-        if: failure()
-        run: node e2e/report-failure.mjs "$LOGS/emulator-diagnose.txt" "$LOGS/emulator.log" "$LOGS/api.log" "$LOGS/powersync.log" "$LOGS/test-login.log" "$LOGS/android-fehler.txt"
-      - name: Protokolle bereitstellen
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: android-e2e-schnell
-          path: /tmp/e2e-logs/
-          retention-days: 14
-
   database:
     name: Migrationen und Zusagen der Datenbank
     runs-on: ubuntu-24.04

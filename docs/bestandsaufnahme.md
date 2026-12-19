@@ -460,3 +460,77 @@ Die Feldstempel der echten API sichern weiterhin ihre eigenen Tests aus Schritt 
 - PowerSync als selbst betriebene Open Edition statt Cloud.
 - Das Abmelden der Testansicht löscht die lokale Datenbank samt Upload-Queue und die Sitzung. Die Geräte-ID bleibt, das Gerät wird beim Server nicht abgemeldet, und ein Rettungspaket bei 409 gibt es noch nicht. Den vollständigen Ablauf nach ADR 0012 bringt Teil 2.
 - Das Video aus der Arbeitsumgebung zeigt den Lauf gegen die Nachbildung der API. Das Video gegen die echte API liegt im Artefakt `e2e-zwei-geraete` des CI-Laufs.
+
+## 19. Roadmap-Schritt 3, Teil 2: Abmelden, iOS und Android mit SQLCipher, Anmeldung per E-Mail-Code
+
+Freigegeben am 19. Dezember 2026. Hasan hat die Entscheidungen innerhalb des Konzepts Claude überlassen; sie stehen in ADR 0019. Pull Request #3 bringt Teil 2 in vier Abschnitten:
+
+- 2a: Abmelden, Kontowechsel und Rettungspaket nach ADR 0012
+- 2b: iOS und Android mit SQLCipher, Android-Bau und Emulator-Test in der CI
+- 2c: Anmeldung per E-Mail-Code über Supabase Auth
+- 2d: Anleitung für Supabase und PowerSync Cloud in der EU (`docs/betrieb/cloud-einrichtung.md`)
+
+### Umgesetzt
+
+| Bereich | Inhalt |
+| --- | --- |
+| Löschen nach ADR 0012 | `@shinka/sync`: ein Adapter je Eintrag in `LOCAL_DATA` für Web und iOS/Android, Vermerk `shinka.wipe-pending` mit Fortsetzen beim Start, Schutz vor gemischten Konten |
+| Abmelden | Vorher hochladen oder als Datei sichern, dann das Gerät beim Server abmelden und die Sitzung beim Anmeldedienst beenden |
+| Rettungspaket | Bei 409 sichert die App Ungesendetes, löscht alles andere und bietet das Paket nach der nächsten Anmeldung desselben Kontos an |
+| iOS und Android | `@powersync/react-native` mit op-sqlite und SQLCipher, Schlüssel im Schlüsselbund bzw. Keystore, größere Werte in mit AES-GCM verschlüsselten Dateien, keine Android-Sicherungen, Kennung `app.shinka` |
+| Anmeldung | E-Mail-Code über `@supabase/auth-js`, Fehlermeldungen auf Deutsch; der Test-Anmeldedienst bildet die Endpunkte für die Tests nach |
+| Testansicht `/sync` | Abmelden mit Rückfrage, Angebot des Rettungspakets, Anzeige der Verschlüsselung, Anmeldung per E-Mail-Code |
+| Tests | Browser-Tests `e2e/sign-out.mjs` und `e2e/email-sign-in.mjs` mit gemeinsamem Testaufbau `e2e/harness.mjs`, Emulator-Test in `e2e/android/`, CI-Jobs `android` und `android-e2e` |
+
+### Tests und wo sie gelaufen sind
+
+| Prüfung | Lokal | GitHub-CI |
+| --- | --- | --- |
+| `pnpm verify`: 32 Testdateien mit 550 Tests, darunter 53 für `@shinka/sync` und 3 für die App; 14 Architekturregeln, 18 Proben | Grün | Grün |
+| Backend: Domäne 91, Datenbankzugriff 31, Spring-Anwendung 161 Testfälle | Domäne und Datenbankzugriff ohne Maven, Spring nicht | Grün, keiner übersprungen |
+| Test mit zwei Geräten, 9 Schritte | Grün gegen die Nachbildung der API | Grün gegen die echte API |
+| Abmelden und Rettungspaket, 9 Schritte | Grün gegen die Nachbildung der API | Grün gegen die echte API |
+| Anmeldung per E-Mail-Code, 5 Schritte | Grün gegen die Nachbildung der API | Grün gegen die echte API; in beiden Fällen mit der Nachbildung von Supabase Auth im Test-Anmeldedienst |
+| Android-Bau mit SQLCipher | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün: SQLCipher in `libop-sqlite.so` nachgewiesen, APK 38 MB |
+| Android im Emulator mit Android 11 | Nicht ausgeführt | Grün: Anmeldung, SQLCipher laut App aktiv, Datei auf dem Gerät nicht als SQLite lesbar, Quest beim Server, Quest eines zweiten Geräts angekommen, nach dem Abmelden keine Datenbankdatei und keiner der vorher 4 Werte der App |
+| iOS | Nicht gebaut | Nicht gebaut |
+
+Die Browser-Tests prüfen am Ende jeweils, dass kein eingetippter Text in den Konsolen der Browser steht. Diese Prüfung ist jeweils der letzte Schritt; die Zahlen oben zählen sie mit.
+
+### Lücken, die dabei gefunden und geschlossen wurden
+
+- **Gesperrtes Löschen im Browser.** Die Worker von PowerSync halten die Datenbank im IndexedDB offen, solange die Seite läuft. Das Löschen wartete deshalb bis zum Zeitlimit, und die Datei blieb. Jetzt lädt die App die Seite neu, und das Fortsetzen beim Start löscht den Rest (ADR 0019, Punkt 3).
+- **Gesperrte Knöpfe.** Playwright erkannte `aria-disabled` an den Knöpfen von React Native Web nicht als gesperrt. Jetzt tragen sie `role="button"`.
+- **Fehlercodes des Anmeldedienstes.** `@supabase/auth-js` liest den Fehlercode nur, wenn die Antwort die Kopfzeile `x-supabase-api-version` trägt. Dem Test-Anmeldedienst fehlte sie, und die App zeigte bei einem falschen Code die allgemeine statt der passenden Meldung. Jetzt schickt er sie mit.
+- **Wackelnder Backend-Test.** Zweimal scheiterte der Backend-Job ohne Änderung am Backend. Seit er gescheiterte Tests als Hinweise meldet (`tools/report-test-failures.py`), ist der Grund bekannt. Der Test zum Abbruch eines Löschlaufs aus Abschnitt 16 schloss die Verbindung des ersten Laufs und löschte sofort erneut. Das Schließen beim Client wartet aber nicht darauf, dass PostgreSQL Transaktion und Sperre beendet. Kam der zweite Versuch zu früh, sah er das Konto noch gesperrt. Im Betrieb kommt der nächste Versuch erst mit dem nächsten Wartungslauf; der Fehler lag nur im Test. Der TypeScript-Job meldet jetzt auch die Zahl seiner Tests.
+- **Link beim Start.** Der Emulator-Test öffnete den Link zur Testansicht, während die App noch startete. Der Link ging verloren, und die App blieb auf der Startseite. Jetzt wartet der Test, bis die Startseite steht. Ob auch ein Nutzer betroffen sein kann, dessen Link genau während des Starts ankommt, ist nicht geprüft.
+- **Emulator.** Über die fertige Action `ReactiveCircus/android-emulator-runner` fuhr der Emulator in zwei Läufen nicht hoch, weder mit Android 14 noch mit Android 11; die Action wartete jeweils 20 Minuten. Jetzt startet ihn `e2e/android/emulator.sh` selbst und schreibt bei einem Fehlstart auf, woran es liegen kann. So zeigte sich der Grund: Neben den Diensten und ihren Docker-Images blieben 6,8 GB frei, der Emulator verlangte 7,4 GB für seine Datenpartition und beendete sich sofort. Dass auch die Action daran scheiterte, ist wahrscheinlich, aber nicht belegt. Jetzt räumt das Skript große, unnötige Werkzeuge des Runners ab, und die Datenpartition ist 2 statt 4 GB groß.
+
+### Bestehende Tests, die angepasst wurden
+
+Keine Prüfung wurde entfernt oder abgeschwächt.
+
+- Der Test mit zwei Geräten nutzt jetzt den gemeinsamen Testaufbau. Seine acht Schritte sind dieselben, dazu kommt die Prüfung der Konsolen. Beim Kontowechsel in Schritt 8 läuft jetzt das vollständige Abmelden.
+- `api.test.ts` und `writer.test.ts` haben neue Fälle; die bisherigen sind unverändert.
+- `PostgresAccountDeletionTest.loeschtNieInZweiLaeufenZugleichUndGibtDieLoeschungBeimAbbruchFrei` wartet nach dem Abbruch, bis die Sitzung des ersten Laufs aus `pg_stat_activity` verschwunden ist. Erst dann sind Transaktion und Sperre sicher beendet. Danach prüft er wie bisher mit einem einzigen Versuch, dass die Löschung nicht verloren geht. Neu prüft er, dass PostgreSQL die Sitzung innerhalb von fünf Sekunden beendet. Lokal lief der Test danach 300-mal hintereinander grün; den Fehler selbst gab es lokal auch unter Last nicht.
+
+### Aussagekraft
+
+Die Fehler wurden lokal in die Web-App eingebaut. Gegen jeden Bau lief der passende Browser-Test, danach wurde der Code wiederhergestellt. Alle drei Fehler hat der Test erkannt:
+
+| Eingebauter Fehler | Ergebnis |
+| --- | --- |
+| Das Abmelden löscht die Datenbank im IndexedDB nicht | Erkannt in Schritt 4 des Tests zum Abmelden: Die Datei des Kontos lag noch im Browser |
+| Bei 409 speichert die App kein Rettungspaket | Erkannt in Schritt 7 des Tests zum Abmelden: Das Paket fehlte |
+| Beim Abmelden endet die Sitzung beim Anmeldedienst nicht | Erkannt in Schritt 3 des Tests zur Anmeldung per E-Mail-Code |
+
+Der Emulator-Test prüft von außen, was er erwartet, und bricht ab, wenn es vor dem Abmelden gar keine Werte der App gibt. Eine Probe mit eingebautem Fehler gibt es für ihn nicht, weil er hier nicht läuft.
+
+### Bewusste Grenzen von Teil 2
+
+- iOS wird nicht gebaut. Abgesichert ist es nur über die Typprüfung und den Code, den es mit Android teilt.
+- Kein echter Supabase-Auth-Server: Die Tests laufen gegen die Nachbildung im Test-Anmeldedienst. Eine Prüfung gegen Supabase folgt, sobald das Projekt besteht.
+- Anmeldung mit Apple und Google fehlt noch; sie braucht die Entwicklerkonten.
+- Die Tests nutzen PowerSync weiterhin als selbst betriebene Open Edition. Für die Cloud gibt es die Anleitung.
+- Wo PostgreSQL und die API im Betrieb laufen, ist offen.
+- Die Videos aus der Arbeitsumgebung zeigen die Läufe gegen die Nachbildung der API. Die Videos gegen die echte API liegen im Artefakt `e2e-zwei-geraete` des CI-Laufs.

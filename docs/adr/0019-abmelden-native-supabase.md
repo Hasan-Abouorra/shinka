@@ -58,7 +58,7 @@ Quest-Liste und Board gehören laut Roadmap zu Schritt 4. Bis dahin bleibt die T
 
 ### Prüfung in der CI
 
-19. **Android in der CI.** Ein Job baut die Android-App für den Emulator (x86_64) und prüft, dass SQLCipher eingebaut ist. Ein weiterer Job startet die echten Dienste und die App im Emulator. Mit Maestro meldet sie sich an, legt eine Quest an und lädt sie hoch. Von außen prüft der Job:
+19. **Android in der CI.** Ein Job baut die Android-App für den Emulator (x86_64) und prüft, dass SQLCipher eingebaut ist. Ein weiterer Job startet die echten Dienste, einen Emulator mit Android 11 (`e2e/android/emulator.sh`) und darin die App. Mit Maestro meldet sie sich an, legt eine Quest an und lädt sie hoch. Von außen prüft der Job:
     - Die Datei ist nicht als SQLite lesbar.
     - Die Quest liegt in PostgreSQL.
     - Eine Quest eines zweiten Geräts erscheint auf dem Android-Gerät.

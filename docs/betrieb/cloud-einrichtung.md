@@ -6,8 +6,8 @@ Stand: 19. Dezember 2026. App und API sind vorbereitet (ADR 0019). Diese Schritt
 
 1. **Projekt anlegen.** Ein neues Projekt in der Region Frankfurt (EU) anlegen und den Auftragsverarbeitungsvertrag abschließen (E4).
 2. **Schlüssel zum Signieren.** Unter Authentication einen asymmetrischen Schlüssel (ES256) anlegen und aktivieren. Erst dann liefert `https://<projekt>.supabase.co/auth/v1/.well-known/jwks.json` einen Schlüssel. Die API prüft die Zugangstokens damit (ADR 0002).
-3. **Eigenen SMTP-Dienst eintragen.** Der eingebaute E-Mail-Versand ist nur zum Ausprobieren gedacht und stark begrenzt. Unter Authentication › Emails › SMTP einen Versanddienst in der EU eintragen; laut Brevo lassen sich die Vorlagen erst danach bearbeiten.
-4. **Code statt Link.** Die Vorlagen „Magic link“ und „Confirm sign up“ so ändern, dass sie den Code schicken, etwa `<h2>Dein Anmeldecode für SHINKA</h2><p>{{ .Token }}</p>`. Ohne `{{ .Token }}` kommt ein Link an, und die App kann nichts damit anfangen.
+3. **Eigenen SMTP-Dienst eintragen.** Der eingebaute Versand ist nur zum Ausprobieren gedacht: Er schickt höchstens zwei E-Mails pro Stunde und nur an Adressen aus dem Team des Projekts. Für alle anderen Nutzer unter Authentication bei den E-Mail-Einstellungen einen Versanddienst in der EU eintragen. Danach unter Rate Limits festlegen, wie viele E-Mails pro Stunde hinausgehen dürfen.
+4. **Code statt Link.** Die Vorlagen „Magic link“ und „Confirm sign up“ so ändern, dass sie den Code schicken, etwa `<h2>Dein Anmeldecode für SHINKA</h2><p>{{ .Token }}</p>`. Ohne `{{ .Token }}` kommt ein Link an, und die App kann nichts damit anfangen. Standardmäßig lässt sich ein Code höchstens alle 60 Sekunden anfordern und gilt eine Stunde.
 5. **Schlüssel für App und API.**
    - Den öffentlichen Schlüssel (`sb_publishable_…`) bekommt die App.
    - Den geheimen Schlüssel (`sb_secret_…`) bekommt nur die API.
@@ -64,5 +64,4 @@ Wegen SQLCipher und der anderen nativen Module reicht Expo Go nicht mehr. Es bra
 - [Supabase: Passwordless email sign-in](https://supabase.com/docs/guides/auth/auth-email-passwordless)
 - [Supabase: JWT Signing Keys](https://supabase.com/docs/guides/auth/signing-keys)
 - [Supabase: Send emails with custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp)
-- [Brevo: Connect Brevo SMTP to Supabase](https://developers.brevo.com/docs/supabase-smtp-integration)
 - [PowerSync: Supabase Auth](https://docs.powersync.com/configuration/auth/supabase-auth)
