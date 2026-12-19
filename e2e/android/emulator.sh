@@ -23,6 +23,16 @@ echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sud
 sudo udevadm control --reload-rules
 sudo udevadm trigger --name-match=kvm
 
+# Die Platte der Runner ist knapp, und ohne genug freien Platz beendet sich der Emulator sofort
+# ("Not enough space to create userdata partition"). Große Werkzeuge des Runner-Images, die dieser
+# Job nicht braucht, weichen deshalb.
+if [ "${GITHUB_ACTIONS:-}" = true ]; then
+  before=$(df -BG --output=avail / | tail -1 | tr -dc 0-9)
+  sudo rm -rf /usr/share/dotnet /usr/share/swift /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL "$SDK/ndk"
+  after=$(df -BG --output=avail / | tail -1 | tr -dc 0-9)
+  notice "Freier Platz auf der Platte: vorher ${before} GB, nachher ${after} GB"
+fi
+
 # Die Werkzeuge des SDK laufen mit Java 17 aus dem Runner, nicht mit Java 25 für die API.
 sdk_java="${JAVA_HOME_17_X64:-${JAVA_HOME:-}}"
 yes | JAVA_HOME="$sdk_java" sdkmanager --licenses > /dev/null 2>&1 || true
@@ -37,14 +47,14 @@ sed -i '/^hw\.ramSize=/d; /^hw\.cpu\.ncore=/d; /^disk\.dataPartition\.size=/d; /
 cat >> "$config" <<'EOF'
 hw.ramSize=3072
 hw.cpu.ncore=2
-disk.dataPartition.size=4096M
+disk.dataPartition.size=2048M
 hw.keyboard=yes
 EOF
 
 notice "$(emulator -version 2>&1 | grep -m1 -i 'emulator version'); $(emulator -accel-check 2>&1 | grep -m1 -i 'kvm'); $(nproc) Kerne, $(free -g | awk '/Mem/ {print $2}') GB Speicher"
 
 nohup emulator -avd shinka -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim \
-  -camera-back none -camera-front none > "$LOGS/emulator.log" 2>&1 < /dev/null &
+  -camera-back none -camera-front none -no-metrics > "$LOGS/emulator.log" 2>&1 < /dev/null &
 pid=$!
 
 diagnose() {
