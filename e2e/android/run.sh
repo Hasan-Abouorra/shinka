@@ -9,9 +9,12 @@ ACCOUNT="android-$(date +%s)"
 DATA=/data/data/app.shinka
 mkdir -p "$LOGS"
 report() { echo "::notice title=Android im Emulator::$1"; }
+# Maestro läuft mit Java 17 aus dem Runner; Java 25 ist für die API da.
+maestro() { JAVA_HOME="${JAVA_HOME_17_X64:-${JAVA_HOME:-}}" command maestro "$@"; }
 
 adb install -r "$APK"
 adb root >/dev/null && sleep 3
+adb wait-for-device
 
 maestro test -e ACCOUNT="$ACCOUNT" --format junit --output "$LOGS/maestro-1.xml" e2e/android/anmelden-und-anlegen.yaml
 
