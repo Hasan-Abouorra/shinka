@@ -1,6 +1,6 @@
 # Technische Bestandsaufnahme
 
-- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15. und 18. Dezember 2026 (Abschnitte 13 bis 18). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`
+- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18. und 19. Dezember 2026 (Abschnitte 13 bis 20). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2` und Abschnitt 20 auf `schritt-4-teil-1`
 - Grundlage: der Code in diesem Repository und die tatsächlich ausgeführten Prüfungen, nicht die Beschreibungen im Konzept
 
 ## 1. Was es gibt
@@ -534,3 +534,75 @@ Der Emulator-Test prüft von außen, was er erwartet, und bricht ab, wenn es vor
 - Die Tests nutzen PowerSync weiterhin als selbst betriebene Open Edition. Für die Cloud gibt es die Anleitung.
 - Wo PostgreSQL und die API im Betrieb laufen, ist offen.
 - Die Videos aus der Arbeitsumgebung zeigen die Läufe gegen die Nachbildung der API. Die Videos gegen die echte API liegen im Artefakt `e2e-zwei-geraete` des CI-Laufs.
+
+## 20. Roadmap-Schritt 4, Teil 1: Quest-Liste, Schnellerfassung und Abhaken
+
+Begonnen am 19. Dezember 2026. Vor dem Start hat Hasan vier Fragen entschieden: Status für das Board, Aufteilung in zwei Teile, Sprach-Quests als allgemeine Quests bis Schritt 6 und den Aufwand für XP aus der geplanten Dauer. Sie stehen mit den übrigen Festlegungen in ADR 0020, das Hasan am selben Tag als E17 freigegeben hat. Pull Request #4 bringt Teil 1; Board und Desktop-Ansicht folgen mit Teil 2.
+
+### Umgesetzt
+
+| Bereich | Inhalt |
+| --- | --- |
+| Screens | Tabs Home und Quests, Schnellerfassung als Sheet, Details einer Quest, eigene Anmeldeseite; die Testansicht `/sync` bleibt |
+| Konto | Ein Sync-Client für die ganze App (`AccountProvider`), aus der Testansicht herausgelöst, mit unverändertem Verhalten nach ADR 0019 |
+| Schnellerfassung | Typerkennung beim Tippen mit Sicherheit und Signalen, Wahl des Bereichs, Lernen aus Korrekturen im Profil, Sätze als `quest_items`, Hinweis bei Sprach-Quests |
+| Quest-Liste | Gruppen von Überfällig bis Erledigt, Filter nach Bereich, Abhaken mit Meldung, wiederkehrende Quests springen zum nächsten Termin |
+| Abhaken | Ereignis `quest.completed` mit fachlichem Schlüssel je Termin, XP nach geplanter Dauer, Wieder öffnen ohne doppelte XP |
+| Details | Titel, Termin und Wiederholung als Text, Priorität, Abhaken, Archivieren und Löschen nach Rückfrage; Sätze werden angezeigt |
+| Home | XP und Stufen je Wert aus den Ereignissen |
+| Kern und Lenses | Wiederholungsregeln (`packages/core/src/recurrence.ts`), Entwurf und Abhaken ohne UI (`packages/lenses/src/quests.ts`), „bis Freitag“ fällt aus dem Titel |
+| Gestaltung | M PLUS 1 in vier Stärken, Siegel in der Mincho-Schrift des Systems, Symbole mit `react-native-svg` |
+| Tests | Browser-Test `e2e/quests.mjs`, Emulator-Ablauf `e2e/android/quest-erfassen-und-abhaken.yaml` mit Prüfung in PostgreSQL |
+
+### Tests und wo sie gelaufen sind
+
+| Prüfung | Lokal | GitHub-CI |
+| --- | --- | --- |
+| `pnpm verify`: 35 Testdateien mit 591 Tests, darunter 12 für die App, 81 für den Kern und 273 für die Lenses; 14 Architekturregeln, 18 Proben | Grün | Grün, 591 Tests |
+| Backend: Domäne 91, Datenbankzugriff 31, Spring-Anwendung 161 Testfälle (unverändert) | Nicht ausgeführt | Grün, keiner übersprungen |
+| Quest-Liste und Schnellerfassung, 9 Schritte | Grün gegen die Nachbildung der API | Grün gegen die echte API |
+| Die drei Browser-Tests aus Schritt 3 (9, 9 und 5 Schritte) | Grün gegen die Nachbildung der API | Grün gegen die echte API |
+| Android-Bau | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün: SQLCipher nachgewiesen, APK 44 MB statt 38 MB, vor allem durch die vier Schriftschnitte |
+| Android im Emulator mit dem neuen Ablauf | Nicht ausgeführt | Grün: Quest über die Schnellerfassung erfasst und abgehakt, erledigte Quest und XP-Ereignis in PostgreSQL; die bisherigen Prüfungen ebenfalls grün |
+| CI-Workflow und Skript für den Emulator | actionlint und shellcheck ohne Befund | Alle sechs Jobs grün |
+| iOS | Nicht gebaut | Nicht gebaut |
+
+### Lücken, die dabei gefunden und geschlossen wurden
+
+- **„bis“ im Titel.** Aus „Winkler Kapitel 6 lesen bis Freitag“ machte die Typerkennung den Titel „Winkler Kapitel 6 lesen bis“. Jetzt fällt ein Verbindungswort vor dem Termin mit ihm weg. Der neue Fall steht im Test der Typerkennung; der feste Testsatz bleibt grün.
+- **Schrift.** Der Einstieg von `@expo-google-fonts/m-plus-1` bündelte alle neun Stärken, zusammen etwa 16 MB. Jetzt bindet die App vier Stärken einzeln ein.
+- **Eingabefelder auf schmalen Bildschirmen.** Im Browser behielten Eingabefelder ihre Standardbreite und schoben den Knopf daneben aus dem Bild, auf der Anmeldeseite und beim Termin in den Details. Gefunden haben das die Bildschirmfotos bei 390 Pixeln Breite und der neue Browser-Test.
+- **Beschriftung der Tabs.** Sie war abgeschnitten, weil die Leiste zu niedrig war; jetzt richtet sie sich nach dem Rand des Geräts.
+- **Termin ändern in der Nachbildung der API.** Der neue Browser-Test scheiterte lokal beim Ändern eines Termins: Die Nachbildung entschied je Feld statt je Feldgruppe. Nach dem ersten Feld der Gruppe galten die übrigen als veraltet, und PostgreSQL lehnte die halbe Änderung ab (`quests_due_shape`). Die echte API entscheidet je Gruppe (`FieldWrites`, geprüft durch `FieldMergeTest`). Der Fehler lag nur in der Nachbildung, die nicht im Repository liegt; sie ist korrigiert.
+
+### Bestehende Tests, die angepasst wurden
+
+Keine Prüfung wurde entfernt oder abgeschwächt.
+
+- `tools/arch-selftest.mjs`: Die Probe für die Regel `app-logik-ohne-routen` importiert jetzt `../app/sync` statt `../app/index`, weil die Startseite nach `app/(tabs)/` umgezogen ist. Die Regel schlägt weiter an.
+- `e2e/harness.mjs` kann ein Szenario auf einer anderen Seite als `/sync` beginnen. Ohne Angabe bleibt es bei `/sync`; die drei bisherigen Tests sind unverändert.
+- `packages/lenses/test/capture.test.ts` hat einen neuen Fall; die bisherigen 16 sind unverändert.
+- `e2e/android/run.sh` führt nach dem ersten Ablauf den neuen aus und prüft danach PostgreSQL. Die bisherigen Abläufe und Prüfungen sind unverändert.
+
+### Aussagekraft
+
+Die Fehler wurden lokal in die Web-App eingebaut. Gegen jeden Bau lief der neue Browser-Test, danach wurde der Code wiederhergestellt. Alle vier Fehler hat der Test erkannt:
+
+| Eingebauter Fehler | Ergebnis |
+| --- | --- |
+| Abhaken schreibt kein Ereignis | Erkannt in Schritt 6: Home zeigte keine XP |
+| Eine wiederkehrende Quest springt nicht weiter, sondern ist erledigt | Erkannt in Schritt 6: Die Meldung zum nächsten Termin fehlte |
+| Eine Sprach-Quest wird nicht als allgemeine angelegt | Erkannt in Schritt 3: Der Hinweis fehlte, und die Quest ließ sich nicht anlegen |
+| Eine Korrektur wird nicht gelernt | Erkannt in Schritt 4: „Rasen düngen“ blieb allgemein |
+
+Für den Emulator-Ablauf gibt es keine Probe mit eingebautem Fehler, weil er hier nicht läuft. Er prüft von außen, dass die erledigte Quest und das XP-Ereignis in PostgreSQL liegen.
+
+### Bewusste Grenzen von Teil 1
+
+- Board, Desktop-Ansicht und Befehlspalette fehlen; sie kommen mit Teil 2 und der Migration V2 für den Status.
+- Sätze lassen sich noch nicht einzeln abhaken; das kommt mit den Ansichten der Lenses in Schritt 5.
+- Sprach-Quests sind bis Schritt 6 allgemeine Quests.
+- Das Vokabular der Typerkennung ist ein Feld: Lernen zwei Geräte ohne Netz gleichzeitig, gewinnt das spätere ganz.
+- Im Web lädt die App beim ersten Besuch 7,2 MB Schrift und zeigt bis dahin nur den Hintergrund.
+- iOS wird weiterhin nicht gebaut.
+- Die lokalen Browser-Tests laufen gegen die Nachbildung der API, die in der CI gegen die echte.

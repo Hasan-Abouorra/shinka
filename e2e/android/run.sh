@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Android-Test im Emulator (ADR 0019): Die App meldet sich an, prüft ihre Verschlüsselung, legt eine
 # Quest an und lädt sie hoch. Von außen prüft das Skript, dass die Datei auf dem Gerät nicht als
-# SQLite lesbar ist und die Quest beim Server ankommt. Ein zweites Gerät lädt über die API eine Quest
-# hoch, die auf dem Android-Gerät erscheint. Nach dem Abmelden liegt keine Datenbankdatei und kein
+# SQLite lesbar ist und die Quest beim Server ankommt. Danach erfasst die App eine Quest über die
+# Schnellerfassung und hakt sie ab (ADR 0020); Quest und XP-Ereignis müssen beim Server ankommen.
+# Ein zweites Gerät lädt über die API eine Quest hoch, die auf dem Android-Gerät erscheint. Nach dem Abmelden liegt keine Datenbankdatei und kein
 # Wert der App mehr auf dem Gerät. Erwartet APK, LOGS und das Maestro-Programm im PATH.
 set -Eeuo pipefail
 ACCOUNT="android-$(date +%s)"
@@ -55,6 +56,20 @@ if [ "$arrived" != "1" ]; then
   exit 1
 fi
 report "Quest vom Android-Gerät liegt in PostgreSQL"
+
+maestro test --format junit --output "$LOGS/maestro-quests.xml" e2e/android/quest-erfassen-und-abhaken.yaml
+# Abhaken schreibt ein Ereignis und erledigt die Quest; beides lädt die App im Hintergrund hoch.
+completed=0
+for _ in $(seq 1 30); do
+  completed=$(docker exec postgres psql -U shinka -d shinka -tAc "SELECT count(*) FROM events e JOIN quests q ON q.id::text = e.payload->>'questId' WHERE q.title = 'Kniebeugen' AND q.status = 'done' AND e.type = 'quest.completed' AND e.payload->>'stat' = 'FIT'")
+  [ "$completed" = "1" ] && break
+  sleep 2
+done
+if [ "$completed" != "1" ]; then
+  echo "::error::Erledigte Quest oder XP-Ereignis vom Android-Gerät fehlen beim Server ($completed)"
+  exit 1
+fi
+report "Schnellerfassung und Abhaken auf Android: Quest erledigt, XP-Ereignis liegt in PostgreSQL"
 
 before=$(adb shell "cat $DATA/shared_prefs/*.xml 2>/dev/null" | tr -d '\r' | grep -c 'shinka\.' || true)
 if [ "$before" = "0" ]; then

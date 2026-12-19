@@ -6,5 +6,6 @@ export * from './rhythm';
 export * from './sync-policy';
 export * from './hlc';
 export * from './due';
+export * from './recurrence';
 export * from './log-safety';
 export * from './local-data';

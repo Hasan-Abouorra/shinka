@@ -1,0 +1,55 @@
+# Android, Schritt 4 (ADR 0020): Schnellerfassung mit Typerkennung, Quest-Liste und Abhaken auf dem
+# Gerät, mit den nativen Paketen für Schrift und Symbole. Danach zurück zur Sync-Testansicht, auf der
+# Teil 2 weiterläuft. Eingaben bleiben ohne Umlaute, weil Maestro sie unter Android nicht sicher tippt.
+appId: app.shinka
+name: Quest erfassen und abhaken
+---
+- openLink: shinka://quests
+- extendedWaitUntil:
+    visible:
+      id: capture-open
+    timeout: 60000
+- tapOn:
+    id: capture-open
+- extendedWaitUntil:
+    visible:
+      id: capture-input
+    timeout: 30000
+- tapOn:
+    id: capture-input
+- inputText: Kniebeugen 3x10 morgen
+- extendedWaitUntil:
+    visible:
+      id: capture-lens
+      text: Fitness
+    timeout: 15000
+- hideKeyboard
+- tapOn:
+    id: capture-submit
+- extendedWaitUntil:
+    visible:
+      id: capture-created
+    timeout: 15000
+- tapOn:
+    id: capture-done
+- extendedWaitUntil:
+    visible: ".*0 von 3 erledigt.*"
+    timeout: 15000
+- tapOn:
+    text: "Erledigt: Kniebeugen"
+- extendedWaitUntil:
+    visible:
+      id: group-done
+    timeout: 15000
+- tapOn:
+    id: tab-home
+- extendedWaitUntil:
+    visible:
+      id: home-xp-FIT
+      text: ".*10 XP"
+    timeout: 15000
+- openLink: shinka://sync
+- extendedWaitUntil:
+    visible:
+      id: new-quest-title
+    timeout: 30000
