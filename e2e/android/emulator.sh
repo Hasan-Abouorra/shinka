@@ -12,6 +12,10 @@ SDK="${ANDROID_HOME:?ANDROID_HOME fehlt}"
 IMAGE="system-images;android-$API;google_apis;x86_64"
 mkdir -p "$LOGS"
 export PATH="$SDK/cmdline-tools/latest/bin:$SDK/emulator:$SDK/platform-tools:$PATH"
+# Ein fester Ort für das virtuelle Gerät: Sonst richten sich avdmanager und emulator nach
+# XDG_CONFIG_HOME, das auf den Runnern gesetzt ist, und suchen womöglich an verschiedenen Stellen.
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 notice() { echo "::notice title=Emulator::$1"; }
 
 # Der Emulator braucht Zugriff auf KVM; ohne Beschleunigung startet x86_64 nicht.
@@ -24,7 +28,11 @@ sdk_java="${JAVA_HOME_17_X64:-${JAVA_HOME:-}}"
 yes | JAVA_HOME="$sdk_java" sdkmanager --licenses > /dev/null 2>&1 || true
 JAVA_HOME="$sdk_java" sdkmanager --install platform-tools emulator "$IMAGE" > "$LOGS/sdkmanager.log" 2>&1
 echo no | JAVA_HOME="$sdk_java" avdmanager create avd --force -n shinka -k "$IMAGE" -d pixel > "$LOGS/avdmanager.log" 2>&1
-config="$HOME/.android/avd/shinka.avd/config.ini"
+config="$ANDROID_AVD_HOME/shinka.avd/config.ini"
+if [ ! -f "$config" ]; then
+  echo "::error title=Emulator::avdmanager hat kein Gerät unter $ANDROID_AVD_HOME angelegt: $(find "$HOME" -name config.ini -path '*shinka.avd*' 2>/dev/null | head -3 | tr '\n' ' ')"
+  exit 1
+fi
 sed -i '/^hw\.ramSize=/d; /^hw\.cpu\.ncore=/d; /^disk\.dataPartition\.size=/d; /^hw\.keyboard=/d' "$config"
 cat >> "$config" <<'EOF'
 hw.ramSize=3072
