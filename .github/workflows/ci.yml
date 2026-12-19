@@ -268,14 +268,20 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+          # Ohne Hardwarebeschleunigung startet der Emulator kaum in vertretbarer Zeit.
+          if [ -e /dev/kvm ]; then kvm="vorhanden"; else kvm="fehlt"; fi
+          echo "::notice title=Emulator::KVM $kvm, $(nproc) Kerne, $(free -g | awk '/Mem/ {print $2}') GB Speicher"
       - name: App im Emulator prüfen
         uses: ReactiveCircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: 30
           arch: x86_64
           target: google_apis
+          ram-size: 3072M
+          disk-size: 4096M
+          emulator-boot-timeout: 1200
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: bash e2e/android/run.sh
       - name: Protokolle sichern
         if: always()
