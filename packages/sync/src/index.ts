@@ -34,3 +34,5 @@ export { createLocalWriter } from './writer';
 export type { LocalWriter, LocalWriterOptions, RowValues, WritableDatabase, WriteTransaction } from './writer';
 export { createWebLocalData } from './web-local-data';
 export type { BrowserStorage, OpenDatabase, WebLocalDataOptions } from './web-local-data';
+export { createNativeLocalData } from './native-local-data';
+export type { NativeLocalDataOptions, NativeStorage } from './native-local-data';

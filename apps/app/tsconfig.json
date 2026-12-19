@@ -9,5 +9,5 @@
     "verbatimModuleSyntax": true,
     "types": ["expo/types"]
   },
-  "include": ["app", "src"]
+  "include": ["app", "src", "app.config.ts"]
 }

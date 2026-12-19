@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Android-Test im Emulator (ADR 0019): Die App meldet sich an, prüft ihre Verschlüsselung, legt eine
+# Quest an und lädt sie hoch. Von außen prüft das Skript, dass die Datei auf dem Gerät nicht als
+# SQLite lesbar ist und die Quest beim Server ankommt. Ein zweites Gerät lädt über die API eine Quest
+# hoch, die auf dem Android-Gerät erscheint. Nach dem Abmelden liegt keine Datenbankdatei und kein
+# Wert der App mehr auf dem Gerät. Erwartet APK, LOGS und das Maestro-Programm im PATH.
+set -euo pipefail
+ACCOUNT="android-$(date +%s)"
+DATA=/data/data/app.shinka
+mkdir -p "$LOGS"
+report() { echo "::notice title=Android im Emulator::$1"; }
+
+adb install -r "$APK"
+adb root >/dev/null && sleep 3
+
+maestro test -e ACCOUNT="$ACCOUNT" --format junit --output "$LOGS/maestro-1.xml" e2e/android/anmelden-und-anlegen.yaml
+
+database=$(adb shell "ls $DATA/databases/shinka/" | tr -d '\r' | grep '\.sqlite$' | head -1)
+head=$(adb shell "head -c 16 $DATA/databases/shinka/$database" | tr -d '\0\r')
+if [ -z "$database" ] || [ "$head" = "SQLite format 3" ]; then
+  echo "::error::Datenbank auf dem Gerät fehlt oder ist unverschlüsselt ($database)"
+  exit 1
+fi
+report "Datenbankdatei $database beginnt nicht mit dem SQLite-Kopf"
+
+arrived=$(docker exec postgres psql -U shinka -d shinka -tAc "SELECT count(*) FROM quests WHERE title = 'Quest von Android'")
+if [ "$arrived" != "1" ]; then
+  echo "::error::Die Quest vom Android-Gerät ist nicht beim Server angekommen ($arrived)"
+  exit 1
+fi
+report "Quest vom Android-Gerät liegt in PostgreSQL"
+
+before=$(adb shell "cat $DATA/shared_prefs/*.xml 2>/dev/null" | tr -d '\r' | grep -c 'shinka\.' || true)
+if [ "$before" = "0" ]; then
+  echo "::error::Die App hat keine Werte im Keystore abgelegt; die Prüfung nach dem Abmelden wäre wertlos"
+  exit 1
+fi
+
+node e2e/android/second-device.mjs "$ACCOUNT" "Quest vom zweiten Geraet"
+maestro test --format junit --output "$LOGS/maestro-2.xml" e2e/android/abgleich-und-abmelden.yaml
+report "Quest des zweiten Geräts ist auf dem Android-Gerät angekommen; Abmelden zeigt die Anmeldung"
+
+sleep 2
+left=$(adb shell "ls $DATA/databases/shinka/ 2>/dev/null" | tr -d '\r' | grep -c '\.sqlite' || true)
+prefs=$(adb shell "cat $DATA/shared_prefs/*.xml 2>/dev/null" | tr -d '\r' | grep -c 'shinka\.' || true)
+if [ "$left" != "0" ] || [ "$prefs" != "0" ]; then
+  echo "::error::Nach dem Abmelden liegen noch Daten auf dem Gerät: $left Datenbankdateien, $prefs Werte"
+  adb shell "ls -la $DATA/databases $DATA/databases/shinka $DATA/shared_prefs" || true
+  exit 1
+fi
+report "Nach dem Abmelden: keine Datenbankdatei und kein Wert der App mehr auf dem Gerät (vorher $before Werte)"

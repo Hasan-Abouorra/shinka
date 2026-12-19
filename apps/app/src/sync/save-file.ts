@@ -1,6 +1,23 @@
-import type { ChangeSet } from '@shinka/sync';
+import { File } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+import { changeSetFileName, type ChangeSet } from '@shinka/sync';
+import { tempDirectory } from './files';
 
-/** Auf iOS und Android teilt die App die Datei über das System; das folgt in Schritt 3, Teil 2b. */
+/**
+ * Bietet ungesendete Änderungen auf iOS und Android über das Teilen-Menü des Systems an, etwa zum
+ * Sichern in Dateien. Die temporäre Datei verschwindet danach wieder.
+ */
 export async function saveChangeSet(set: ChangeSet): Promise<void> {
-  throw new Error(`Sichern als Datei folgt auf diesem Gerät in Teil 2b (${set.changes.length} Änderungen)`);
+  if (!(await Sharing.isAvailableAsync())) {
+    throw new Error('Teilen ist auf diesem Gerät nicht möglich');
+  }
+  const file = new File(tempDirectory(), changeSetFileName(set));
+  await file.write(JSON.stringify(set, null, 2));
+  try {
+    await Sharing.shareAsync(file.uri, { mimeType: 'application/json', UTI: 'public.json', dialogTitle: 'Ungesendete Änderungen sichern' });
+  } finally {
+    if (file.exists) {
+      file.delete();
+    }
+  }
 }

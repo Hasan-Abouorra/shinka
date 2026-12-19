@@ -12,7 +12,6 @@ import {
   createUploader,
   readUnsentChanges,
   rescueAndWipe,
-  rescueStoreIn,
   resumePendingWipe,
   signOutAndWipe,
   waitForUploads,
@@ -28,17 +27,15 @@ import {
 import type { SyncConfig } from './config';
 import { localDataAdapters } from './local-data';
 import { openDatabase } from './open-database';
+import { fillRandom } from './random';
+import { rescueStore } from './rescue';
 import { takeRestartNotice } from './restart';
 import { deviceStorage, keyValueStore } from './storage';
 import { testLogin } from './test-login';
 
-const rescueStore = rescueStoreIn(keyValueStore);
-
 const uuidSource: UuidSource = {
   now: () => Date.now(),
-  randomBytes: (target) => {
-    globalThis.crypto.getRandomValues(target as Uint8Array<ArrayBuffer>);
-  },
+  randomBytes: fillRandom,
 };
 
 export interface Session {
@@ -137,10 +134,15 @@ export class SyncClient {
   readonly #localData: LocalDataAdapters;
   #closed = false;
 
-  constructor(config: SyncConfig, session: Session, { onProblem, onRejected }: SyncEvents) {
+  /** Öffnet die lokale Datenbank des Kontos, auf iOS und Android mit ihrem Schlüssel (ADR 0012). */
+  static async open(config: SyncConfig, session: Session, events: SyncEvents): Promise<SyncClient> {
+    return new SyncClient(config, session, events, await openDatabase(session.userId));
+  }
+
+  private constructor(config: SyncConfig, session: Session, { onProblem, onRejected }: SyncEvents, database: CommonPowerSyncDatabase) {
     this.session = session;
     this.deviceId = deviceId();
-    this.database = openDatabase(session.userId);
+    this.database = database;
     const clock = new DeviceClock(this.deviceId);
     const api = new ApiClient({ baseUrl: config.apiUrl, accessToken: async () => session.accessToken });
     this.#api = api;

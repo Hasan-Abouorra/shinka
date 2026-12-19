@@ -7,6 +7,14 @@
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "platforms": ["ios", "android", "web"],
+    "ios": {
+      "bundleIdentifier": "app.shinka",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "app.shinka",
+      "allowBackup": false
+    },
     "web": {
       "bundler": "metro",
       "output": "single"

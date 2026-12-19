@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { COLORS, TYPOGRAPHY } from '@shinka/ui';
 import type { ApiProblem, ChangeSet, SignOutReport } from '@shinka/sync';
 import { syncConfig, type SyncConfig } from '../src/sync/config';
+import { encryptionStatus } from '../src/sync/encryption';
 import { useRows, useSyncState, type SyncState } from '../src/sync/hooks';
 import { restartToFinishWipe } from '../src/sync/restart';
 import { saveChangeSet } from '../src/sync/save-file';
@@ -163,27 +164,69 @@ function SignIn({ config, notice, onSignedIn }: { config: SyncConfig; notice: st
   );
 }
 
-function SyncedQuests({
-  config,
-  session,
-  onSignedOut,
-}: {
-  config: SyncConfig;
-  session: Session;
-  onSignedOut: (message: string | null, incomplete: boolean) => void;
-}) {
+type SignedOutHandler = (message: string | null, incomplete: boolean) => void;
+
+/** Öffnet die Datenbank des Kontos, auf iOS und Android mit dem Schlüssel aus dem Schlüsselbund. */
+function SyncedQuests({ config, session, onSignedOut }: { config: SyncConfig; session: Session; onSignedOut: SignedOutHandler }) {
+  const [client, setClient] = useState<SyncClient | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
   const [problem, setProblem] = useState<ApiProblem | null>(null);
   const [rejected, setRejected] = useState(0);
-  const client = useMemo(
-    () => new SyncClient(config, session, { onProblem: setProblem, onRejected: (results) => setRejected((count) => count + results.length) }),
-    [config, session],
-  );
+
   useEffect(() => {
-    void client.connect();
+    let active = true;
+    let opened: SyncClient | null = null;
+    SyncClient.open(config, session, {
+      onProblem: setProblem,
+      onRejected: (results) => setRejected((count) => count + results.length),
+    }).then(
+      (next) => {
+        if (!active) {
+          void next.close();
+          return;
+        }
+        opened = next;
+        setClient(next);
+        void next.connect();
+      },
+      (thrown: unknown) => {
+        if (active) {
+          setFailure(`Die lokale Datenbank ließ sich nicht öffnen: ${messageOf(thrown)}`);
+        }
+      },
+    );
     return () => {
-      void client.close();
+      active = false;
+      void opened?.close();
     };
-  }, [client]);
+  }, [config, session]);
+
+  if (client === null) {
+    return (
+      <View style={styles.page}>
+        <Text style={styles.title}>Sync-Prüfung</Text>
+        <Text style={failure === null ? styles.muted : styles.critical} testID="sync-opening">
+          {failure ?? 'Öffnet die lokale Datenbank …'}
+        </Text>
+      </View>
+    );
+  }
+  return <SyncedView client={client} session={session} problem={problem} rejected={rejected} onSignedOut={onSignedOut} />;
+}
+
+function SyncedView({
+  client,
+  session,
+  problem,
+  rejected,
+  onSignedOut,
+}: {
+  client: SyncClient;
+  session: Session;
+  problem: ApiProblem | null;
+  rejected: number;
+  onSignedOut: SignedOutHandler;
+}) {
 
   // Ein Problem mit Konto oder Gerät beendet die Sitzung genau einmal, auch wenn es öfter gemeldet wird.
   const ending = useRef(false);
@@ -232,6 +275,29 @@ function SyncedQuests({
     };
   }, [client]);
 
+  // Auf iOS und Android zeigt die Ansicht, dass die Datenbank verschlüsselt ist (ADR 0012).
+  const [encryption, setEncryption] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    encryptionStatus(client.database, session.userId).then(
+      ({ cipher, fileEncrypted }) => {
+        if (active) {
+          setEncryption(
+            cipher === null
+              ? Platform.OS === 'web'
+                ? 'Datenbank im Browser unverschlüsselt (E10)'
+                : 'Datenbank nicht verschlüsselt'
+              : `SQLCipher ${cipher}, Datei ${fileEncrypted ? 'verschlüsselt' : 'nicht verschlüsselt'}`,
+          );
+        }
+      },
+      (thrown: unknown) => active && setEncryption(`Verschlüsselung nicht prüfbar: ${messageOf(thrown)}`),
+    );
+    return () => {
+      active = false;
+    };
+  }, [client, session.userId]);
+
   const state = useSyncState(client.database);
   const quests = useRows<QuestRow>(client.database, 'SELECT id, title, status, updated_at FROM quests ORDER BY id');
   const [title, setTitle] = useState('');
@@ -253,6 +319,11 @@ function SyncedQuests({
       </Text>
 
       <StatusBar state={state} />
+      {encryption !== null && (
+        <Text style={styles.muted} testID="sync-encryption">
+          {encryption}
+        </Text>
+      )}
       {rejected > 0 && (
         <Text style={styles.critical} testID="sync-rejected">
           Vom Server abgelehnt: {rejected}
