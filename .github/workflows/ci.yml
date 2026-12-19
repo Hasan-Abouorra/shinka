@@ -26,7 +26,15 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Lint, Typen, Tests, Verträge, OpenAPI, Architekturregeln und deren Selbstprobe
-        run: pnpm verify
+        shell: bash
+        run: pnpm verify 2>&1 | tee /tmp/verify.log
+      - name: Zahl der Tests als Hinweis zeigen
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          # Die Protokolle der Läufe sind nicht überall lesbar, die Hinweise schon.
+          summary=$(sed 's/\x1b\[[0-9;]*m//g' /tmp/verify.log | grep -E '^ *(Test Files|Tests) ' | sed 's/^ *//' | paste -sd ';' - | sed 's/;/; /')
+          echo "::notice title=Vitest::${summary:-keine Zusammenfassung gefunden}"
       - name: Web-Build der App
         run: pnpm --filter @shinka/app export:web
         env:
@@ -263,34 +271,19 @@ jobs:
         run: |
           curl -fsSL https://get.maestro.mobile.dev | bash
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
-      - name: KVM für den Emulator freigeben
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          # Ohne Hardwarebeschleunigung startet der Emulator kaum in vertretbarer Zeit.
-          if [ -e /dev/kvm ]; then kvm="vorhanden"; else kvm="fehlt"; fi
-          echo "::notice title=Emulator::KVM $kvm, $(nproc) Kerne, $(free -g | awk '/Mem/ {print $2}') GB Speicher"
+      - name: Emulator mit Android 11 starten
+        run: bash e2e/android/emulator.sh 30 900
       - name: App im Emulator prüfen
-        uses: ReactiveCircus/android-emulator-runner@v2
-        with:
-          api-level: 30
-          arch: x86_64
-          target: google_apis
-          ram-size: 3072M
-          disk-size: 4096M
-          emulator-boot-timeout: 1200
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          script: bash e2e/android/run.sh
+        run: bash e2e/android/run.sh
       - name: Protokolle sichern
         if: always()
         run: |
           docker logs powersync > "$LOGS/powersync.log" 2>&1 || true
           cp -r ~/.maestro/tests "$LOGS/maestro" 2>/dev/null || true
+          timeout 30 adb logcat -d > "$LOGS/logcat.txt" 2>&1 || true
       - name: Fehler als Hinweise zeigen
         if: failure()
-        run: node e2e/report-failure.mjs "$LOGS/api.log" "$LOGS/powersync.log" "$LOGS/test-login.log"
+        run: node e2e/report-failure.mjs "$LOGS/emulator-diagnose.txt" "$LOGS/emulator.log" "$LOGS/api.log" "$LOGS/powersync.log" "$LOGS/test-login.log"
       - name: Protokolle bereitstellen
         if: always()
         uses: actions/upload-artifact@v7
@@ -298,6 +291,20 @@ jobs:
           name: android-e2e
           path: /tmp/e2e-logs/
           retention-days: 14
+
+  emulator-probe:
+    name: Vorläufig, Start des Emulators
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      LOGS: /tmp/e2e-logs
+    steps:
+      - uses: actions/checkout@v6
+      - name: Emulator mit Android 11 starten
+        run: bash e2e/android/emulator.sh 30 900
+      - name: Fehler als Hinweise zeigen
+        if: failure()
+        run: node e2e/report-failure.mjs "$LOGS/emulator-diagnose.txt" "$LOGS/emulator.log" "$LOGS/sdkmanager.log" "$LOGS/avdmanager.log"
 
   database:
     name: Migrationen und Zusagen der Datenbank

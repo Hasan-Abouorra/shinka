@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Startet den Android-Emulator für den Test in der CI (ADR 0019) und wartet, bis Android hochgefahren
+# ist. Startet er nicht, schreibt das Skript auf, woran es liegen kann: emulator.log und
+# emulator-diagnose.txt in LOGS. Die CI zeigt beide als Hinweise, weil ihre Protokolle nicht überall
+# lesbar sind.
+# Aufruf: bash e2e/android/emulator.sh <api-level> <sekunden bis zum Abbruch>
+set -euo pipefail
+API="${1:-30}"
+TIMEOUT="${2:-900}"
+LOGS="${LOGS:-/tmp/e2e-logs}"
+SDK="${ANDROID_HOME:?ANDROID_HOME fehlt}"
+IMAGE="system-images;android-$API;google_apis;x86_64"
+mkdir -p "$LOGS"
+export PATH="$SDK/cmdline-tools/latest/bin:$SDK/emulator:$SDK/platform-tools:$PATH"
+notice() { echo "::notice title=Emulator::$1"; }
+
+# Der Emulator braucht Zugriff auf KVM; ohne Beschleunigung startet x86_64 nicht.
+echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+sudo udevadm control --reload-rules
+sudo udevadm trigger --name-match=kvm
+
+# Die Werkzeuge des SDK laufen mit Java 17 aus dem Runner, nicht mit Java 25 für die API.
+sdk_java="${JAVA_HOME_17_X64:-${JAVA_HOME:-}}"
+yes | JAVA_HOME="$sdk_java" sdkmanager --licenses > /dev/null 2>&1 || true
+JAVA_HOME="$sdk_java" sdkmanager --install platform-tools emulator "$IMAGE" > "$LOGS/sdkmanager.log" 2>&1
+echo no | JAVA_HOME="$sdk_java" avdmanager create avd --force -n shinka -k "$IMAGE" -d pixel > "$LOGS/avdmanager.log" 2>&1
+config="$HOME/.android/avd/shinka.avd/config.ini"
+sed -i '/^hw\.ramSize=/d; /^hw\.cpu\.ncore=/d; /^disk\.dataPartition\.size=/d; /^hw\.keyboard=/d' "$config"
+cat >> "$config" <<'EOF'
+hw.ramSize=3072
+hw.cpu.ncore=2
+disk.dataPartition.size=4096M
+hw.keyboard=yes
+EOF
+
+notice "$(emulator -version 2>/dev/null | head -1); $(emulator -accel-check 2>&1 | grep -v '^accel' | tr '\n' ' ' | cut -c1-160); $(nproc) Kerne, $(free -g | awk '/Mem/ {print $2}') GB Speicher"
+
+nohup emulator -avd shinka -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim \
+  -camera-back none -camera-front none > "$LOGS/emulator.log" 2>&1 < /dev/null &
+pid=$!
+
+diagnose() {
+  {
+    echo "Grund: $1"
+    echo "Prozess des Emulators: $(kill -0 "$pid" 2>/dev/null && echo läuft || echo beendet)"
+    echo "--- /dev/kvm"; ls -l /dev/kvm 2>&1 || true
+    echo "--- adb devices"; timeout 10 adb devices -l 2>&1 || true
+    echo "--- Startzustand"; timeout 10 adb shell getprop init.svc.bootanim 2>&1 || true
+    timeout 10 adb shell getprop sys.boot_completed 2>&1 || true
+    echo "--- Last und Speicher"; uptime; free -m; df -h / | tail -1
+    echo "--- Prozesse mit der meisten CPU"; ps -eo pcpu,pmem,comm --sort=-pcpu | head -8
+  } > "$LOGS/emulator-diagnose.txt" 2>&1
+}
+
+start=$(date +%s)
+while true; do
+  elapsed=$(( $(date +%s) - start ))
+  if ! kill -0 "$pid" 2>/dev/null; then
+    diagnose "Der Emulator hat sich nach ${elapsed} s beendet"
+    echo "::error title=Emulator::Der Emulator hat sich nach ${elapsed} s beendet"
+    exit 1
+  fi
+  if [ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+    break
+  fi
+  if [ "$elapsed" -ge "$TIMEOUT" ]; then
+    diagnose "Nach ${TIMEOUT} s nicht hochgefahren"
+    echo "::error title=Emulator::Nach ${TIMEOUT} s nicht hochgefahren"
+    exit 1
+  fi
+  sleep 5
+done
+
+for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
+  adb shell settings put global "$setting" 0
+done
+notice "Android $API hochgefahren nach $(( $(date +%s) - start )) s"
