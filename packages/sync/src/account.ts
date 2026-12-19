@@ -38,6 +38,8 @@ export interface SignOutDeps extends WipeDeps {
   /** Ohne Sitzung oder Gerät entfällt die Abmeldung beim Server. */
   readonly api: Pick<ApiClient, 'signOutDevice'> | null;
   readonly deviceId: string | null;
+  /** Beendet die Sitzung beim Anmeldedienst, etwa Supabase; danach gilt das Refresh-Token nicht mehr. */
+  readonly endProviderSession?: () => Promise<void>;
 }
 
 export interface SignOutReport {
@@ -59,6 +61,14 @@ export async function signOutAndWipe(deps: SignOutDeps): Promise<SignOutReport> 
       serverSignedOut = true;
     } catch {
       // Ohne Netz oder bei einem Fehler des Servers: lokal wird trotzdem gelöscht.
+    }
+  }
+  if (deps.endProviderSession !== undefined) {
+    try {
+      // Erst nach der Abmeldung des Geräts: Dafür braucht die API noch ein gültiges Zugangstoken.
+      await deps.endProviderSession();
+    } catch {
+      // Ohne Netz läuft das Refresh-Token beim Anmeldedienst ab; lokal verschwindet es gleich.
     }
   }
   return { serverSignedOut, erase: await wipeLocalData(deps.reason, deps) };

@@ -1,4 +1,5 @@
 import { createNativeLocalData, type LocalDataAdapters, type OpenDatabase } from '@shinka/sync';
+import { deleteProviderSession } from '../auth/provider-storage';
 import { deleteDatabaseKey } from './database-key';
 import { clearCache, deleteDatabaseFiles, deleteTempFiles } from './files';
 import { rescueStore } from './rescue';
@@ -15,6 +16,7 @@ export function localDataAdapters(database: () => OpenDatabase | null): LocalDat
       clearCache,
       deleteTempFiles,
       deleteRescueBundle: () => rescueStore.remove(),
+      deleteProviderSession,
     },
   });
 }

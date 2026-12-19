@@ -7,6 +7,7 @@
  * - E2E_APP_URL     Adresse der Prüfansicht, Standard http://localhost:8081/sync; localhost gilt als
  *                   sichere Herkunft, die PowerSync im Browser braucht
  * - E2E_API_URL     Adresse der API für Prüfungen am Server, Standard http://localhost:8080
+ * - E2E_LOGIN_URL   Adresse des Test-Anmeldedienstes, Standard http://localhost:6061
  * - E2E_CHROME      Pfad zu Chrome oder Chromium; sonst das Chromium von Playwright
  * - E2E_VIDEO       Pfad des Videos; leer schaltet die Aufnahme ab
  * - E2E_TIMEOUT_MS  Wartezeit je Prüfung, Standard 20000
@@ -22,6 +23,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 export const OUT = join(here, 'out');
 export const APP_URL = process.env.E2E_APP_URL ?? 'http://localhost:8081/sync';
 export const API_URL = process.env.E2E_API_URL ?? 'http://localhost:8080';
+export const LOGIN_URL = process.env.E2E_LOGIN_URL ?? 'http://localhost:6061';
 export const TIMEOUT = Number(process.env.E2E_TIMEOUT_MS ?? 20_000);
 
 export const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -83,6 +85,31 @@ export class Device {
   async signIn(name) {
     await this.page.getByTestId('login-name').pressSequentially(name, { delay: 25 });
     await this.page.getByTestId('login-submit').click();
+    await eventually(`${this.id} ist verbunden`, () => this.connected());
+  }
+
+  /**
+   * Anmeldung per E-Mail-Code (ADR 0019). Den Code liefert der Test-Anmeldedienst statt einer E-Mail.
+   * Mit `wrongCodeFirst` tippt das Gerät erst einen falschen Code und erwartet die Fehlermeldung.
+   */
+  async signInWithEmail(email, { wrongCodeFirst = false } = {}) {
+    this.typed.add(email);
+    await this.page.getByTestId('email-input').pressSequentially(email, { delay: 20 });
+    await this.page.getByTestId('email-send').click();
+    await this.page.getByTestId('email-sent').waitFor({ timeout: TIMEOUT });
+    const response = await fetch(`${LOGIN_URL}/test/codes/${encodeURIComponent(email)}`);
+    const { code } = await response.json();
+    const input = this.page.getByTestId('code-input');
+    if (wrongCodeFirst) {
+      await input.pressSequentially(code === '000000' ? '111111' : '000000', { delay: 20 });
+      await this.page.getByTestId('code-submit').click();
+      await eventually(`${this.id} lehnt den falschen Code ab`, async () =>
+        (await this.text('email-error')).includes('abgelaufen oder stimmt nicht'),
+      );
+      await input.fill('');
+    }
+    await input.pressSequentially(code, { delay: 20 });
+    await this.page.getByTestId('code-submit').click();
     await eventually(`${this.id} ist verbunden`, () => this.connected());
   }
 

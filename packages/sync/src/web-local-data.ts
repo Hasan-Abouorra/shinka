@@ -56,7 +56,10 @@ export function createWebLocalData(options: WebLocalDataOptions): LocalDataAdapt
       await options.store.remove(STORAGE_KEYS.localOwner);
     },
     'device-id': () => options.store.remove(STORAGE_KEYS.deviceId),
-    'auth-session': () => options.store.remove(STORAGE_KEYS.authSession),
+    'auth-session': async () => {
+      await options.store.remove(STORAGE_KEYS.authSession);
+      await options.store.remove(STORAGE_KEYS.authProvider);
+    },
     'app-cache': async () => {
       const caches = options.browser.caches;
       if (caches !== undefined) {

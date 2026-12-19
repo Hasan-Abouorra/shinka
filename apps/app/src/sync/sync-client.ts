@@ -24,6 +24,8 @@ import {
   type SignOutReport,
   type UploadResult,
 } from '@shinka/sync';
+import { emailCodeAuth } from '../auth/email-code';
+import { supabaseAccessToken, supabaseAuth } from '../auth/supabase';
 import type { SyncConfig } from './config';
 import { localDataAdapters } from './local-data';
 import { openDatabase } from './open-database';
@@ -39,11 +41,25 @@ const uuidSource: UuidSource = {
 };
 
 export interface Session {
-  /** Name beim Test-Anmeldedienst; im Betrieb die Anmeldung bei Supabase. */
+  /** Supabase im Betrieb (E2); der Test-Anmeldedienst nur in Entwicklung und CI (ADR 0018). */
+  readonly provider: 'supabase' | 'test';
+  /** E-Mail-Adresse bei Supabase, Name des Testkontos beim Test-Anmeldedienst. */
   readonly name: string;
-  readonly accessToken: string;
+  /** Nur beim Test-Anmeldedienst; Supabase speichert und erneuert sein Token selbst. */
+  readonly accessToken?: string;
   /** Eigene Nutzer-ID aus `POST /v1/account`, nie die Kennung des Anmeldedienstes. */
   readonly userId: string;
+}
+
+/** Zugangstoken für die eigene API, beim Test-Anmeldedienst fest, bei Supabase stets aktuell. */
+function accessTokenFor(config: SyncConfig, session: Session): Promise<string> {
+  if (session.provider === 'supabase') {
+    if (config.supabase === null) {
+      return Promise.reject(new Error('Supabase ist nicht eingerichtet'));
+    }
+    return supabaseAccessToken(config.supabase);
+  }
+  return Promise.resolve(session.accessToken ?? '');
 }
 
 /**
@@ -65,7 +81,9 @@ export function storedSession(): Session | null {
     return null;
   }
   try {
-    return JSON.parse(text) as Session;
+    const session = JSON.parse(text) as Session & { provider?: Session['provider'] };
+    // Sitzungen aus Teil 1 kannten nur den Test-Anmeldedienst.
+    return { ...session, provider: session.provider ?? 'test' };
   } catch {
     deviceStorage.remove(STORAGE_KEYS.authSession);
     return null;
@@ -98,18 +116,43 @@ export async function prepareStart(): Promise<Start> {
   return { session, notice };
 }
 
-/** Meldet sich beim Test-Anmeldedienst an und legt das Konto an oder findet es (ADR 0017). */
+/**
+ * Nach der Anmeldung beim Anmeldedienst: Konto bei der eigenen API holen oder anlegen (ADR 0017),
+ * Daten eines anderen Kontos auf dem Gerät entfernen (ADR 0012) und die Sitzung merken.
+ */
+async function completeSignIn(config: SyncConfig, draft: Omit<Session, 'userId'>, accessToken: string): Promise<Session> {
+  const api = new ApiClient({ baseUrl: config.apiUrl, accessToken: async () => accessToken });
+  const account = await api.createAccount();
+  await claimLocalData(account.userId, { adapters: closedLocalData(), store: keyValueStore, rescue: rescueStore });
+  const session: Session = { ...draft, userId: account.userId };
+  deviceStorage.set(STORAGE_KEYS.authSession, JSON.stringify(session));
+  return session;
+}
+
+/** Meldet sich beim Test-Anmeldedienst an, nur in Entwicklung und CI (ADR 0018). */
 export async function signInForTest(config: SyncConfig, name: string): Promise<Session> {
   if (config.testLoginUrl === null) {
     throw new Error('Kein Test-Anmeldedienst konfiguriert');
   }
   const accessToken = await testLogin(config.testLoginUrl, name);
-  const api = new ApiClient({ baseUrl: config.apiUrl, accessToken: async () => accessToken });
-  const account = await api.createAccount();
-  await claimLocalData(account.userId, { adapters: closedLocalData(), store: keyValueStore, rescue: rescueStore });
-  const session: Session = { name, accessToken, userId: account.userId };
-  deviceStorage.set(STORAGE_KEYS.authSession, JSON.stringify(session));
-  return session;
+  return completeSignIn(config, { provider: 'test', name, accessToken }, accessToken);
+}
+
+/** Schickt einen Code an die E-Mail-Adresse (Supabase, E2 und E7). */
+export async function requestEmailCode(config: SyncConfig, email: string): Promise<void> {
+  if (config.supabase === null) {
+    throw new Error('Supabase ist nicht eingerichtet');
+  }
+  await emailCodeAuth(supabaseAuth(config.supabase)).requestCode(email);
+}
+
+/** Meldet sich mit dem Code aus der E-Mail an; Supabase speichert seine Sitzung selbst. */
+export async function signInWithEmailCode(config: SyncConfig, email: string, code: string): Promise<Session> {
+  if (config.supabase === null) {
+    throw new Error('Supabase ist nicht eingerichtet');
+  }
+  const accessToken = await emailCodeAuth(supabaseAuth(config.supabase)).verifyCode(email, code);
+  return completeSignIn(config, { provider: 'supabase', name: email.trim().toLowerCase() }, accessToken);
 }
 
 export interface SyncEvents {
@@ -131,6 +174,7 @@ export class SyncClient {
   readonly session: Session;
   readonly #connect: () => Promise<void>;
   readonly #api: ApiClient;
+  readonly #config: SyncConfig;
   readonly #localData: LocalDataAdapters;
   #closed = false;
 
@@ -144,8 +188,9 @@ export class SyncClient {
     this.deviceId = deviceId();
     this.database = database;
     const clock = new DeviceClock(this.deviceId);
-    const api = new ApiClient({ baseUrl: config.apiUrl, accessToken: async () => session.accessToken });
+    const api = new ApiClient({ baseUrl: config.apiUrl, accessToken: () => accessTokenFor(config, session) });
     this.#api = api;
+    this.#config = config;
     this.#localData = localDataAdapters(() => (this.#closed ? null : this.database));
     this.writer = createLocalWriter({
       database: this.database,
@@ -211,10 +256,17 @@ export class SyncClient {
    * alle lokalen Daten löschen. Hochladen oder Sichern bietet die Ansicht vorher an.
    */
   async signOut(reason: 'sign-out' | 'account-switch' = 'sign-out'): Promise<SignOutReport> {
+    const supabase = this.session.provider === 'supabase' ? this.#config.supabase : null;
     const report = await signOutAndWipe({
       reason,
       api: this.#api,
       deviceId: this.deviceId,
+      endProviderSession:
+        supabase === null
+          ? undefined
+          : async () => {
+              await supabaseAuth(supabase).signOut({ scope: 'local' });
+            },
       adapters: this.#localData,
       store: keyValueStore,
     });

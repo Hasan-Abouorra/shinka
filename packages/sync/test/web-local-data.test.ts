@@ -63,6 +63,7 @@ describe('Löschadapter im Web', () => {
     const store = memoryStore({
       [STORAGE_KEYS.deviceId]: 'gerät',
       [STORAGE_KEYS.authSession]: '{"userId":"…"}',
+      [STORAGE_KEYS.authProvider]: '{"refresh_token":"…"}',
       [STORAGE_KEYS.localOwner]: USER,
       [STORAGE_KEYS.rescueBundle]: '{}',
     });

@@ -13,6 +13,8 @@ export interface NativeStorage {
   deleteTempFiles(): Promise<void>;
   /** Rettungspaket samt seinem Schlüssel entfernen. */
   deleteRescueBundle(): Promise<void>;
+  /** Sitzung beim Anmeldedienst entfernen; sie liegt verschlüsselt in einer Datei, weil sie groß werden kann. */
+  deleteProviderSession(): Promise<void>;
 }
 
 export interface NativeLocalDataOptions {
@@ -45,7 +47,10 @@ export function createNativeLocalData(options: NativeLocalDataOptions): LocalDat
       await options.store.remove(STORAGE_KEYS.localOwner);
     },
     'device-id': () => options.store.remove(STORAGE_KEYS.deviceId),
-    'auth-session': () => options.store.remove(STORAGE_KEYS.authSession),
+    'auth-session': async () => {
+      await options.store.remove(STORAGE_KEYS.authSession);
+      await options.native.deleteProviderSession();
+    },
     'app-cache': () => options.native.clearCache(),
     'temp-files': () => options.native.deleteTempFiles(),
     'rescue-bundle': () => options.native.deleteRescueBundle(),

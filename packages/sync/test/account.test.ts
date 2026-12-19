@@ -63,10 +63,11 @@ describe('Abmelden', () => {
       reason: 'sign-out',
       api: { signOutDevice: async (deviceId) => void order.push(`server:${deviceId}`) },
       deviceId: DEVICE,
+      endProviderSession: async () => void order.push('anmeldedienst'),
       adapters: local.adapters,
       store,
     });
-    expect(order).toEqual([`server:${DEVICE}`, ...LOCAL_DATA]);
+    expect(order).toEqual([`server:${DEVICE}`, 'anmeldedienst', ...LOCAL_DATA]);
     expect(report).toEqual({ serverSignedOut: true, erase: { erased: [...LOCAL_DATA], failed: [] } });
   });
 
@@ -80,6 +81,9 @@ describe('Abmelden', () => {
         },
       },
       deviceId: DEVICE,
+      endProviderSession: async () => {
+        throw new TypeError('Failed to fetch');
+      },
       adapters: local.adapters,
       store: memoryStore(),
     });

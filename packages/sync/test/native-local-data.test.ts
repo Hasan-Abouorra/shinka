@@ -10,6 +10,7 @@ function nativeStorage(calls: string[]): NativeStorage {
     clearCache: async () => void calls.push('Cache'),
     deleteTempFiles: async () => void calls.push('temporäre Dateien'),
     deleteRescueBundle: async () => void calls.push('Rettungspaket'),
+    deleteProviderSession: async () => void calls.push('Sitzung beim Anmeldedienst'),
   };
 }
 
@@ -34,7 +35,17 @@ describe('Löschadapter auf iOS und Android', () => {
     const adapters = createNativeLocalData({ database: () => database, store, native: nativeStorage(calls) });
     const report = await wipeLocalData('sign-out', { adapters, store });
     expect(report.failed).toEqual([]);
-    expect(calls).toEqual(['trennen', 'Schlüssel', 'leeren', 'schließen', 'Datenbankdateien', 'Cache', 'temporäre Dateien', 'Rettungspaket']);
+    expect(calls).toEqual([
+      'trennen',
+      'Schlüssel',
+      'leeren',
+      'schließen',
+      'Datenbankdateien',
+      'Sitzung beim Anmeldedienst',
+      'Cache',
+      'temporäre Dateien',
+      'Rettungspaket',
+    ]);
     expect([...store.values.keys()]).toEqual([]);
   });
 

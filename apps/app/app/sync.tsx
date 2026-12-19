@@ -7,7 +7,7 @@ import { encryptionStatus } from '../src/sync/encryption';
 import { useRows, useSyncState, type SyncState } from '../src/sync/hooks';
 import { restartToFinishWipe } from '../src/sync/restart';
 import { saveChangeSet } from '../src/sync/save-file';
-import { SyncClient, prepareStart, signInForTest, type Session } from '../src/sync/sync-client';
+import { SyncClient, prepareStart, requestEmailCode, signInForTest, signInWithEmailCode, type Session } from '../src/sync/sync-client';
 
 const colors = COLORS.yoru;
 const scale = TYPOGRAPHY.scale;
@@ -109,18 +109,131 @@ function SignedIn({ config }: { config: SyncConfig }) {
 }
 
 function SignIn({ config, notice, onSignedIn }: { config: SyncConfig; notice: string | null; onSignedIn: (session: Session) => void }) {
+  return (
+    <View style={styles.page}>
+      <Text style={styles.title}>Sync-Prüfung</Text>
+      {notice !== null && (
+        <Text style={styles.critical} testID="sign-in-notice">
+          {notice}
+        </Text>
+      )}
+      {config.supabase !== null && <EmailSignIn config={config} onSignedIn={onSignedIn} />}
+      {config.testLoginUrl !== null && <TestSignIn config={config} onSignedIn={onSignedIn} />}
+      {config.supabase === null && config.testLoginUrl === null && (
+        <Text style={styles.muted}>
+          Keine Anmeldung eingerichtet. Es fehlen EXPO_PUBLIC_SUPABASE_URL und EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY.
+        </Text>
+      )}
+    </View>
+  );
+}
+
+/** Anmeldung ohne Passwort mit einem Code per E-Mail über Supabase (E2, E7, ADR 0019). */
+function EmailSignIn({ config, onSignedIn }: { config: SyncConfig; onSignedIn: (session: Session) => void }) {
+  const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async (action: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+    } catch (thrown) {
+      setError(messageOf(thrown));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const send = () =>
+    run(async () => {
+      await requestEmailCode(config, email);
+      setSentTo(email.trim().toLowerCase());
+    });
+
+  const verify = () =>
+    run(async () => {
+      if (sentTo !== null) {
+        onSignedIn(await signInWithEmailCode(config, sentTo, code));
+      }
+    });
+
+  return (
+    <View style={styles.list}>
+      <Text style={styles.sectionTitle}>Mit E-Mail-Code anmelden</Text>
+      {sentTo === null ? (
+        <View style={styles.formRow}>
+          <TextInput
+            testID="email-input"
+            accessibilityLabel="E-Mail-Adresse"
+            style={styles.input}
+            value={email}
+            onChangeText={setEmail}
+            placeholder="E-Mail-Adresse"
+            placeholderTextColor={colors.muted}
+            autoCapitalize="none"
+            autoComplete="email"
+            keyboardType="email-address"
+            onSubmitEditing={() => void send()}
+          />
+          <Pressable role="button" testID="email-send" style={styles.button} disabled={busy || email.trim() === ''} onPress={() => void send()}>
+            <Text style={styles.buttonText}>Code senden</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <>
+          <Text style={styles.muted} testID="email-sent">
+            Der Code ist an {sentTo} unterwegs.
+          </Text>
+          <View style={styles.formRow}>
+            <TextInput
+              testID="code-input"
+              accessibilityLabel="Code aus der E-Mail"
+              style={styles.input}
+              value={code}
+              onChangeText={setCode}
+              placeholder="Code aus der E-Mail"
+              placeholderTextColor={colors.muted}
+              autoComplete="one-time-code"
+              textContentType="oneTimeCode"
+              keyboardType="number-pad"
+              onSubmitEditing={() => void verify()}
+            />
+            <Pressable role="button" testID="code-submit" style={styles.button} disabled={busy || code.trim() === ''} onPress={() => void verify()}>
+              <Text style={styles.buttonText}>Anmelden</Text>
+            </Pressable>
+          </View>
+          <Pressable
+            role="button"
+            testID="email-change"
+            style={styles.chip}
+            disabled={busy}
+            onPress={() => {
+              setSentTo(null);
+              setCode('');
+            }}
+          >
+            <Text style={styles.chipText}>Andere Adresse</Text>
+          </Pressable>
+        </>
+      )}
+      {error !== null && (
+        <Text style={styles.critical} testID="email-error">
+          {error}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+/** Nur in Entwicklung und CI: Anmeldung über den Test-Anmeldedienst (ADR 0018). */
+function TestSignIn({ config, onSignedIn }: { config: SyncConfig; onSignedIn: (session: Session) => void }) {
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-
-  if (config.testLoginUrl === null) {
-    return (
-      <View style={styles.page}>
-        <Text style={styles.title}>Sync-Prüfung</Text>
-        <Text style={styles.muted}>Ohne Test-Anmeldedienst gibt es hier keine Anmeldung; die echte folgt in Teil 2.</Text>
-      </View>
-    );
-  }
 
   const submit = async () => {
     setBusy(true);
@@ -135,14 +248,8 @@ function SignIn({ config, notice, onSignedIn }: { config: SyncConfig; notice: st
   };
 
   return (
-    <View style={styles.page}>
-      <Text style={styles.title}>Sync-Prüfung</Text>
+    <View style={styles.list}>
       <Text style={styles.muted}>Anmeldung über den Test-Anmeldedienst, nur für Entwicklung und Tests.</Text>
-      {notice !== null && (
-        <Text style={styles.critical} testID="sign-in-notice">
-          {notice}
-        </Text>
-      )}
       <View style={styles.formRow}>
         <TextInput
           testID="login-name"

@@ -95,7 +95,7 @@ jobs:
           retention-days: 7
 
   e2e:
-    name: Ende zu Ende im Browser, zwei Geräte, Abmelden und Rettungspaket
+    name: Ende zu Ende im Browser, zwei Geräte, Abmelden, Rettungspaket und E-Mail-Code
     needs: java
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -142,11 +142,17 @@ jobs:
           EXPO_PUBLIC_SHINKA_API_URL: http://api.shinka.test:8080
           EXPO_PUBLIC_SHINKA_POWERSYNC_URL: http://powersync.shinka.test:8090
           EXPO_PUBLIC_SHINKA_TEST_LOGIN_URL: http://login.shinka.test:6061
+          # Der Test-Anmeldedienst bildet für die Tests auch die Endpunkte von Supabase Auth nach.
+          EXPO_PUBLIC_SUPABASE_URL: http://login.shinka.test:6061
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_nur_fuer_tests
       - name: Zwei Geräte offline testen und aufnehmen
         run: E2E_CHROME="$(command -v google-chrome)" node e2e/two-devices.mjs 2>&1 | tee "$LOGS/e2e-zwei-geraete.log"
       - name: Abmelden, Kontowechsel und Rettungspaket testen und aufnehmen
         if: ${{ !cancelled() }}
         run: E2E_CHROME="$(command -v google-chrome)" node e2e/sign-out.mjs 2>&1 | tee "$LOGS/e2e-abmelden.log"
+      - name: Anmeldung per E-Mail-Code testen und aufnehmen
+        if: ${{ !cancelled() }}
+        run: E2E_CHROME="$(command -v google-chrome)" node e2e/email-sign-in.mjs 2>&1 | tee "$LOGS/e2e-e-mail.log"
       - name: Protokolle der Dienste sichern
         if: always()
         run: |
@@ -154,7 +160,7 @@ jobs:
           docker logs postgres > "$LOGS/postgres.log" 2>&1 || true
       - name: Fehler als Hinweise zeigen
         if: failure()
-        run: node e2e/report-failure.mjs "$LOGS" e2e/out/zwei-geraete-konsole.log e2e/out/abmelden-konsole.log
+        run: node e2e/report-failure.mjs "$LOGS" e2e/out/zwei-geraete-konsole.log e2e/out/abmelden-konsole.log e2e/out/e-mail-anmeldung-konsole.log
       - name: Video, Bericht und Protokolle bereitstellen
         if: always()
         uses: actions/upload-artifact@v7

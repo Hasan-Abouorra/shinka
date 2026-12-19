@@ -20,6 +20,7 @@
     "@shinka/lenses": "workspace:*",
     "@shinka/sync": "workspace:*",
     "@shinka/ui": "workspace:*",
+    "@supabase/auth-js": "2.120.1",
     "expo": "~58.1.1",
     "expo-constants": "~58.0.16",
     "expo-crypto": "~58.0.9",

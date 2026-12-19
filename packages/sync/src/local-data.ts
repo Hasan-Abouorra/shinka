@@ -14,8 +14,10 @@ export interface KeyValueStore {
 export const STORAGE_KEYS = {
   /** `device-id` */
   deviceId: 'shinka.device-id',
-  /** `auth-session` */
+  /** `auth-session`: Sitzung der App mit eigener Nutzer-ID */
   authSession: 'shinka.auth-session',
+  /** `auth-session`: Sitzung beim Anmeldedienst (Supabase), samt Refresh-Token */
+  authProvider: 'shinka.auth-provider',
   /** Konto, dem die lokale Datenbank gehört; verschwindet mit `database`. */
   localOwner: 'shinka.local-owner',
   /** `rescue-bundle` */
