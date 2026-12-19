@@ -1,32 +1,25 @@
+import type { KeyValueStore } from '@shinka/sync';
+import { secureStore } from './secure';
+
 /**
- * Kleine Werte, die das Gerät über einen Neustart behält: Geräte-ID und Sitzung (ADR 0012,
- * `device-id` und `auth-session`). Im Web im localStorage, sonst nur im Speicher, bis die
- * Anbindung für iOS und Android folgt.
+ * Kleine Werte, die das Gerät über einen Neustart behält, etwa Geräte-ID und Sitzung (ADR 0012):
+ * auf iOS und Android im Schlüsselbund bzw. Keystore.
  */
-const memory = new Map<string, string>();
-
-function local(): Storage | null {
-  try {
-    return typeof globalThis.localStorage === 'undefined' ? null : globalThis.localStorage;
-  } catch {
-    return null;
-  }
-}
-
 export const deviceStorage = {
   get(key: string): string | null {
-    return local()?.getItem(key) ?? memory.get(key) ?? null;
+    return secureStore.getSync(key);
   },
   set(key: string, value: string): void {
-    const storage = local();
-    if (storage === null) {
-      memory.set(key, value);
-    } else {
-      storage.setItem(key, value);
-    }
+    secureStore.setSync(key, value);
   },
   remove(key: string): void {
-    local()?.removeItem(key);
-    memory.delete(key);
+    void secureStore.remove(key);
   },
+};
+
+/** Dieselben Werte für die Abläufe aus `@shinka/sync`. */
+export const keyValueStore: KeyValueStore = {
+  get: (key) => secureStore.get(key),
+  set: (key, value) => secureStore.set(key, value),
+  remove: (key) => secureStore.remove(key),
 };

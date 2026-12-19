@@ -28,5 +28,5 @@ Was gilt:
 - Rückgängig machen geht nur über `POST /v1/sync/restore`, nicht über die Upload-Queue.
 - Antwortet die API mit `409`, ist das Gerät abgemeldet oder nach 180 Tagen ohne Kontakt abgelaufen.
   - Vorgesehen (ADR 0012, ADR 0015): Die App sichert noch nicht übertragene Änderungen im Rettungspaket, löscht die übrigen lokalen Daten, meldet sich mit neuer Geräte-ID an und lädt alles neu. Alte Uploads der vorherigen Gerätegeneration lehnt der Server ab.
-  - Stand von Teil 1: Die Upload-Queue bleibt stehen, und die Testansicht meldet das Problem. Das Rettungspaket und den Neuabgleich bringt Teil 2.
+  - Umgesetzt in Teil 2 (ADR 0019): Die App sichert Ungesendetes, löscht alles andere und bietet das Paket nach der nächsten Anmeldung desselben Kontos zum Übernehmen an.
 - Antwortet die API mit `403` und dem Typ `/probleme/konto-gesperrt`, liegt eine Löschanfrage vor; mit `401` und `/probleme/anmeldung-unbekannt` gibt es das Konto nicht mehr. In beiden Fällen meldet sich die App ab und löscht die lokale Datenbank.

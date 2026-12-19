@@ -26,7 +26,15 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Lint, Typen, Tests, Verträge, OpenAPI, Architekturregeln und deren Selbstprobe
-        run: pnpm verify
+        shell: bash
+        run: pnpm verify 2>&1 | tee /tmp/verify.log
+      - name: Zahl der Tests als Hinweis zeigen
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          # Die Protokolle der Läufe sind nicht überall lesbar, die Hinweise schon.
+          summary=$(sed 's/\x1b\[[0-9;]*m//g' /tmp/verify.log | grep -E '^ *(Test Files|Tests) ' | sed 's/^ *//' | paste -sd ';' - | sed 's/;/; /')
+          echo "::notice title=Vitest::${summary:-keine Zusammenfassung gefunden}"
       - name: Web-Build der App
         run: pnpm --filter @shinka/app export:web
         env:
@@ -64,7 +72,12 @@ jobs:
           distribution: temurin
           java-version: 25
           cache: maven
-      - run: mvn -B -ntp -f apps/api/pom.xml verify
+      - name: Maven verify
+        shell: bash
+        run: mvn -B -ntp -f apps/api/pom.xml verify 2>&1 | tee /tmp/maven.log
+      - name: Gescheiterte Tests als Hinweise zeigen
+        if: failure()
+        run: python3 tools/report-test-failures.py /tmp/maven.log
       - name: Kein Test darf übersprungen worden sein
         run: |
           skipped=$(grep -ho 'skipped="[0-9]*"' apps/api/*/target/surefire-reports/TEST-*.xml | grep -v 'skipped="0"' || true)
@@ -90,7 +103,7 @@ jobs:
           retention-days: 7
 
   e2e:
-    name: Zwei Geräte offline, Ende zu Ende im Browser
+    name: Ende zu Ende im Browser, zwei Geräte, Abmelden, Rettungspaket und E-Mail-Code
     needs: java
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -125,39 +138,8 @@ jobs:
           mkdir -p "$LOGS"
           sudo apt-get update -qq 2>&1 | tee "$LOGS/apt.log" > /dev/null
           sudo apt-get install -y -qq --no-install-recommends ffmpeg 2>&1 | tee -a "$LOGS/apt.log" > /dev/null
-      - name: PostgreSQL mit logischer Replikation starten
-        run: |
-          docker run -d --name postgres --network host -e POSTGRES_DB=shinka -e POSTGRES_USER=shinka \
-            -e POSTGRES_PASSWORD="$DB_PASSWORD" postgres:17 -c wal_level=logical 2>&1 | tee "$LOGS/start-postgres.log"
-          for _ in $(seq 1 60); do docker exec postgres pg_isready -U shinka -d shinka -h localhost && break; sleep 1; done
-          docker exec postgres psql -U shinka -d shinka -v ON_ERROR_STOP=1 \
-            -c "CREATE ROLE powersync_repl LOGIN REPLICATION PASSWORD 'repl-e2e'" -c "CREATE DATABASE powersync_storage" \
-            2>&1 | tee -a "$LOGS/start-postgres.log"
-      - name: Test-Anmeldedienst und API starten
-        run: |
-          TEST_LOGIN_PORT=6061 TEST_LOGIN_PUBLIC_URL=http://localhost:6061 \
-            nohup node infra/test-login/server.mjs > "$LOGS/test-login.log" 2>&1 &
-          SHINKA_DB_URL=jdbc:postgresql://localhost:5432/shinka SHINKA_DB_USER=shinka SHINKA_DB_PASSWORD="$DB_PASSWORD" \
-          SHINKA_AUTH_JWKS_URI=http://localhost:6061/auth/v1/.well-known/jwks.json \
-          SHINKA_AUTH_ISSUER=http://localhost:6061/auth/v1 SHINKA_SUPABASE_SECRET_KEY="$TEST_LOGIN_SECRET" \
-          SHINKA_SYNC_AUDIENCE=http://powersync.shinka.test:8090 SHINKA_SYNC_ISSUER=http://api.shinka.test:8080 \
-          SHINKA_SYNC_SIGNING_KEY="$(node tools/generate-sync-key.mjs)" SHINKA_WEB_ORIGINS=http://localhost:8081 \
-          SHINKA_MAINTENANCE_CRON=- \
-            nohup java -jar build/api/shinka-app-*.jar > "$LOGS/api.log" 2>&1 &
-          node e2e/wait-for.mjs http://localhost:8080/actuator/health 120
-      - name: Quelldatenbank vorbereiten und PowerSync starten
-        run: |
-          docker exec -i postgres psql -U shinka -d shinka -v ON_ERROR_STOP=1 -v replication_role=powersync_repl \
-            < infra/powersync/source-setup.sql 2>&1 | tee "$LOGS/start-powersync.log"
-          docker run -d --name powersync --network host \
-            -v "$PWD/infra/powersync/service.yaml:/config/service.yaml:ro" \
-            -v "$PWD/sync/sync-config.yaml:/config/sync-config.yaml:ro" \
-            -e PS_SOURCE_URI=postgresql://powersync_repl:repl-e2e@localhost:5432/shinka \
-            -e PS_STORAGE_URI="postgresql://shinka:$DB_PASSWORD@localhost:5432/powersync_storage" \
-            -e PS_PORT=8090 -e PS_JWKS_URI=http://localhost:8080/.well-known/jwks.json \
-            -e PS_AUDIENCE=http://powersync.shinka.test:8090 \
-            "$POWERSYNC_IMAGE" start -r unified -c /config/service.yaml 2>&1 | tee -a "$LOGS/start-powersync.log"
-          node e2e/wait-for.mjs http://localhost:8090/probes/liveness 120
+      - name: Dienste starten, PostgreSQL, Test-Anmeldung, API und PowerSync
+        run: bash e2e/ci-services.sh
       - name: Web-App für die Testadressen bauen und ausliefern
         run: |
           pnpm --filter @shinka/app export:web > "$LOGS/export-web.log" 2>&1
@@ -168,8 +150,17 @@ jobs:
           EXPO_PUBLIC_SHINKA_API_URL: http://api.shinka.test:8080
           EXPO_PUBLIC_SHINKA_POWERSYNC_URL: http://powersync.shinka.test:8090
           EXPO_PUBLIC_SHINKA_TEST_LOGIN_URL: http://login.shinka.test:6061
+          # Der Test-Anmeldedienst bildet für die Tests auch die Endpunkte von Supabase Auth nach.
+          EXPO_PUBLIC_SUPABASE_URL: http://login.shinka.test:6061
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_nur_fuer_tests
       - name: Zwei Geräte offline testen und aufnehmen
-        run: E2E_CHROME="$(command -v google-chrome)" node e2e/two-devices.mjs 2>&1 | tee "$LOGS/e2e.log"
+        run: E2E_CHROME="$(command -v google-chrome)" node e2e/two-devices.mjs 2>&1 | tee "$LOGS/e2e-zwei-geraete.log"
+      - name: Abmelden, Kontowechsel und Rettungspaket testen und aufnehmen
+        if: ${{ !cancelled() }}
+        run: E2E_CHROME="$(command -v google-chrome)" node e2e/sign-out.mjs 2>&1 | tee "$LOGS/e2e-abmelden.log"
+      - name: Anmeldung per E-Mail-Code testen und aufnehmen
+        if: ${{ !cancelled() }}
+        run: E2E_CHROME="$(command -v google-chrome)" node e2e/email-sign-in.mjs 2>&1 | tee "$LOGS/e2e-e-mail.log"
       - name: Protokolle der Dienste sichern
         if: always()
         run: |
@@ -177,7 +168,7 @@ jobs:
           docker logs postgres > "$LOGS/postgres.log" 2>&1 || true
       - name: Fehler als Hinweise zeigen
         if: failure()
-        run: node e2e/report-failure.mjs "$LOGS" e2e/out/konsole.log
+        run: node e2e/report-failure.mjs "$LOGS" e2e/out/zwei-geraete-konsole.log e2e/out/abmelden-konsole.log e2e/out/e-mail-anmeldung-konsole.log
       - name: Video, Bericht und Protokolle bereitstellen
         if: always()
         uses: actions/upload-artifact@v7
@@ -186,6 +177,119 @@ jobs:
           path: |
             e2e/out/
             /tmp/e2e-logs/
+          retention-days: 14
+
+  android:
+    name: Android-App mit SQLCipher bauen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      EXPO_NO_TELEMETRY: '1'
+      # Nur für den Testbau: unverschlüsselter Verkehr zu den Diensten des Runners (app.config.ts).
+      SHINKA_TEST_BUILD: '1'
+      # Der Emulator erreicht die Dienste des Runners über 10.0.2.2.
+      EXPO_PUBLIC_SHINKA_API_URL: http://10.0.2.2:8080
+      EXPO_PUBLIC_SHINKA_POWERSYNC_URL: http://10.0.2.2:8090
+      EXPO_PUBLIC_SHINKA_TEST_LOGIN_URL: http://10.0.2.2:6061
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+      - run: pnpm install --frozen-lockfile
+      - name: Natives Projekt erzeugen
+        working-directory: apps/app
+        run: pnpm exec expo prebuild --platform android --no-install
+        env:
+          CI: '1'
+      - name: APK für den Emulator bauen
+        working-directory: apps/app/android
+        shell: bash
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon 2>&1 | tee /tmp/gradle.log
+      - name: SQLCipher im Bau prüfen
+        shell: bash
+        run: |
+          grep -q '\[OP-SQLITE\] using sqlcipher' /tmp/gradle.log
+          apk=apps/app/android/app/build/outputs/apk/release/app-release.apk
+          lib=$(unzip -Z1 "$apk" | grep 'libop-sqlite\.so$' | head -1)
+          hits=$(unzip -p "$apk" "$lib" | strings | grep -ci 'sqlcipher' || true)
+          if [ "$hits" = "0" ]; then
+            echo "::error::In $lib steckt kein SQLCipher"
+            exit 1
+          fi
+          echo "::notice title=Android-Bau::SQLCipher eingebaut ($hits Fundstellen in $lib); APK $(du -h "$apk" | cut -f1)"
+      - name: Gradle-Fehler als Hinweise zeigen
+        if: failure()
+        run: |
+          grep -E '^(FAILURE|e: |error:|\* What went wrong|> |  > )|BUILD FAILED|Could not|cannot find' /tmp/gradle.log > /tmp/gradle-fehler.log || true
+          node e2e/report-failure.mjs /tmp/gradle-fehler.log
+      - uses: actions/upload-artifact@v7
+        with:
+          name: shinka-android
+          path: apps/app/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  android-e2e:
+    name: Android im Emulator, verschlüsselt, Abgleich und Abmelden
+    needs: [java, android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      DB_PASSWORD: shinka-e2e
+      TEST_LOGIN_SECRET: sb_secret_nur_fuer_den_e2e_test
+      LOGS: /tmp/e2e-logs
+      POWERSYNC_IMAGE: journeyapps/powersync-service:1.31.1
+      APK: build/android/app-release.apk
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: actions/download-artifact@v8
+        with:
+          name: shinka-api
+          path: build/api
+      - uses: actions/download-artifact@v8
+        with:
+          name: shinka-android
+          path: build/android
+      - name: Dienste starten, PostgreSQL, Test-Anmeldung, API und PowerSync
+        run: bash e2e/ci-services.sh
+      - name: Maestro installieren
+        run: |
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Emulator mit Android 11 starten
+        run: bash e2e/android/emulator.sh 30 900
+      - name: App im Emulator prüfen
+        run: bash e2e/android/run.sh
+      - name: Protokolle sichern
+        if: always()
+        run: |
+          docker logs powersync > "$LOGS/powersync.log" 2>&1 || true
+          cp -r ~/.maestro/tests "$LOGS/maestro" 2>/dev/null || true
+          timeout 30 adb logcat -d > "$LOGS/logcat.txt" 2>&1 || true
+      - name: Fehler als Hinweise zeigen
+        if: failure()
+        run: node e2e/report-failure.mjs "$LOGS/emulator-diagnose.txt" "$LOGS/emulator.log" "$LOGS/api.log" "$LOGS/powersync.log" "$LOGS/test-login.log" "$LOGS/android-fehler.txt"
+      - name: Protokolle bereitstellen
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-e2e
+          path: /tmp/e2e-logs/
           retention-days: 14
 
   database:

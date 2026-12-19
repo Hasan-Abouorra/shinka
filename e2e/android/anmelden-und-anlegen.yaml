@@ -1,0 +1,41 @@
+# Android, Teil 1 (ADR 0019): anmelden, Verschlüsselung prüfen, eine Quest anlegen und hochladen.
+appId: app.shinka
+name: Anmelden, Verschlüsselung prüfen und eine Quest anlegen
+---
+- launchApp:
+    clearState: true
+# Erst wenn die Startseite steht, hört die App auf Links; ein früherer Link geht beim Start verloren.
+- extendedWaitUntil:
+    visible: SHINKA
+    timeout: 90000
+- openLink: shinka://sync
+- extendedWaitUntil:
+    visible:
+      id: login-name
+    timeout: 90000
+- tapOn:
+    id: login-name
+- inputText: ${ACCOUNT}
+- hideKeyboard
+- tapOn:
+    id: login-submit
+- extendedWaitUntil:
+    visible: Verbunden
+    timeout: 90000
+- extendedWaitUntil:
+    visible:
+      id: sync-encryption
+      text: "SQLCipher .*, Datei verschlüsselt"
+    timeout: 30000
+- tapOn:
+    id: new-quest-title
+- inputText: Quest von Android
+- hideKeyboard
+- tapOn:
+    id: new-quest-submit
+- extendedWaitUntil:
+    visible: Quest von Android
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "Wartet auf Upload: 0"
+    timeout: 60000

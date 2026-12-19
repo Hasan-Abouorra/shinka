@@ -71,12 +71,16 @@ export function useSyncState(database: CommonPowerSyncDatabase | null): SyncStat
       },
     });
     const timer = setInterval(() => {
-      void database.getUploadQueueStats().then((stats) => {
-        if (stats.count !== pending) {
-          pending = stats.count;
-          publish();
-        }
-      });
+      void database
+        .getUploadQueueStats()
+        .then((stats) => {
+          if (stats.count !== pending) {
+            pending = stats.count;
+            publish();
+          }
+        })
+        // Nach dem Abmelden ist die Datenbank geschlossen, bis die Ansicht verschwindet.
+        .catch(() => {});
     }, 300);
     return () => {
       unsubscribe();

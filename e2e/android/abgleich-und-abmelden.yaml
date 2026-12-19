@@ -1,0 +1,17 @@
+# Android, Teil 2 (ADR 0019): eine Quest von einem zweiten Gerät erscheint; danach abmelden.
+appId: app.shinka
+name: Abgleich vom Server und Abmelden
+---
+- extendedWaitUntil:
+    visible: Quest vom zweiten Geraet
+    timeout: 90000
+- scrollUntilVisible:
+    element:
+      id: sign-out
+    direction: DOWN
+- tapOn:
+    id: sign-out
+- extendedWaitUntil:
+    visible:
+      id: login-name
+    timeout: 60000

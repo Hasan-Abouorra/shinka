@@ -37,6 +37,13 @@ describe('Lokales Schreiben mit Feldstempeln', () => {
     expect(row?.created_at).toBe('2026-12-18T09:00:00.000Z');
   });
 
+  it('übernimmt eine vorgegebene ID, damit gerettete Zeilen und Verweise auf sie gleich bleiben', async () => {
+    const { writer, rows } = setup();
+    const given = '0193a5b0-7c00-7000-8000-0000000000c7';
+    await expect(writer.insert('quests', { title: 'Gerettet', lens: 'general' }, { id: given })).resolves.toBe(given);
+    expect(rows('SELECT id, user_id, title FROM quests')).toEqual([{ id: given, user_id: USER, title: 'Gerettet' }]);
+  });
+
   it('stempelt beim Ändern nur die geänderten Felder neu, eine Feldgruppe unter ihrem Namen', async () => {
     const { writer, rows } = setup();
     const id = await writer.insert('quests', { title: 'Laufen', lens: 'general', payload: { v: 1 } });

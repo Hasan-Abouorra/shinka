@@ -2,13 +2,13 @@
 
 Personal Productivity Universe: eine adaptive To-do- und Productivity-App für iOS, Android und Web. Produktkonzept, Architektur und Freigaben stehen im [Konzeptdokument](https://claude.ai/artifact/Wr3uVYXp1Vzz7TfKX9h7Tb), die Architekturentscheidungen in [docs/adr](docs/adr).
 
-Dieser Stand umfasst das Fundament für das MVP (Projektstruktur, Domänenkern mit Typerkennung und Wiederholungsplanung, Verträge, Datenbankschema, Architekturtests), Roadmap-Schritt 2 (die API mit Konten, Anmeldung, Geräten, Upload, Export und Kontolöschung) und den ersten Teil von Schritt 3: Synchronisierung über PowerSync im Web, geprüft mit zwei Geräten ohne Netz (ADR 0018). iOS und Android, die verschlüsselte lokale Datenbank, die Anmeldung mit Supabase und die Screens folgen. Was davon tatsächlich läuft, was nur ein Gerüst ist und welche Risiken offen sind, steht in der [technischen Bestandsaufnahme](docs/bestandsaufnahme.md).
+Dieser Stand umfasst das Fundament für das MVP (Projektstruktur, Domänenkern mit Typerkennung und Wiederholungsplanung, Verträge, Datenbankschema, Architekturtests), Roadmap-Schritt 2 (die API mit Konten, Anmeldung, Geräten, Upload, Export und Kontolöschung) und Roadmap-Schritt 3. Teil 1 bringt die Synchronisierung über PowerSync im Web, geprüft mit zwei Geräten ohne Netz (ADR 0018). Teil 2 bringt das Abmelden nach ADR 0012 mit Rettungspaket, iOS und Android mit SQLCipher und die Anmeldung per E-Mail-Code über Supabase (ADR 0019). Die Screens für Quests folgen mit Schritt 4. Was davon tatsächlich läuft, was nur ein Gerüst ist und welche Risiken offen sind, steht in der [technischen Bestandsaufnahme](docs/bestandsaufnahme.md).
 
 ## Aufbau
 
 | Pfad | Inhalt |
 | --- | --- |
-| `apps/app` | Expo-App für iOS, Android und Web mit Expo Router |
+| `apps/app` | Expo-App für iOS, Android und Web mit Expo Router; Dateien mit `.web.ts` gelten nur im Browser |
 | `apps/api` | Backend: `shinka-domain` mit reiner Fachlogik, `shinka-persistence` mit Datenbankzugriff über JDBC, `shinka-app` mit Spring Boot für Endpunkte, Sicherheit und Wartungsaufgaben |
 | `packages/core` | Domänenkern ohne UI: IDs, Ereignisse, XP, Wochenrhythmus, Konfliktregeln |
 | `packages/lenses` | Lens-Katalog, eine Lens pro Ordner, mit versionierten Zod-Schemas und Signalen für die Typerkennung |
@@ -18,8 +18,9 @@ Dieser Stand umfasst das Fundament für das MVP (Projektstruktur, Domänenkern m
 | `contracts` | Erzeugte JSON Schemas, Beispiel-Nutzlasten, Regeldateien für Java, OpenAPI |
 | `db/migrations`, `db/tests` | Flyway-Migrationen und SQL-Prüfungen ihrer Zusagen |
 | `sync` | Sync Streams für PowerSync |
-| `infra` | Docker Compose für die lokale Datenbank, Einrichtung der Quelldatenbank und Konfiguration für PowerSync, Test-Anmeldedienst |
-| `e2e` | Test mit zwei Geräten im Browser, mit Video |
+| `infra` | Docker Compose für die lokale Datenbank, Einrichtung der Quelldatenbank und Konfiguration für PowerSync, Test-Anmeldedienst samt Nachbildung der E-Mail-Code-Anmeldung von Supabase |
+| `e2e` | Browser-Tests mit zwei Geräten und Video; `e2e/android` für den Emulator |
+| `docs/betrieb` | Einrichtung von Supabase und PowerSync Cloud |
 | `docs/adr` | Architekturentscheidungen |
 | `tools` | Selbstprobe der Architekturregeln, Erzeugen des Schlüssels für Sync-Tokens |
 
@@ -28,6 +29,7 @@ Dieser Stand umfasst das Fundament für das MVP (Projektstruktur, Domänenkern m
 - Node.js 22 (`.nvmrc`) und pnpm 10.28 über Corepack: `corepack enable`
 - JDK 25 und Maven 3.9 für das Backend
 - Docker für die lokale Datenbank
+- Für einen Entwicklungsbau der App: Android Studio mit Android SDK, für iOS ein Mac mit Xcode
 
 ## Befehle
 
@@ -40,8 +42,8 @@ Dieser Stand umfasst das Fundament für das MVP (Projektstruktur, Domänenkern m
 | `pnpm --filter @shinka/app export:web` | Web-Build nach `apps/app/dist` |
 | `mvn -f apps/api/pom.xml verify` | Backend bauen und testen, einschließlich Schema-Parität und ArchUnit |
 | `docker compose -f infra/docker-compose.yml up -d` | Lokale PostgreSQL mit logischer Replikation starten |
-| `pnpm --filter @shinka/app start` | Entwicklungsserver; der QR-Code öffnet die App in Expo Go auf dem Telefon (noch ungeprüft) |
-| `node e2e/two-devices.mjs` | Test mit zwei Geräten gegen laufende Dienste; Video nach `e2e/out/` |
+| `pnpm --filter @shinka/app exec expo run:android` | Entwicklungsbau auf Android; Expo Go reicht wegen SQLCipher nicht mehr (für iOS: `run:ios` auf einem Mac) |
+| `node e2e/two-devices.mjs`, `node e2e/sign-out.mjs`, `node e2e/email-sign-in.mjs` | Browser-Tests gegen laufende Dienste; Video und Bericht nach `e2e/out/` |
 
 Migration und Datenbankprüfungen lokal:
 
@@ -75,6 +77,17 @@ Die API startet nur, wenn diese Variablen gesetzt sind. Geheimnisse gehören in 
 
 Die Integrationstests brauchen `SHINKA_TEST_JDBC_URL` (sowie `SHINKA_TEST_DB_USER` und `SHINKA_TEST_DB_PASSWORD`); ohne sie werden sie lokal übersprungen, in der CI schlagen sie fehl.
 
+## Umgebung der App
+
+| Variable | Bedeutung |
+| --- | --- |
+| `EXPO_PUBLIC_SHINKA_API_URL`, `EXPO_PUBLIC_SHINKA_POWERSYNC_URL` | Adressen von API und PowerSync; ohne sie bleibt die Synchronisierung aus |
+| `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase-Projekt und sein öffentlicher Schlüssel (`sb_publishable_…`) für die Anmeldung per E-Mail-Code |
+| `EXPO_PUBLIC_SHINKA_TEST_LOGIN_URL` | Nur Entwicklung und CI: Test-Anmeldedienst |
+| `SHINKA_TEST_BUILD=1` | Nur beim Bauen für den Emulator in der CI: erlaubt unverschlüsselten Verkehr zu `10.0.2.2` |
+
+Wie Supabase und PowerSync Cloud eingerichtet werden, steht in [docs/betrieb/cloud-einrichtung.md](docs/betrieb/cloud-einrichtung.md).
+
 ## Synchronisierung lokal ausprobieren
 
 Die Synchronisierung braucht fünf Dienste: PostgreSQL mit logischer Replikation, die API, PowerSync, den Test-Anmeldedienst und die Web-App. Wie sie zusammen starten, zeigt der CI-Job `e2e` in `.github/workflows/ci.yml` Schritt für Schritt; dieser Ablauf ist geprüft. Wichtig dabei:
@@ -83,24 +96,32 @@ Die Synchronisierung braucht fünf Dienste: PostgreSQL mit logischer Replikation
 - PowerSync liest `infra/powersync/service.yaml` und `sync/sync-config.yaml` aus demselben Verzeichnis, Docker-Image `journeyapps/powersync-service:1.31.1`.
 - Der Test-Anmeldedienst (`node infra/test-login/server.mjs`) ist nur für Entwicklung und Tests da. Die API zeigt dann mit `SHINKA_AUTH_JWKS_URI` und `SHINKA_AUTH_ISSUER` auf ihn, `SHINKA_SUPABASE_SECRET_KEY` gleicht `TEST_LOGIN_SECRET`.
 - Die Web-App bekommt die Adressen beim Bauen: `EXPO_PUBLIC_SHINKA_API_URL`, `EXPO_PUBLIC_SHINKA_POWERSYNC_URL`, `EXPO_PUBLIC_SHINKA_TEST_LOGIN_URL`. Sie muss unter `localhost` oder HTTPS laufen. Die Testansicht liegt unter `/sync`.
+- Für die Anmeldung per E-Mail-Code ohne Supabase-Projekt zeigt `EXPO_PUBLIC_SUPABASE_URL` auf den Test-Anmeldedienst, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` ist dann beliebig. Den Code liefert `GET <Test-Anmeldedienst>/test/codes/<adresse>` statt einer E-Mail.
 
-## Stand der Prüfung am 18. Dezember 2026
+## Stand der Prüfung am 19. Dezember 2026
 
-„Lokal“ heißt in der Arbeitsumgebung ausgeführt, „CI“ auf GitHub Actions. Den Verlauf seit dem ersten CI-Lauf am 15. Dezember 2026 beschreibt die [Bestandsaufnahme](docs/bestandsaufnahme.md), Abschnitte 17 und 18. Die Zahlen der CI stammen aus den Hinweisen der Läufe für Pull Request #2.
+„Lokal“ heißt in der Arbeitsumgebung ausgeführt, „CI“ auf GitHub Actions. Den Verlauf seit dem ersten CI-Lauf am 15. Dezember 2026 beschreibt die [Bestandsaufnahme](docs/bestandsaufnahme.md), Abschnitte 17 bis 19. Die Zahlen der CI stammen aus den Hinweisen der Läufe für Pull Request #3.
 
 | Bereich | Ergebnis | Wo geprüft |
 | --- | --- | --- |
-| TypeScript | Lint ohne Befund, keine Typfehler, 26 Testdateien mit 521 Tests grün, darunter der feste Testsatz der Typerkennung und 27 Tests für `@shinka/sync` | Lokal und CI |
+| TypeScript | Lint ohne Befund, keine Typfehler, 32 Testdateien mit 550 Tests grün, darunter der feste Testsatz der Typerkennung, 53 Tests für `@shinka/sync` und 3 für die App | Lokal und CI |
 | Verträge | 25 Vertragsdateien aktuell, Parität Zod/Ajv, OpenAPI gültig | Lokal und CI |
 | Architekturregeln | 14 Regeln ohne Verstoß, alle 18 Proben schlagen an | Lokal und CI |
 | Sync-Konfiguration | Vom Compiler von PowerSync (0.45.3) ohne Fehler übersetzt; Tabellen, Kontofilter und Publikation stimmen überein | Lokal und CI |
-| App | Typprüfung und Web-Build; Testansicht `/sync` im Browser mit zwei Geräten | Lokal und CI; iOS, Android und Expo Go noch nicht |
+| App im Web | Typprüfung und Web-Build; Testansicht `/sync` mit drei Browser-Tests | Lokal und CI |
+| App auf Android | Release-Bau für den Emulator, SQLCipher in der nativen Bibliothek nachgewiesen. Im Emulator mit Android 11: Anmeldung, Datei auf dem Gerät nicht als SQLite lesbar, Quest beim Server, Quest eines zweiten Geräts angekommen, nach dem Abmelden keine Datenbankdatei und kein Wert der App mehr | Nur CI; hier gibt es kein Android SDK |
+| App auf iOS | Nur über die gemeinsame Typprüfung | Weder lokal noch in der CI gebaut |
 | Datenbank | Migration V1 und die drei SQL-Prüfungen | Lokal gegen PostgreSQL 16, in der CI gegen 17 |
-| Backend | Domäne 91, Datenbankzugriff 31 und Spring-Anwendung 161 Testfälle grün, keiner übersprungen; neu ist `CorsTest` mit 3 Tests | Spring nur in der CI; Domäne und Datenbankzugriff auch lokal ohne Maven |
+| Backend | Domäne 91, Datenbankzugriff 31 und Spring-Anwendung 161 Testfälle grün, keiner übersprungen | Spring nur in der CI; Domäne und Datenbankzugriff auch lokal ohne Maven |
 | Zwei Geräte offline | Alle Schritte bestanden: Abgleich, Änderungen ohne Netz, Zusammenführen verschiedener Felder, Konflikt im selben Feld nach Feldstempel, Kontowechsel | CI gegen die echte API, PostgreSQL 17 und PowerSync 1.31.1; lokal gegen eine vorläufige Nachbildung der API |
+| Abmelden und Rettungspaket | Alle Schritte bestanden: Rückfrage vor dem Abmelden, Sichern als Datei, danach nichts mehr im Browser, neue Geräte-ID, Abmeldung durch den Server mit Rettungspaket, Übernehmen nach erneuter Anmeldung | CI gegen die echte API; lokal gegen die Nachbildung |
+| Anmeldung per E-Mail-Code | Alle Schritte bestanden: falscher Code abgelehnt, zwei Geräte im selben Konto, beim Abmelden endet die Sitzung beim Anmeldedienst, das andere Gerät bleibt angemeldet | CI gegen die echte API; in beiden Fällen gegen die Nachbildung von Supabase Auth im Test-Anmeldedienst, nicht gegen Supabase selbst |
 | Aussagekraft des Tests mit zwei Geräten | Erkennt einen Server, der nach Ankunft statt nach Feldstempel entscheidet, und einen Stream ohne Kontofilter | Lokal, einmalig |
-| CI-Workflow | actionlint mit shellcheck ohne Befund; auf GitHub alle vier Jobs grün | Lokal und CI |
+| Aussagekraft der Tests aus Teil 2 | Erkennen drei eingebaute Fehler: Datenbank bleibt nach dem Abmelden, kein Rettungspaket bei 409, Sitzung beim Anmeldedienst bleibt | Lokal, einmalig |
+| CI-Workflow | actionlint mit shellcheck ohne Befund; auf GitHub alle sechs Jobs grün | Lokal und CI |
 
 ## Nächste Schritte
 
-Roadmap-Schritt 2 ist abgeschlossen und mit Pull Request #1 in `main`. Schritt 3, Teil 1 ist mit Pull Request #2 in `main`: Synchronisierung über PowerSync im Web, geprüft mit zwei Geräten ohne Netz (ADR 0018, freigegeben als E15). Teil 2 bringt iOS und Android mit verschlüsselter lokaler Datenbank, das vollständige Abmelden nach ADR 0012, die Anmeldung mit Supabase und PowerSync Cloud. Details stehen in der [Bestandsaufnahme](docs/bestandsaufnahme.md), Abschnitt 18.
+Roadmap-Schritt 2 ist abgeschlossen und mit Pull Request #1 in `main`. Schritt 3, Teil 1 ist mit Pull Request #2 in `main`: Synchronisierung über PowerSync im Web, geprüft mit zwei Geräten ohne Netz (ADR 0018, freigegeben als E15). Teil 2 ist mit Pull Request #3 in `main`: Abmelden nach ADR 0012 mit Rettungspaket, iOS und Android mit SQLCipher und die Anmeldung per E-Mail-Code (ADR 0019, freigegeben als E16). Details stehen in der [Bestandsaufnahme](docs/bestandsaufnahme.md), Abschnitt 19.
+
+Für den Betrieb fehlt noch, was Hasans Konten braucht: das Supabase-Projekt und PowerSync Cloud in der EU ([Anleitung](docs/betrieb/cloud-einrichtung.md)) sowie die Entwicklerkonten bei Apple und Google. Offen ist auch, wo PostgreSQL und die API laufen. Schritt 4 bringt die Quest-Liste und das Board.

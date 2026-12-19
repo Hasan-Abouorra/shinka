@@ -124,6 +124,7 @@ class PostgresAccountDeletionTest {
             api.requestDeletion(identity);
         }
         try (Run first = new Run(); Run second = new Run()) {
+            long firstSession = first.count("SELECT pg_backend_pid()");
             assertTrue(first.claim(userId), "Der erste Lauf reserviert das Konto");
             long started = System.nanoTime();
             assertEquals(AccountPurge.Outcome.IN_PROGRESS, second.attempt(userId), "Der zweite Lauf überspringt es");
@@ -132,6 +133,7 @@ class PostgresAccountDeletionTest {
             assertEquals(0, provider.calls(identity), "Kein doppelter Aufruf beim Anmeldedienst");
 
             first.connection.close(); // Abbruch ohne Bestätigung: PostgreSQL beendet Transaktion und Sperre
+            second.awaitSessionEnd(firstSession);
             assertEquals(AccountPurge.Outcome.PURGED, second.attempt(userId),
                     "Nach dem Abbruch des ersten Laufs geht die Löschung nicht verloren");
             assertEquals(1, provider.calls(identity));
@@ -267,6 +269,19 @@ class PostgresAccountDeletionTest {
             AccountData.execute(connection, "DROP TRIGGER " + name + " ON users");
             AccountData.execute(connection, "DROP FUNCTION " + name + "()");
             connection.commit();
+        }
+
+        /**
+         * Wartet, bis PostgreSQL die Sitzung beendet hat. Schließt ein Client seine Verbindung, wartet er darauf
+         * nicht: Der Serverprozess bricht Transaktion und Sperren erst kurz danach ab. Aus pg_stat_activity
+         * verschwindet er erst nach diesem Abbruch.
+         */
+        void awaitSessionEnd(long session) throws Exception {
+            long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+            while (count("SELECT count(*) FROM pg_stat_activity WHERE pid = ?", session) > 0) {
+                assertTrue(System.nanoTime() < deadline, "PostgreSQL beendet die Sitzung des abgebrochenen Laufs");
+                Thread.sleep(20);
+            }
         }
 
         /** Zeilen des Kontos in allen Tabellen; bestätigt sofort, damit keine Lesesperre liegen bleibt. */
