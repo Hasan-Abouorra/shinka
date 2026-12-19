@@ -76,7 +76,8 @@ const PROBES = [
   },
   {
     rule: 'app-logik-ohne-routen',
-    files: { 'apps/app/src/__arch_probe__.ts': "export { default } from '../app/index';\n" },
+    // Seit Schritt 4 liegt Home unter app/(tabs)/; die Testansicht ist eine Route, die bleibt.
+    files: { 'apps/app/src/__arch_probe__.ts': "export { default } from '../app/sync';\n" },
   },
   {
     rule: 'keine-tests-im-produktivcode',

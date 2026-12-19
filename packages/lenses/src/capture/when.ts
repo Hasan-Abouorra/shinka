@@ -275,6 +275,14 @@ const RULES: readonly Rule[] = [
   },
 ];
 
+/** „bis Freitag“, „until Friday“: Das Bindewort gehört zum Termin, nicht in den Titel. */
+const CONNECTOR = new RegExp(`${W}(?:bis(?:\\s+(?:zum|zur|spätestens))?|spätestens|until|by)\\s+$`, 'iu');
+
+function withConnector(input: string, span: Span): Span {
+  const match = CONNECTOR.exec(input.slice(0, span.start));
+  return match === null ? span : { ...span, start: match.index };
+}
+
 export function parseWhen(input: string, today: string): When {
   if (!isLocalDay(today)) {
     throw new TypeError(`today ist kein Tag JJJJ-MM-TT: ${today}`);
@@ -317,5 +325,5 @@ export function parseWhen(input: string, today: string): When {
   }
 
   const firstDay = day ?? recurrenceStart ?? (clock !== null ? today : null);
-  return { day: firstDay, time: clock, recurrence, spans };
+  return { day: firstDay, time: clock, recurrence, spans: spans.map((span) => withConnector(input, span)) };
 }

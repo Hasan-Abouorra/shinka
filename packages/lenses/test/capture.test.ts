@@ -84,6 +84,17 @@ describe('captureQuest', () => {
 });
 
 describe('parseWhen', () => {
+  it('nimmt „bis“ vor einem Termin aus dem Titel', () => {
+    expect(captureQuest('Winkler Kapitel 6 lesen bis Freitag', context)).toMatchObject({
+      title: 'Winkler Kapitel 6 lesen',
+      due: { day: '2026-12-11', time: null },
+    });
+    expect(captureQuest('Steuer abgeben bis zum 31.12.', context).title).toBe('Steuer abgeben');
+    expect(captureQuest('Send report by Friday', context).title).toBe('Send report');
+    // Ohne Termin dahinter bleibt das Wort im Titel.
+    expect(captureQuest('Bis ans Ende lesen', context).title).toBe('Bis ans Ende lesen');
+  });
+
   it('übergeht unmögliche Daten und Uhrzeiten', () => {
     expect(parseWhen('Abgabe 31.02.', CAPTURE_TODAY).day).toBeNull();
     expect(parseWhen('um 25 Uhr', CAPTURE_TODAY).time).toBeNull();

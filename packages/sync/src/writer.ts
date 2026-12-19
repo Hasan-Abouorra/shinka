@@ -26,8 +26,9 @@ export type RowValues = Readonly<Record<string, unknown>>;
 
 export interface LocalWriter {
   /**
-   * Legt eine Zeile an, mit einem Stempel für alle Felder; liefert die neue ID. Eine eigene ID gibt
-   * nur das Übernehmen eines Rettungspakets vor, damit Verweise auf die Zeile gültig bleiben.
+   * Legt eine Zeile an, mit einem Stempel für alle Felder; liefert die neue ID. Eine eigene ID geben
+   * nur das Übernehmen eines Rettungspakets vor, damit Verweise auf die Zeile gültig bleiben, und das
+   * Profil, dessen ID die des Kontos ist.
    */
   insert(table: string, values: RowValues, given?: { readonly id?: string }): Promise<string>;
   /** Ändert Felder einer Zeile; jedes geänderte Feld oder jede Feldgruppe bekommt einen neuen Stempel. */

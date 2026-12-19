@@ -183,7 +183,8 @@ export async function api(device, method, path) {
  * Führt ein Szenario mit zwei Geräten aus. Am Ende prüft ein eigener Schritt, dass kein Text, den
  * der Test eingetippt hat, in den Konsolen der Browser auftaucht (ADR 0012, Punkt 6).
  *
- * @param {{ name: string, title: string, intro: string, steps: number, video: string }} options
+ * @param {{ name: string, title: string, intro: string, steps: number, video: string, path?: string }} options
+ *   `path` öffnet statt der Sync-Testansicht eine andere Seite der App, etwa `/` für die Screens aus Schritt 4.
  * @param {(context: { a: Device, b: Device, devices: Device[], step: Function, setOnline: Function }) => Promise<void>} scenario
  */
 export async function runScenario(options, scenario) {
@@ -225,7 +226,7 @@ export async function runScenario(options, scenario) {
       page.on('pageerror', (error) => console.error(`[${id}] ${error.message}`));
       page.on('console', record(''));
       page.on('worker', (worker) => worker.on?.('console', record(' worker')));
-      await page.goto(APP_URL);
+      await page.goto(options.path === undefined ? APP_URL : new URL(options.path, APP_URL).href);
       await recorder?.attach(id, page);
       devices.push(new Device(id, page, network, typed));
     }

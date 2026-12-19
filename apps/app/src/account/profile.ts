@@ -1,0 +1,95 @@
+import { useMemo } from 'react';
+import { isTimeZone, localDayOf } from '@shinka/core';
+import { LENSES, MAX_VOCABULARY_SIZE, type CaptureVocabulary, type LensId } from '@shinka/lenses';
+import { useRows } from '../sync/hooks';
+import type { SyncClient } from '../sync/sync-client';
+
+/** Fällt die Zone des Geräts aus, gilt die der Datenbank (`profiles.timezone`). */
+const FALLBACK_TIME_ZONE = 'Europe/Berlin';
+
+export function deviceTimeZone(): string {
+  try {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return typeof zone === 'string' && isTimeZone(zone) ? zone : FALLBACK_TIME_ZONE;
+  } catch {
+    return FALLBACK_TIME_ZONE;
+  }
+}
+
+export interface Profile {
+  /** Gibt es die Zeile schon? Die App legt sie erst an, wenn sie etwas speichern muss (ADR 0020). */
+  readonly exists: boolean;
+  /** Zone des Profils, sonst die des Geräts; aus ihr ergeben sich „heute“ und Termine (ADR 0014). */
+  readonly timeZone: string;
+  readonly settings: Readonly<Record<string, unknown>>;
+  /** Eigene Wörter aus Korrekturen der Typerkennung. */
+  readonly vocabulary: CaptureVocabulary;
+}
+
+interface ProfileRow {
+  readonly timezone: string | null;
+  readonly settings: string | null;
+}
+
+function parseSettings(raw: string | null): Record<string, unknown> {
+  if (raw === null) {
+    return {};
+  }
+  try {
+    const value = JSON.parse(raw) as unknown;
+    return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Nur Einträge, deren Lens es gibt; was ein anderes Gerät Unbekanntes schreibt, bleibt außen vor. */
+function vocabularyOf(settings: Record<string, unknown>): CaptureVocabulary {
+  const raw = settings.captureVocabulary;
+  if (typeof raw !== 'object' || raw === null) {
+    return {};
+  }
+  return Object.fromEntries(
+    Object.entries(raw).filter(
+      (entry): entry is [string, LensId] => typeof entry[1] === 'string' && Object.prototype.hasOwnProperty.call(LENSES, entry[1]),
+    ),
+  );
+}
+
+export function useProfile(client: SyncClient): Profile {
+  const rows = useRows<ProfileRow>(client.database, 'SELECT timezone, settings FROM profiles WHERE id = ?', [client.session.userId]);
+  const row = rows[0];
+  return useMemo(() => {
+    const settings = parseSettings(row?.settings ?? null);
+    const zone = row?.timezone ?? null;
+    return {
+      exists: row !== undefined,
+      timeZone: zone !== null && isTimeZone(zone) ? zone : deviceTimeZone(),
+      settings,
+      vocabulary: vocabularyOf(settings),
+    };
+  }, [row]);
+}
+
+/** Heute in der Zone des Profils, als Tag JJJJ-MM-TT. */
+export function todayIn(timeZone: string, now: Date = new Date()): string {
+  return localDayOf(now.toISOString(), timeZone);
+}
+
+/**
+ * Speichert das Vokabular der Typerkennung in den Einstellungen des Profils. Fehlt das Profil, legt
+ * die App es an, mit der ID des Kontos und der Zone des Geräts (Konzept: Datenmodell, `profiles`).
+ */
+export async function saveVocabulary(client: SyncClient, profile: Profile, vocabulary: CaptureVocabulary): Promise<void> {
+  const entries = Object.entries(vocabulary).slice(-MAX_VOCABULARY_SIZE);
+  const settings = { ...profile.settings, captureVocabulary: Object.fromEntries(entries) };
+  if (profile.exists) {
+    await client.writer.update('profiles', client.session.userId, { settings });
+  } else {
+    await client.writer.insert(
+      'profiles',
+      { timezone: profile.timeZone, app_locale: 'de', settings },
+      { id: client.session.userId },
+    );
+  }
+}

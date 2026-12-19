@@ -2,7 +2,7 @@
 
 Personal Productivity Universe: eine adaptive To-do- und Productivity-App für iOS, Android und Web. Produktkonzept, Architektur und Freigaben stehen im [Konzeptdokument](https://claude.ai/artifact/Wr3uVYXp1Vzz7TfKX9h7Tb), die Architekturentscheidungen in [docs/adr](docs/adr).
 
-Dieser Stand umfasst das Fundament für das MVP (Projektstruktur, Domänenkern mit Typerkennung und Wiederholungsplanung, Verträge, Datenbankschema, Architekturtests), Roadmap-Schritt 2 (die API mit Konten, Anmeldung, Geräten, Upload, Export und Kontolöschung) und Roadmap-Schritt 3. Teil 1 bringt die Synchronisierung über PowerSync im Web, geprüft mit zwei Geräten ohne Netz (ADR 0018). Teil 2 bringt das Abmelden nach ADR 0012 mit Rettungspaket, iOS und Android mit SQLCipher und die Anmeldung per E-Mail-Code über Supabase (ADR 0019). Die Screens für Quests folgen mit Schritt 4. Was davon tatsächlich läuft, was nur ein Gerüst ist und welche Risiken offen sind, steht in der [technischen Bestandsaufnahme](docs/bestandsaufnahme.md).
+Dieser Stand umfasst das Fundament für das MVP (Projektstruktur, Domänenkern mit Typerkennung und Wiederholungsplanung, Verträge, Datenbankschema, Architekturtests), Roadmap-Schritt 2 (die API mit Konten, Anmeldung, Geräten, Upload, Export und Kontolöschung) und Roadmap-Schritt 3. Teil 1 bringt die Synchronisierung über PowerSync im Web, geprüft mit zwei Geräten ohne Netz (ADR 0018). Teil 2 bringt das Abmelden nach ADR 0012 mit Rettungspaket, iOS und Android mit SQLCipher und die Anmeldung per E-Mail-Code über Supabase (ADR 0019). Von Roadmap-Schritt 4 ist Teil 1 umgesetzt: die ersten Screens mit Quest-Liste, Schnellerfassung mit Typerkennung, Details und Abhaken mit XP (ADR 0020). Board und Desktop-Ansicht folgen mit Teil 2. Was davon tatsächlich läuft, was nur ein Gerüst ist und welche Risiken offen sind, steht in der [technischen Bestandsaufnahme](docs/bestandsaufnahme.md).
 
 ## Aufbau
 
@@ -43,7 +43,7 @@ Dieser Stand umfasst das Fundament für das MVP (Projektstruktur, Domänenkern m
 | `mvn -f apps/api/pom.xml verify` | Backend bauen und testen, einschließlich Schema-Parität und ArchUnit |
 | `docker compose -f infra/docker-compose.yml up -d` | Lokale PostgreSQL mit logischer Replikation starten |
 | `pnpm --filter @shinka/app exec expo run:android` | Entwicklungsbau auf Android; Expo Go reicht wegen SQLCipher nicht mehr (für iOS: `run:ios` auf einem Mac) |
-| `node e2e/two-devices.mjs`, `node e2e/sign-out.mjs`, `node e2e/email-sign-in.mjs` | Browser-Tests gegen laufende Dienste; Video und Bericht nach `e2e/out/` |
+| `node e2e/two-devices.mjs`, `node e2e/sign-out.mjs`, `node e2e/email-sign-in.mjs`, `node e2e/quests.mjs` | Browser-Tests gegen laufende Dienste; Video und Bericht nach `e2e/out/` |
 
 Migration und Datenbankprüfungen lokal:
 
@@ -95,7 +95,7 @@ Die Synchronisierung braucht fünf Dienste: PostgreSQL mit logischer Replikation
 - `infra/powersync/source-setup.sql` läuft einmal nach dem ersten Start der API, wenn Flyway die Tabellen angelegt hat. Es braucht die Rolle für die Replikation: `psql -v replication_role=<rolle> -f infra/powersync/source-setup.sql`.
 - PowerSync liest `infra/powersync/service.yaml` und `sync/sync-config.yaml` aus demselben Verzeichnis, Docker-Image `journeyapps/powersync-service:1.31.1`.
 - Der Test-Anmeldedienst (`node infra/test-login/server.mjs`) ist nur für Entwicklung und Tests da. Die API zeigt dann mit `SHINKA_AUTH_JWKS_URI` und `SHINKA_AUTH_ISSUER` auf ihn, `SHINKA_SUPABASE_SECRET_KEY` gleicht `TEST_LOGIN_SECRET`.
-- Die Web-App bekommt die Adressen beim Bauen: `EXPO_PUBLIC_SHINKA_API_URL`, `EXPO_PUBLIC_SHINKA_POWERSYNC_URL`, `EXPO_PUBLIC_SHINKA_TEST_LOGIN_URL`. Sie muss unter `localhost` oder HTTPS laufen. Die Testansicht liegt unter `/sync`.
+- Die Web-App bekommt die Adressen beim Bauen: `EXPO_PUBLIC_SHINKA_API_URL`, `EXPO_PUBLIC_SHINKA_POWERSYNC_URL`, `EXPO_PUBLIC_SHINKA_TEST_LOGIN_URL`. Sie muss unter `localhost` oder HTTPS laufen. Die App beginnt unter `/` mit Anmeldung, Home und Quests; die Testansicht liegt unter `/sync`.
 - Für die Anmeldung per E-Mail-Code ohne Supabase-Projekt zeigt `EXPO_PUBLIC_SUPABASE_URL` auf den Test-Anmeldedienst, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` ist dann beliebig. Den Code liefert `GET <Test-Anmeldedienst>/test/codes/<adresse>` statt einer E-Mail.
 
 ## Stand der Prüfung am 19. Dezember 2026
