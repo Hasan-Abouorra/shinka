@@ -715,6 +715,7 @@ Die Nachbildung der API prüft Nutzlasten nicht gegen die Schemas. Ob der Server
 - **Zu frühe Prüfung im neuen Test.** Im ersten CI-Lauf prüfte der Test die Zahl der Sätze sofort nach der Meldung „Training abgeschlossen“. Auf dem langsameren Rechner der CI hatte die Lens die neue Einheit da noch nicht gezeichnet. Jetzt wartet der Test bei jedem Text bis zu fünf Sekunden, bis er passt. Die Fehlerprobe „nächste Einheit beginnt nicht leer“ schlägt damit weiter an.
 - **Lange Lens im Emulator.** Im ersten Lauf auf Android fand Maestro den Knopf „Bearbeiten“ nicht, weil er unterhalb des Bildschirms lag; Maestro tippt nur auf sichtbare Elemente. Im zweiten Lauf scrollte der Ablauf bis zum Knopf, der dann am unteren Rand unter der Navigationsleiste von Android lag: Der Tipp traf „Zurück“, und die Liste erschien. Jetzt scrollt der Ablauf jedes Element zur Mitte, bevor er tippt. Im dritten Lauf war die Pause von 3 Sekunden schon vorbei, bevor Maestro nach dem Tippen wieder auf den Bildschirm sah. Jetzt läuft nach Satz 1 die Pause von 90 Sekunden für „+15 s“ und „Weiter“; erst danach setzt der Ablauf sie auf 3 Sekunden und wartet nach Satz 2 auf „Pause vorbei“. Alle Läufe zeigten zugleich, dass der Trainingsmodus auf Android greift: „Bildschirm bleibt an“ stand auf dem Bildschirm.
 - **Prüfung der Berechtigung.** Im vierten Lauf bestand der Ablauf auf Android, und Sätze wie Ereignisse lagen in PostgreSQL. Die Prüfung der Berechtigung zum Vibrieren meldete trotzdem einen Fehler: `grep -q` beendete in der Pipe `adb` vorzeitig, und `pipefail` wertete das als Fehlschlag. Jetzt liest das Skript die Ausgabe erst ganz und prüft dann `android.permission.VIBRATE: granted=true`.
+- **Abmelden in der Testansicht unter der Navigationsleiste.** Im fünften Lauf bestanden alle Prüfungen der Fitness-Lens; danach scheiterte das Abmelden in der Testansicht `/sync`. Mit der vierten Quest aus dem neuen Ablauf war die Ansicht länger geworden, und „Abmelden“ endete unter der Navigationsleiste von Android, auch für einen Menschen schwer zu treffen. Die Testansicht endet jetzt um den unteren Rand des Geräts höher (`useSafeAreaInsets`), und der Ablauf scrollt den Knopf zur Mitte. Im Browser ist der Rand 0, dort ändert sich nichts; die Browser-Tests mit der Testansicht laufen lokal weiter grün.
 
 ### Bestehende Tests, die angepasst wurden
 
@@ -724,6 +725,7 @@ Keine Prüfung wurde entfernt oder abgeschwächt.
 - `e2e/quests.mjs` erwartet in der Zeile von Bankdrücken „0 von 4 Sätzen“ statt „0 von 4 erledigt“, weiter mit vier geplanten Sätzen.
 - `e2e/android/quest-erfassen-und-abhaken.yaml` erwartet bei Kniebeugen ebenso „0 von 3 Sätzen“ und trainiert danach mit der Fitness-Lens. `e2e/android/run.sh` prüft zusätzlich Sätze, Ereignisse und die Berechtigung zum Vibrieren.
 - In den Details steht bei Fitness-Quests die Lens statt der Liste „Elemente“. Andere Quests zeigen ihre Elemente wie bisher.
+- `e2e/android/abgleich-und-abmelden.yaml` scrollt „Abmelden“ zur Mitte, bevor es tippt. Die Prüfungen danach sind unverändert.
 
 ### Aussagekraft
 

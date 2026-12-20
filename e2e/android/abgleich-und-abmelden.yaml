@@ -5,10 +5,12 @@ name: Abgleich vom Server und Abmelden
 - extendedWaitUntil:
     visible: Quest vom zweiten Geraet
     timeout: 90000
+# Zur Mitte scrollen: Am unteren Rand liegt die Navigationsleiste von Android, und ein Tipp dort wäre „Zurück“.
 - scrollUntilVisible:
     element:
       id: sign-out
     direction: DOWN
+    centerElement: true
 - tapOn:
     id: sign-out
 - extendedWaitUntil:
