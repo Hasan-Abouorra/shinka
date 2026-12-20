@@ -294,14 +294,20 @@ function tokensOf(result: CaptureResult, draft: QuestDraft, today: string): [str
   if (result.durationMinutes !== null) {
     tokens.push(['Dauer', `${result.durationMinutes} min`]);
   }
-  const set = draft.items.find((item) => item.kind === 'set')?.payload as
-    | { exercise: string; reps: number; weightKg: number | null }
+  const exercise = draft.items.find((item) => item.kind === 'exercise')?.payload as
+    | { name: string; sets: number; reps: number; weightKg: number | null }
     | undefined;
-  if (set !== undefined) {
-    const weight = set.weightKg === null ? '' : ` mit ${number(set.weightKg)} kg`;
-    tokens.push(['Sätze', `${draft.items.length} × ${set.reps}${weight}, ${set.exercise}`]);
+  if (exercise !== undefined) {
+    const weight = exercise.weightKg === null ? '' : ` mit ${number(exercise.weightKg)} kg`;
+    tokens.push(['Sätze', `${exercise.sets} × ${exercise.reps}${weight}, ${exercise.name}`]);
   }
   return tokens;
+}
+
+/** Name der Übung, die die Schnellerfassung im Plan anlegt (ADR 0022). */
+function exerciseOf(draft: QuestDraft): string | null {
+  const payload = draft.items.find((item) => item.kind === 'exercise')?.payload;
+  return payload !== undefined && typeof payload.name === 'string' ? payload.name : null;
 }
 
 function Created({ draft, onAgain }: { draft: QuestDraft; onAgain: () => void }) {
@@ -315,7 +321,7 @@ function Created({ draft, onAgain }: { draft: QuestDraft; onAgain: () => void })
           <Text style={styles.body}>
             „{draft.title}“ liegt jetzt in Quests unter {view.label}.
           </Text>
-          {draft.items.length > 0 && <Text style={styles.muted}>Dazu {draft.items.length} Sätze.</Text>}
+          {exerciseOf(draft) !== null && <Text style={styles.muted}>Dazu die Übung {exerciseOf(draft)} im Trainingsplan.</Text>}
           <View style={styles.wrap}>
             <Pressable role="button" testID="capture-done" style={styles.primarySmall} onPress={close}>
               <Text style={styles.primaryText}>Fertig</Text>

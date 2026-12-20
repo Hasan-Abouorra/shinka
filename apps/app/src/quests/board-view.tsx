@@ -5,7 +5,7 @@ import { lensViewOf } from '../lens-views';
 import { colors, fonts, tint } from '../ui/theme';
 import type { BoardColumn } from './board';
 import { dueLabel, priorityLabel } from './labels';
-import type { ItemCount, QuestRow } from './rows';
+import { itemsLabel, type ItemCount, type QuestRow } from './rows';
 
 interface Rect {
   readonly status: BoardStatus;
@@ -242,12 +242,12 @@ function Card({
         </Text>
         {(items !== undefined || priority !== null) && (
           <Text style={styles.cardMeta} selectable={false}>
-            {[priority, items === undefined ? null : `${items.done} von ${items.total} erledigt`].filter((part) => part !== null).join(' · ')}
+            {[priority, items === undefined ? null : itemsLabel(quest.lens, items)].filter((part) => part !== null).join(' · ')}
           </Text>
         )}
         {items !== undefined && items.total > 0 && (
           <View style={styles.progress}>
-            <View style={[styles.progressFill, { width: `${Math.round((items.done / items.total) * 100)}%`, backgroundColor: color }]} />
+            <View style={[styles.progressFill, { width: `${Math.min(100, Math.round((items.done / items.total) * 100))}%`, backgroundColor: color }]} />
           </View>
         )}
       </Pressable>

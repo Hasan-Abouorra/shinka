@@ -1,0 +1,120 @@
+{
+  "$comment": "Beispiel-Nutzlasten für item.exercise.v1. Zod, Ajv und der Java-Validator müssen gleich urteilen.",
+  "valid": [
+    {
+      "v": 1,
+      "name": "Bankdrücken",
+      "sets": 4,
+      "reps": 8,
+      "weightKg": 82.5,
+      "restSeconds": 120
+    },
+    {
+      "v": 1,
+      "name": "Klimmzüge 💪",
+      "sets": 3,
+      "reps": 8,
+      "weightKg": null
+    },
+    {
+      "v": 1,
+      "name": "Planke",
+      "sets": 20,
+      "reps": 1000,
+      "weightKg": 0,
+      "restSeconds": 0
+    },
+    {
+      "v": 1,
+      "name": "Kreuzheben",
+      "sets": 1,
+      "reps": 1,
+      "weightKg": 1000,
+      "restSeconds": 900
+    }
+  ],
+  "invalid": [
+    {
+      "why": "Mehr als 20 geplante Sätze",
+      "payload": {
+        "v": 1,
+        "name": "Liegestütze",
+        "sets": 21,
+        "reps": 10,
+        "weightKg": null
+      }
+    },
+    {
+      "why": "Kein Satz geplant",
+      "payload": {
+        "v": 1,
+        "name": "Liegestütze",
+        "sets": 0,
+        "reps": 10,
+        "weightKg": null
+      }
+    },
+    {
+      "why": "Pause über 15 Minuten",
+      "payload": {
+        "v": 1,
+        "name": "Kniebeuge",
+        "sets": 5,
+        "reps": 5,
+        "weightKg": 100,
+        "restSeconds": 901
+      }
+    },
+    {
+      "why": "Pause nicht ganzzahlig",
+      "payload": {
+        "v": 1,
+        "name": "Kniebeuge",
+        "sets": 5,
+        "reps": 5,
+        "weightKg": 100,
+        "restSeconds": 90.5
+      }
+    },
+    {
+      "why": "Name leer",
+      "payload": {
+        "v": 1,
+        "name": "",
+        "sets": 3,
+        "reps": 8,
+        "weightKg": 20
+      }
+    },
+    {
+      "why": "Name mit Zeilenumbruch am Ende",
+      "payload": {
+        "v": 1,
+        "name": "Dips\n",
+        "sets": 3,
+        "reps": 8,
+        "weightKg": null
+      }
+    },
+    {
+      "why": "Gewicht fehlt; Körpergewicht ist null, nicht leer",
+      "payload": {
+        "v": 1,
+        "name": "Dips",
+        "sets": 3,
+        "reps": 12
+      }
+    },
+    {
+      "why": "Unbekanntes Feld",
+      "payload": {
+        "v": 1,
+        "name": "Dips",
+        "sets": 3,
+        "reps": 12,
+        "weightKg": null,
+        "tempo": "3-1-1"
+      }
+    }
+  ]
+}

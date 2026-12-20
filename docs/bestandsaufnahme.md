@@ -674,3 +674,73 @@ Die Fehler wurden lokal eingebaut, jeweils gegen einen eigenen Bau des Browser-T
 - Die Befehlspalette gibt es nur im Browser.
 - iOS wird weiterhin nicht gebaut.
 - Die lokalen Browser-Tests laufen gegen die Nachbildung der API, die in der CI gegen die echte.
+
+## 22. Roadmap-Schritt 5, Teil 1: Fitness-Lens mit Pausentimer ohne Netz
+
+Begonnen am 20. Dezember 2026. Hasan hat vier Fragen entschieden: erst Fitness, dann Dev; Übungsplan und Sätze je Einheit; Pausentimer in der App ohne Netz; Abschluss per Knopf. Sie stehen mit den übrigen Festlegungen in ADR 0022. Pull Request #6 bringt Teil 1.
+
+### Umgesetzt
+
+| Bereich | Inhalt |
+| --- | --- |
+| Datenmodell | Neue Elementart `exercise` (`item.exercise.v1`), Sätze als `item.set.v2` mit Einheit und Übung, Migration von Version 1; Kern, Server-Code und Datenbankschema unverändert |
+| Lenses | Trainingslogik in `workout.ts`: nächster Satz, „Letztes Mal“, Volumen, Bestleistungen, Stepper, Ereignis „Satz absolviert“; `occurrenceOf` gemeinsam mit dem Abhaken |
+| Schnellerfassung | „4x8 mit 80 kg“ legt eine Übung mit vier geplanten Sätzen an statt vier Satz-Zeilen (ADR 0022, Punkt 7) |
+| Fitness-Lens | Dauer, Volumen, Sätze; aktueller Satz mit Steppern und „Satz abschließen“; Übungskarten mit Sätzen, „vorher“ und Bestleistung; Übungen anlegen, bearbeiten, entfernen; Zusatzsätze; Volumen im Vergleich; Zusammenfassung und „Training abschließen“ |
+| Pausentimer | Pause je Übung, Standard 90 Sekunden, fest am unteren Rand, „+15 s“ und „Weiter“, Ende als Zeitpunkt, Vibration und „Pause vorbei“, eine Pause für die ganze App |
+| Trainingsmodus | Bildschirm bleibt auf Smartphone und Tablet an (`expo-keep-awake`), Hinweis nur, wenn es geklappt hat; Android fordert die Berechtigung zum Vibrieren an |
+| Liste und Board | „x von y Sätzen“ für die laufende Einheit einer Fitness-Quest |
+| Tests | Vitest für Trainingslogik, Pausentimer und Formular, Beispiel-Nutzlasten für beide Schemas, Browser-Test `e2e/fitness.mjs`, Fitness-Lens im Android-Ablauf mit Prüfung in PostgreSQL |
+
+### Tests und wo sie gelaufen sind
+
+| Prüfung | Lokal | GitHub-CI |
+| --- | --- | --- |
+| `pnpm verify`: 38 Testdateien mit 671 Tests, darunter 42 für die App, 301 für die Lenses und 173 für die Verträge; 27 Vertragsdateien; 14 Architekturregeln, 18 Proben | Grün | Steht aus |
+| Datenbank: V1 und V2 mit den vier SQL-Prüfungen (unverändert) | Nicht erneut ausgeführt; kein Schema geändert | Steht aus |
+| Backend: Parität des Java-Validators mit den neuen Beispiel-Nutzlasten, übrige Testfälle unverändert | Nicht ausgeführt: Hier gibt es kein Maven | Steht aus |
+| Fitness-Lens mit Pausentimer, 10 Schritte | Grün gegen die Nachbildung der API | Steht aus |
+| Die fünf Browser-Tests aus den Schritten 3 und 4 | Grün gegen die Nachbildung der API | Steht aus |
+| Android-Bau und Emulator mit der Fitness-Lens | Nicht ausgeführt: Hier gibt es kein Android SDK | Steht aus |
+| iOS | Nicht gebaut | Nicht gebaut |
+
+Die Nachbildung der API prüft Nutzlasten nicht gegen die Schemas. Ob der Server `item.exercise.v1` und `item.set.v2` annimmt, zeigt erst die CI mit der echten API.
+
+### Lücken, die dabei gefunden und geschlossen wurden
+
+- **Wiederkehrende Trainings und der fachliche Schlüssel.** Mit Satz-Zeilen, die bei jeder Einheit wieder abgehakt werden, hätte das Ereignis ab der zweiten Woche denselben Schlüssel getragen. Der Server hätte es verworfen, mit ihm XP und Verlauf. Deshalb ist jeder Satz eine neue Zeile (ADR 0022, Punkt 2).
+- **Fortschritt in der Liste.** „x von y erledigt“ hätte Übungen und Sätze aller früheren Einheiten zusammengezählt. Jetzt zählt die Liste bei Fitness-Quests die Sätze der laufenden Einheit.
+- **Abgeschnittene Pause.** Auf einem 390 Pixel breiten Smartphone schnitt die Leiste „Pause, danach Bankdrücken, Satz 2“ ab. Der Text steht jetzt in einer eigenen Zeile; gefunden über Bildschirmfotos.
+- **Konsolenprüfung mit Ziffern.** Der neue Test merkte sich zunächst auch eingetippte Ziffern wie „6“ als geheim. Diese stehen ohnehin in jedem Protokoll; geprüft werden jetzt Namen wie „Klimmzüge“.
+
+### Bestehende Tests, die angepasst wurden
+
+Keine Prüfung wurde entfernt oder abgeschwächt.
+
+- `packages/lenses/test/quests.test.ts`: Die Fälle zur Schnellerfassung erwarten statt vier Satz-Zeilen eine Übung mit vier Sätzen; die Grenze von 20 Sätzen ist weiter geprüft. Neu ist ein Fall für Körpergewicht.
+- `e2e/quests.mjs` erwartet in der Zeile von Bankdrücken „0 von 4 Sätzen“ statt „0 von 4 erledigt“, weiter mit vier geplanten Sätzen.
+- `e2e/android/quest-erfassen-und-abhaken.yaml` erwartet bei Kniebeugen ebenso „0 von 3 Sätzen“ und trainiert danach mit der Fitness-Lens. `e2e/android/run.sh` prüft zusätzlich Sätze, Ereignisse und die Berechtigung zum Vibrieren.
+- In den Details steht bei Fitness-Quests die Lens statt der Liste „Elemente“. Andere Quests zeigen ihre Elemente wie bisher.
+
+### Aussagekraft
+
+Die Fehler wurden lokal eingebaut, jeweils gegen einen eigenen Bau des Browser-Tests; danach wurde der Code wiederhergestellt.
+
+Alle fünf hat der Test erkannt:
+
+| Eingebauter Fehler | Ergebnis |
+| --- | --- |
+| Die Pause endet nie von selbst | Erkannt in Schritt 4: „Pause vorbei“ erschien nicht |
+| Ein Satz wird ohne Ereignis gespeichert | Erkannt in Schritt 6: B zeigte keine 25 XP für Fitness |
+| Die Liste nimmt den falschen Tag als Einheit | Erkannt in Schritt 6: B zeigte nicht „5 von 5 Sätzen“ |
+| Schon der allererste Satz einer Übung gilt als Bestleistung | Erkannt in Schritt 3: Die Lens meldete „Neue Bestleistung“ statt „+5 XP Fitness“ |
+| Die Lens nimmt bei wiederkehrenden Trainings heute statt des fälligen Termins als Einheit | Erkannt in Schritt 7: Nach „Training abschließen“ standen weiter „5 von 5“ Sätze da |
+
+### Bewusste Grenzen von Teil 1
+
+- Der Pausentimer läuft nur in der App. Sperrbildschirm, Live Activity und Mitteilungen im Hintergrund kommen später.
+- RPE, Kampagnenziel, Muskelgruppen und der Progressionsvorschlag aus dem Prototyp fehlen.
+- Ein abgeschlossener Satz lässt sich nicht zurücknehmen oder korrigieren.
+- Für Verlauf und Bestleistungen liest die Lens alle Sätze des Kontos.
+- iOS wird weiterhin nicht gebaut.
+- Die lokalen Browser-Tests laufen gegen die Nachbildung der API, die in der CI gegen die echte.

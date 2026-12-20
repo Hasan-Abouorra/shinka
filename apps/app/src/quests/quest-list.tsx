@@ -5,7 +5,7 @@ import { Sigil } from '../ui/sigil';
 import { colors, fonts, tint } from '../ui/theme';
 import { isRecurring, type QuestGroup } from './groups';
 import { dueLabel, priorityLabel, recurrenceLabel, statusLabel } from './labels';
-import type { ItemCount, QuestRow } from './rows';
+import { itemsLabel, type ItemCount, type QuestRow } from './rows';
 
 /**
  * Quest-Liste nach Gruppen (ADR 0020). Die gewählte Quest der geteilten Ansicht ist hervorgehoben;
@@ -55,7 +55,7 @@ export function QuestList({
 export function metaOf(quest: QuestRow, items: ItemCount | undefined): string {
   const view = lensViewOf(quest.lens);
   const status = !isRecurring(quest) && (quest.status === 'active' || quest.status === 'review') ? statusLabel(quest.status) : null;
-  return [view.label, status, recurrenceLabel(quest.recurrence_rule), items === undefined ? null : `${items.done} von ${items.total} erledigt`]
+  return [view.label, status, recurrenceLabel(quest.recurrence_rule), items === undefined ? null : itemsLabel(quest.lens, items)]
     .filter((part) => part !== null)
     .join(' · ');
 }

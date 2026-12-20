@@ -82,6 +82,25 @@ if [ "$active" != "active" ]; then
   exit 1
 fi
 report "Board auf Android: Status Aktiv aus den Details liegt in PostgreSQL"
+# Fitness-Lens (ADR 0022): zwei Sätze mit 42,5 kg als eigene Zeilen der Version 2, jeder mit seinem
+# Ereignis, das die ID der Zeile trägt.
+logged=0
+for _ in $(seq 1 30); do
+  logged=$(docker exec postgres psql -U shinka -d shinka -tAc "SELECT count(*) FROM quest_items i JOIN quests q ON q.id = i.quest_id JOIN events e ON e.type = 'fitness.set_logged' AND e.payload->>'itemId' = i.id::text WHERE q.title = 'Rudern' AND i.kind = 'set' AND i.payload_version = 2 AND (i.payload->>'weightKg')::numeric = 42.5 AND (i.payload->>'reps')::int = 10 AND i.payload->>'occurrence' = 'once'")
+  [ "$logged" = "2" ] && break
+  sleep 2
+done
+if [ "$logged" != "2" ]; then
+  echo "::error::Sätze oder Ereignisse aus der Fitness-Lens auf Android fehlen beim Server ($logged von 2)"
+  exit 1
+fi
+report "Fitness-Lens auf Android: zwei Sätze mit 42,5 kg und ihre Ereignisse liegen in PostgreSQL"
+# Am Ende der Pause vibriert das Telefon; ohne diese Berechtigung ginge das unter Android nicht.
+if ! adb shell dumpsys package app.shinka | tr -d '\r' | grep -q "android.permission.VIBRATE"; then
+  echo "::error::Die App fordert android.permission.VIBRATE nicht an"
+  exit 1
+fi
+report "Android-App fordert die Berechtigung zum Vibrieren an; die Pause lief bis „Pause vorbei“"
 
 before=$(adb shell "cat $DATA/shared_prefs/*.xml 2>/dev/null" | tr -d '\r' | grep -c 'shinka\.' || true)
 if [ "$before" = "0" ]; then
