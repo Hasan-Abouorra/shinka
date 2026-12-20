@@ -712,6 +712,7 @@ Die Nachbildung der API prüft Nutzlasten nicht gegen die Schemas. Ob der Server
 - **Fortschritt in der Liste.** „x von y erledigt“ hätte Übungen und Sätze aller früheren Einheiten zusammengezählt. Jetzt zählt die Liste bei Fitness-Quests die Sätze der laufenden Einheit.
 - **Abgeschnittene Pause.** Auf einem 390 Pixel breiten Smartphone schnitt die Leiste „Pause, danach Bankdrücken, Satz 2“ ab. Der Text steht jetzt in einer eigenen Zeile; gefunden über Bildschirmfotos.
 - **Konsolenprüfung mit Ziffern.** Der neue Test merkte sich zunächst auch eingetippte Ziffern wie „6“ als geheim. Diese stehen ohnehin in jedem Protokoll; geprüft werden jetzt Namen wie „Klimmzüge“.
+- **Zu frühe Prüfung im neuen Test.** Im ersten CI-Lauf prüfte der Test die Zahl der Sätze sofort nach der Meldung „Training abgeschlossen“. Auf dem langsameren Rechner der CI hatte die Lens die neue Einheit da noch nicht gezeichnet. Jetzt wartet der Test bei jedem Text bis zu fünf Sekunden, bis er passt. Die Fehlerprobe „nächste Einheit beginnt nicht leer“ schlägt damit weiter an.
 
 ### Bestehende Tests, die angepasst wurden
 

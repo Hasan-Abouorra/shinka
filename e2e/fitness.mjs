@@ -19,12 +19,6 @@ const ACCOUNT = `e2e-${Date.now().toString(36)}-fitness`;
 const DESKTOP = { width: 1280, height: 800 };
 const TRAINING = 'Bankdrücken 3x8 mit 80 kg täglich';
 
-function assertMatch(actual, pattern, what) {
-  if (!pattern.test(actual ?? '')) {
-    throw new Error(`${what}: erwartet ${pattern}, gefunden ${JSON.stringify(actual)}`);
-  }
-}
-
 async function signInApp(device) {
   await device.page.getByTestId('login-name').pressSequentially(ACCOUNT, { delay: 25 });
   await device.page.getByTestId('login-submit').click();
@@ -43,6 +37,23 @@ async function questId(device, title) {
 
 async function text(device, testId) {
   return device.page.getByTestId(testId).textContent({ timeout: 2_000 }).catch(() => null);
+}
+
+/**
+ * Wartet, bis ein Text passt. Die Lens zeichnet nach dem Schreiben neu, sobald die Abfrage antwortet;
+ * auf einem langsamen Rechner kann das nach einer Meldung derselben Aktion geschehen.
+ */
+async function expectText(device, testId, pattern, what) {
+  let last = null;
+  const deadline = Date.now() + 5_000;
+  while (Date.now() < deadline) {
+    last = await text(device, testId);
+    if (pattern.test(last ?? '')) {
+      return;
+    }
+    await pause(100);
+  }
+  throw new Error(`${what}: erwartet ${pattern}, gefunden ${JSON.stringify(last)}`);
 }
 
 async function visible(device, testId) {
@@ -91,7 +102,7 @@ const passed = await runScenario(
       await eventually('A erkennt Fitness', async () => (await text(a, 'capture-lens')) === 'Fitness', 5_000);
       await a.page.getByTestId('capture-submit').click();
       await a.page.getByTestId('capture-created').waitFor({ timeout: TIMEOUT });
-      assertMatch(await text(a, 'capture-created'), /Dazu die Übung Bankdrücken im Trainingsplan/, 'Bestätigung der Schnellerfassung');
+      await expectText(a, 'capture-created', /Dazu die Übung Bankdrücken im Trainingsplan/, 'Bestätigung der Schnellerfassung');
       await a.page.getByTestId('capture-done').click();
       await eventually('A zeigt den Fortschritt der Einheit', async () => /Fitness · täglich · 0 von 3 Sätzen/.test(await row(a, 'Bankdrücken').textContent()));
     });
@@ -99,9 +110,9 @@ const passed = await runScenario(
     await step('A öffnet die Lens, legt Klimmzüge an und setzt die Pause beim Bankdrücken auf 6 Sekunden', async () => {
       await a.page.getByTestId(`quest-open-${await questId(a, 'Bankdrücken')}`).click();
       await a.page.getByTestId('fitness-lens').waitFor({ timeout: TIMEOUT });
-      assertMatch(await text(a, 'fitness-current-name'), /^Bankdrücken$/, 'Aktueller Satz');
-      assertMatch(await text(a, 'fitness-current-number'), /^Satz 1 von 3$/, 'Nummer des Satzes');
-      assertMatch(await text(a, 'fitness-weight'), /^80 kg$/, 'Gewicht aus dem Plan');
+      await expectText(a, 'fitness-current-name', /^Bankdrücken$/, 'Aktueller Satz');
+      await expectText(a, 'fitness-current-number', /^Satz 1 von 3$/, 'Nummer des Satzes');
+      await expectText(a, 'fitness-weight', /^80 kg$/, 'Gewicht aus dem Plan');
       if (await visible(a, 'fitness-current-last')) {
         throw new Error('Beim ersten Training gibt es kein „Letztes Mal“');
       }
@@ -116,17 +127,17 @@ const passed = await runScenario(
       await fill(a, 'fitness-form-rest', '6');
       await a.page.getByTestId('fitness-form-save').click();
       await eventually('A zeigt die neue Pause', async () => /Pause 0:06/.test(await text(a, 'fitness-exercise-0')));
-      assertMatch(await text(a, 'fitness-sets'), /^0 von 5$/, 'Geplante Sätze');
+      await expectText(a, 'fitness-sets', /^0 von 5$/, 'Geplante Sätze');
     });
 
     await step('Ohne Netz: A erhöht auf 82,5 kg, schließt Satz 1 ab, verlängert die Pause um 15 s und geht weiter', async () => {
       await setOnline(a, false);
       await a.page.getByTestId('fitness-weight-up').click();
-      assertMatch(await text(a, 'fitness-weight'), /^82,5 kg$/, 'Gewicht nach dem Stepper');
+      await expectText(a, 'fitness-weight', /^82,5 kg$/, 'Gewicht nach dem Stepper');
       await logSet(a, 1);
-      assertMatch(await text(a, 'fitness-message'), /\+5 XP Fitness/, 'Rückmeldung zum Satz');
+      await expectText(a, 'fitness-message', /\+5 XP Fitness/, 'Rückmeldung zum Satz');
       await a.page.getByTestId('rest-bar').waitFor({ timeout: 2_000 });
-      assertMatch(await text(a, 'rest-next'), /^Pause, danach Bankdrücken, Satz 2$/, 'Was nach der Pause kommt');
+      await expectText(a, 'rest-next', /^Pause, danach Bankdrücken, Satz 2$/, 'Was nach der Pause kommt');
       const before = await restSeconds(a);
       if (!(before >= 1 && before <= 6)) {
         throw new Error(`Pause sollte bei höchstens 0:06 beginnen, zeigt ${before} s`);
@@ -135,8 +146,8 @@ const passed = await runScenario(
       await eventually('A verlängert die Pause', async () => (await restSeconds(a)) >= 15, 2_000);
       await a.page.getByTestId('rest-skip').click();
       await eventually('A beendet die Pause', async () => !(await visible(a, 'rest-bar')), 2_000);
-      assertMatch(await text(a, 'fitness-volume'), /^660 kg$/, 'Volumen nach einem Satz');
-      assertMatch(await text(a, 'fitness-weight'), /^82,5 kg$/, 'Satz 2 übernimmt das Gewicht von Satz 1');
+      await expectText(a, 'fitness-volume', /^660 kg$/, 'Volumen nach einem Satz');
+      await expectText(a, 'fitness-weight', /^82,5 kg$/, 'Satz 2 übernimmt das Gewicht von Satz 1');
     });
 
     await step('Ohne Netz: Nach Satz 2 läuft die Pause von selbst herunter bis „Pause vorbei“', async () => {
@@ -149,22 +160,22 @@ const passed = await runScenario(
         throw new Error(`Die Pause läuft nicht herunter: erst ${start} s, dann ${later} s`);
       }
       await a.page.getByTestId('rest-ended').waitFor({ timeout: 8_000 });
-      assertMatch(await text(a, 'rest-ended'), /Pause vorbei.*Weiter mit Bankdrücken, Satz 3/, 'Ende der Pause');
+      await expectText(a, 'rest-ended', /Pause vorbei.*Weiter mit Bankdrücken, Satz 3/, 'Ende der Pause');
     });
 
     await step('Ohne Netz: Satz 3 und zwei Sätze Klimmzüge; nach dem letzten erscheint „Training abschließen“', async () => {
       await logSet(a, 3);
-      assertMatch(await text(a, 'rest-next'), /danach Klimmzüge, Satz 1/, 'Nächste Übung');
+      await expectText(a, 'rest-next', /danach Klimmzüge, Satz 1/, 'Nächste Übung');
       await a.page.getByTestId('rest-skip').click();
-      assertMatch(await text(a, 'fitness-current-name'), /^Klimmzüge$/, 'Aktuelle Übung');
-      assertMatch(await text(a, 'fitness-weight'), /^Körpergewicht$/, 'Körpergewicht');
+      await expectText(a, 'fitness-current-name', /^Klimmzüge$/, 'Aktuelle Übung');
+      await expectText(a, 'fitness-weight', /^Körpergewicht$/, 'Körpergewicht');
       await a.page.getByTestId('fitness-reps-up').click();
       await a.page.getByTestId('fitness-reps-up').click();
       await logSet(a, 4);
       await a.page.getByTestId('rest-skip').click();
       await logSet(a, 5);
       await a.page.getByTestId('fitness-summary').waitFor({ timeout: 2_000 });
-      assertMatch(await text(a, 'fitness-summary'), /Alle Sätze geschafft.*5 Sätze, 1\.980 kg Volumen in \d+:\d\d/, 'Zusammenfassung');
+      await expectText(a, 'fitness-summary', /Alle Sätze geschafft.*5 Sätze, 1\.980 kg Volumen in \d+:\d\d/, 'Zusammenfassung');
       if (await visible(a, 'rest-bar')) {
         throw new Error('Nach dem letzten geplanten Satz darf keine Pause mehr laufen');
       }
@@ -184,12 +195,12 @@ const passed = await runScenario(
     await step('A schließt das Training ab: Die nächste Einheit beginnt leer und zeigt „Letztes Mal“', async () => {
       await a.page.getByTestId('fitness-finish').click();
       await eventually('A meldet den nächsten Termin', async () => /Training abgeschlossen\. Nächster Termin morgen\./.test(await text(a, 'fitness-message')));
-      assertMatch(await text(a, 'fitness-sets'), /^0 von 5$/, 'Neue Einheit');
-      assertMatch(await text(a, 'fitness-current-number'), /^Satz 1 von 3$/, 'Erster Satz der neuen Einheit');
-      assertMatch(await text(a, 'fitness-current-last'), /^Letztes Mal: 82,5 kg × 8$/, 'Letztes Mal');
-      assertMatch(await text(a, 'fitness-weight'), /^80 kg$/, 'Gewicht aus dem Plan');
-      assertMatch(await text(a, 'fitness-compare'), /^0 % der letzten Einheit$/, 'Vergleich');
-      assertMatch(await text(a, 'fitness-compare-last'), /^Letzte Einheit 1\.980 kg$/, 'Volumen der letzten Einheit');
+      await expectText(a, 'fitness-sets', /^0 von 5$/, 'Neue Einheit');
+      await expectText(a, 'fitness-current-number', /^Satz 1 von 3$/, 'Erster Satz der neuen Einheit');
+      await expectText(a, 'fitness-current-last', /^Letztes Mal: 82,5 kg × 8$/, 'Letztes Mal');
+      await expectText(a, 'fitness-weight', /^80 kg$/, 'Gewicht aus dem Plan');
+      await expectText(a, 'fitness-compare', /^0 % der letzten Einheit$/, 'Vergleich');
+      await expectText(a, 'fitness-compare-last', /^Letzte Einheit 1\.980 kg$/, 'Volumen der letzten Einheit');
       await b.page.getByTestId('tab-home').click();
       // 25 XP aus den Sätzen, 10 XP Basis für das Training ohne geplante Dauer.
       await eventually('B zeigt die XP für das Training', async () => /· 35 XP$/.test(await text(b, 'home-xp-FIT')));
@@ -199,17 +210,17 @@ const passed = await runScenario(
 
     await step('A plant 85 kg: Die Lens kündigt eine Bestleistung an und meldet sie nach dem Satz', async () => {
       await a.page.getByTestId('fitness-weight-up').click();
-      assertMatch(await text(a, 'fitness-weight'), /^82,5 kg$/, 'Gewicht nach einem Schritt');
+      await expectText(a, 'fitness-weight', /^82,5 kg$/, 'Gewicht nach einem Schritt');
       if (await visible(a, 'fitness-record-hint')) {
         throw new Error('82,5 kg × 8 ist gleich der Bestleistung, nicht besser');
       }
       await a.page.getByTestId('fitness-weight-up').click();
       await a.page.getByTestId('fitness-weight-up').click();
       await a.page.getByTestId('fitness-weight-down').click();
-      assertMatch(await text(a, 'fitness-weight'), /^85 kg$/, 'Gewicht nach zwei Schritten hinauf, einem hinunter');
+      await expectText(a, 'fitness-weight', /^85 kg$/, 'Gewicht nach zwei Schritten hinauf, einem hinunter');
       await a.page.getByTestId('fitness-record-hint').waitFor({ timeout: 2_000 });
       await logSet(a, 1);
-      assertMatch(await text(a, 'fitness-message'), /^Neue Bestleistung: 85 kg × 8$/, 'Meldung der Bestleistung');
+      await expectText(a, 'fitness-message', /^Neue Bestleistung: 85 kg × 8$/, 'Meldung der Bestleistung');
       await a.page.getByTestId('rest-skip').click();
     });
 
@@ -217,8 +228,8 @@ const passed = await runScenario(
       await b.page.getByTestId(`quest-open-${await questId(b, 'Bankdrücken')}`).click();
       await b.page.getByTestId('fitness-lens').waitFor({ timeout: TIMEOUT });
       await eventually('B zeigt den Satz von A', async () => (await text(b, 'fitness-exercise-0-count')) === '1/3');
-      assertMatch(await text(b, 'fitness-exercise-0-best'), /^Bestleistung 85 kg × 8$/, 'Bestleistung auf B');
-      assertMatch(await text(b, 'fitness-current-number'), /^Satz 2 von 3$/, 'Nächster Satz auf B');
+      await expectText(b, 'fitness-exercise-0-best', /^Bestleistung 85 kg × 8$/, 'Bestleistung auf B');
+      await expectText(b, 'fitness-current-number', /^Satz 2 von 3$/, 'Nächster Satz auf B');
       if (await visible(b, 'fitness-awake')) {
         throw new Error('Auf dem Desktop hält die Lens den Bildschirm nicht an');
       }
