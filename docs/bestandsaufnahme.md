@@ -787,6 +787,7 @@ Die Nachbildung der API prüft Nutzlasten nicht gegen die Schemas. Ob die echte 
 - **Uhr mit veralteter Zeit.** Der neue Browser-Test fand beim Start der Fokus-Session „25:18“ statt „25:00“: Die Ansicht rechnete im ersten Bild mit der Zeit ihres letzten Ticks. Die Restzeit kann jetzt nie größer sein als zu Beginn des laufenden Abschnitts, auch nicht nach „Weiter“.
 - **XP-Prüfung beim Tippen.** Zuerst las die Lens aus einer Abfrage, ob ein Schritt seine XP schon hatte. Nach schnellem Tippen hätte sie einen älteren Stand sehen können. Jetzt fragt sie die lokale Datenbank im Moment des Tippens; gefunden bei der Durchsicht, bevor ein Test fehlschlug.
 - **Zurücksetzen nur, wo entschieden.** Das Zurücksetzen der Schritte galt im ersten Entwurf für alle wiederkehrenden Quests. Entschieden ist es für Dev-Quests und, nach ADR 0013, für Rituale; andere Lenses bleiben unverändert.
+- **Quest des zweiten Geräts unterhalb des Bildschirms.** Im ersten CI-Lauf bestanden auf Android die Dev-Lens und ihre Prüfung in PostgreSQL. Danach scheiterte der Ablauf „Abgleich vom Server und Abmelden“: Mit der Dev-Quest standen fünf Quests in der Testansicht `/sync`, und die Quest des zweiten Geräts lag als letzte unterhalb des Bildschirms. Der Ablauf wartete nur, ohne zu scrollen. Jetzt scrollt er zu ihr und wartet dabei weiter bis zu 90 Sekunden.
 - **Bildschirmfotos.** Auf dem Smartphone war „2 offene Bugs“ in der Liste abgeschnitten; die Meta-Zeile darf jetzt zweizeilig werden. Außerdem standen die Story Points doppelt da, abgehakte Schritte hatten kein Häkchen, und das × kurzer Bugs stand mitten in der Zeile. Die Heatmap bekam deutlichere Stufen, Seitenleiste und Kopf der Quests nennen die Taste F.
 
 ### Bestehende Tests, die angepasst wurden
@@ -795,6 +796,7 @@ Keine Prüfung wurde entfernt oder abgeschwächt.
 
 - `apps/app/test/fitness.test.ts` nahm für die Beschriftung „1 von 4 erledigt“ eine Dev-Quest als Beispiel für „andere Quests“. Dev-Quests zeigen jetzt Schritte (ADR 0023, Punkt 12). Der Fall prüft „1 von 4 erledigt“ nun mit einer allgemeinen und einer Ritual-Quest und zusätzlich „1 von 4 Schritten“ für eine Dev-Quest.
 - `e2e/android/quest-erfassen-und-abhaken.yaml` hat nach der Fitness-Lens einen Abschnitt für die Dev-Lens; die Schritte davor sind unverändert. `e2e/android/run.sh` prüft zusätzlich Schritt, Ereignis und Bug in PostgreSQL.
+- `e2e/android/abgleich-und-abmelden.yaml` scrollt zur Quest des zweiten Geräts, statt nur zu warten, bis sie zu sehen ist. Geprüft wird weiter, dass sie innerhalb von 90 Sekunden erscheint.
 - Die Details zeigen bei Dev-Quests die Lens statt der Liste „Elemente“; die Fokus-Aktion steht in den Details jeder Quest.
 
 ### Aussagekraft

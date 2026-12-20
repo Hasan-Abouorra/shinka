@@ -2,8 +2,13 @@
 appId: app.shinka
 name: Abgleich vom Server und Abmelden
 ---
-- extendedWaitUntil:
-    visible: Quest vom zweiten Geraet
+# Die Quest des zweiten Geräts steht zuletzt in der Liste und liegt bei vielen Quests unterhalb des
+# Bildschirms. Deshalb scrollen und dabei bis zu 90 Sekunden auf sie warten, statt nur zu warten.
+- scrollUntilVisible:
+    element:
+      text: Quest vom zweiten Geraet
+    direction: DOWN
+    centerElement: true
     timeout: 90000
 # Zur Mitte scrollen: Am unteren Rand liegt die Navigationsleiste von Android, und ein Tipp dort wäre „Zurück“.
 - scrollUntilVisible:
