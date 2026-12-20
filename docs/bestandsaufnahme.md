@@ -677,7 +677,7 @@ Die Fehler wurden lokal eingebaut, jeweils gegen einen eigenen Bau des Browser-T
 
 ## 22. Roadmap-Schritt 5, Teil 1: Fitness-Lens mit Pausentimer ohne Netz
 
-Begonnen am 20. Dezember 2026. Hasan hat vier Fragen entschieden: erst Fitness, dann Dev; Übungsplan und Sätze je Einheit; Pausentimer in der App ohne Netz; Abschluss per Knopf. Sie stehen mit den übrigen Festlegungen in ADR 0022. Pull Request #6 bringt Teil 1.
+Begonnen am 20. Dezember 2026. Hasan hat vier Fragen entschieden: erst Fitness, dann Dev; Übungsplan und Sätze je Einheit; Pausentimer in der App ohne Netz; Abschluss per Knopf. Sie stehen mit den übrigen Festlegungen in ADR 0022. Pull Request #6 bringt Teil 1; am 20. Dezember 2026 waren alle sechs CI-Jobs grün.
 
 ### Umgesetzt
 
@@ -696,15 +696,16 @@ Begonnen am 20. Dezember 2026. Hasan hat vier Fragen entschieden: erst Fitness, 
 
 | Prüfung | Lokal | GitHub-CI |
 | --- | --- | --- |
-| `pnpm verify`: 38 Testdateien mit 671 Tests, darunter 42 für die App, 301 für die Lenses und 173 für die Verträge; 27 Vertragsdateien; 14 Architekturregeln, 18 Proben | Grün | Steht aus |
-| Datenbank: V1 und V2 mit den vier SQL-Prüfungen (unverändert) | Nicht erneut ausgeführt; kein Schema geändert | Steht aus |
-| Backend: Parität des Java-Validators mit den neuen Beispiel-Nutzlasten, übrige Testfälle unverändert | Nicht ausgeführt: Hier gibt es kein Maven | Steht aus |
-| Fitness-Lens mit Pausentimer, 10 Schritte | Grün gegen die Nachbildung der API | Steht aus |
-| Die fünf Browser-Tests aus den Schritten 3 und 4 | Grün gegen die Nachbildung der API | Steht aus |
-| Android-Bau und Emulator mit der Fitness-Lens | Nicht ausgeführt: Hier gibt es kein Android SDK | Steht aus |
+| `pnpm verify`: 38 Testdateien mit 671 Tests, darunter 42 für die App, 301 für die Lenses und 173 für die Verträge; 27 Vertragsdateien; 14 Architekturregeln, 18 Proben | Grün | Grün, 671 Tests |
+| Datenbank: V1 und V2 mit den vier SQL-Prüfungen (unverändert) | Nicht erneut ausgeführt; kein Schema geändert | Grün gegen PostgreSQL 17 |
+| Backend: Parität des Java-Validators mit den neuen Beispiel-Nutzlasten, übrige Testfälle unverändert | Nicht ausgeführt: Hier gibt es kein Maven | Grün: Domäne 91, Datenbankzugriff 31, Spring-Anwendung 181 Testfälle, 20 mehr durch die neuen Beispiel-Nutzlasten; keiner übersprungen |
+| Fitness-Lens mit Pausentimer, 10 Schritte | Grün gegen die Nachbildung der API | Grün gegen die echte API |
+| Die fünf Browser-Tests aus den Schritten 3 und 4 | Grün gegen die Nachbildung der API | Grün gegen die echte API |
+| Android-Bau und Emulator mit der Fitness-Lens | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün: APK 44 MB mit SQLCipher; Trainingsmodus, zwei Sätze, Pause bis zum Ende, Sätze und Ereignisse in PostgreSQL, Berechtigung zum Vibrieren; die bisherigen Prüfungen ebenfalls grün |
+| CI-Workflow und Skripte für den Emulator | actionlint und shellcheck ohne Befund | Alle sechs Jobs grün im siebten Lauf; die Läufe davor fanden die Lücken unten |
 | iOS | Nicht gebaut | Nicht gebaut |
 
-Die Nachbildung der API prüft Nutzlasten nicht gegen die Schemas. Ob der Server `item.exercise.v1` und `item.set.v2` annimmt, zeigt erst die CI mit der echten API.
+Die Nachbildung der API prüft Nutzlasten nicht gegen die Schemas. In der CI nahm die echte API `item.exercise.v1` und `item.set.v2` an: Im Browser-Test kamen Übungen, Sätze und XP auf dem anderen Gerät an, auf Android lagen beide Sätze mit ihren Ereignissen in PostgreSQL.
 
 ### Lücken, die dabei gefunden und geschlossen wurden
 
