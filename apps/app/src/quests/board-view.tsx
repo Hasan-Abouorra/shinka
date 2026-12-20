@@ -240,7 +240,7 @@ function Card({
         <Text style={[styles.cardTitle, quest.status === 'done' && styles.cardTitleDone]} selectable={false} testID={`board-title-${quest.id}`}>
           {quest.title}
         </Text>
-        {(items !== undefined || priority !== null) && (
+        {(priority !== null || (items !== undefined && itemsLabel(quest.lens, items) !== null)) && (
           <Text style={styles.cardMeta} selectable={false}>
             {[priority, items === undefined ? null : itemsLabel(quest.lens, items)].filter((part) => part !== null).join(' · ')}
           </Text>

@@ -38,16 +38,45 @@ export async function createQuest(writer: LocalWriter, draft: QuestDraft, timeZo
   return id;
 }
 
+/** Was die Aktionen brauchen: schreiben und, für die Haken wiederkehrender Quests, lesen. */
+export interface QuestStore {
+  readonly writer: LocalWriter;
+  readonly database: { getAll<T>(sql: string, parameters?: unknown[]): Promise<T[]> };
+}
+
 /** Hakt ab: Ereignis anhängen, dann die Quest erledigen oder zum nächsten Termin schieben. */
 export async function completeQuestRow(
-  writer: LocalWriter,
+  store: QuestStore,
   quest: QuestRow,
   context: { readonly now: string; readonly timeZone: string },
 ): Promise<Completion> {
   const completion = completeQuest({ ...quest, payload: parsePayload(quest) }, context);
-  await appendCompletion(writer, completion.event);
-  await writer.update('quests', quest.id, { ...completion.changes });
+  await appendCompletion(store.writer, completion.event);
+  await store.writer.update('quests', quest.id, { ...completion.changes });
+  await resetStepsForNextOccurrence(store, quest, completion.changes);
   return completion;
+}
+
+/** Lenses, deren Schritte bei jedem Termin einer wiederkehrenden Quest wieder offen beginnen. */
+const STEPS_PER_OCCURRENCE: ReadonlySet<string> = new Set(['ritual', 'dev']);
+
+/**
+ * Springt eine wiederkehrende Quest zum nächsten Termin, beginnt ihre Liste wieder offen: Rituale
+ * nach ADR 0013, Punkt 3, Dev-Quests nach ADR 0023, Punkt 3. Die XP der Schritte bleiben; ein Schritt
+ * bringt sie nur beim ersten Mal. Ein Termin rückt nur bei wiederkehrenden Quests weiter, daher
+ * genügt `due_on` in den Änderungen als Zeichen.
+ */
+async function resetStepsForNextOccurrence(store: QuestStore, quest: Pick<QuestRow, 'id' | 'lens'>, changes: Completion['changes']): Promise<void> {
+  if (!('due_on' in changes) || !STEPS_PER_OCCURRENCE.has(quest.lens)) {
+    return;
+  }
+  const checked = await store.database.getAll<{ id: string }>(
+    "SELECT id FROM quest_items WHERE quest_id = ? AND kind = 'step' AND done",
+    [quest.id],
+  );
+  for (const step of checked) {
+    await store.writer.update('quest_items', step.id, { done: false });
+  }
 }
 
 function appendCompletion(writer: LocalWriter, event: Completion['event']): Promise<string> {
@@ -65,7 +94,7 @@ function appendCompletion(writer: LocalWriter, event: Completion['event']): Prom
  * öffnet wieder in der Zielspalte. Liefert `null`, wenn nichts zu tun war.
  */
 export async function moveQuestRow(
-  writer: LocalWriter,
+  store: QuestStore,
   quest: QuestRow,
   target: BoardStatus,
   context: { readonly now: string; readonly timeZone: string },
@@ -75,9 +104,12 @@ export async function moveQuestRow(
     return null;
   }
   if (move.event !== null) {
-    await appendCompletion(writer, move.event);
+    await appendCompletion(store.writer, move.event);
   }
-  await writer.update('quests', quest.id, { ...move.changes });
+  await store.writer.update('quests', quest.id, { ...move.changes });
+  if (move.event !== null) {
+    await resetStepsForNextOccurrence(store, quest, move.changes);
+  }
   return move;
 }
 

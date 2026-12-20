@@ -210,6 +210,158 @@ name: Quest erfassen und abhaken
 - extendedWaitUntil:
     visible: ".*2 von 3 Sätzen.*"
     timeout: 15000
+# Dev-Lens (ADR 0023): Branch aus der Schnellerfassung, ein Schritt mit 20 XP, ein Bug mit P1 und eine
+# Fokus-Session mit Pause, die nach Sekunden endet und nichts festhält. Auf dem Telefon sind Schritte,
+# Bugs und Aktivität Tabs.
+- tapOn:
+    id: capture-open
+- extendedWaitUntil:
+    visible:
+      id: capture-input
+    timeout: 30000
+- tapOn:
+    id: capture-input
+- inputText: feature/android-login mergen
+- extendedWaitUntil:
+    visible:
+      id: capture-lens
+      text: Entwicklung
+    timeout: 15000
+- hideKeyboard
+- tapOn:
+    id: capture-submit
+- extendedWaitUntil:
+    visible:
+      id: capture-created
+    timeout: 15000
+- tapOn:
+    id: capture-done
+- tapOn:
+    text: "feature/android-login mergen"
+- extendedWaitUntil:
+    visible:
+      id: dev-lens
+    timeout: 15000
+- assertVisible:
+    id: dev-meta-branch
+    text: "feature/android-login"
+- scrollUntilVisible:
+    element:
+      id: dev-step-input
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- assertVisible:
+    id: dev-tab-bugs
+- tapOn:
+    id: dev-step-input
+- inputText: Login auf Android testen
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: dev-step-add
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    id: dev-step-add
+- scrollUntilVisible:
+    element:
+      id: dev-step-0
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    id: dev-step-0
+- scrollUntilVisible:
+    element:
+      id: dev-message
+    direction: UP
+    centerElement: true
+    timeout: 15000
+- assertVisible:
+    id: dev-message
+    text: "\\+20 XP Development"
+- assertVisible:
+    id: dev-progress
+    text: "1 von 1 Schritten"
+- tapOn:
+    id: dev-tab-bugs
+- scrollUntilVisible:
+    element:
+      id: dev-bug-title
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    id: dev-bug-title
+- inputText: Absturz beim Start
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: dev-bug-severity-P1
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    id: dev-bug-severity-P1
+- scrollUntilVisible:
+    element:
+      id: dev-bug-report
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    id: dev-bug-report
+- scrollUntilVisible:
+    element:
+      id: dev-bug-0
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: dev-tab-bugs
+      text: "Bugs 1"
+    direction: UP
+    centerElement: true
+    timeout: 15000
+# Die Fokus-Uhr tickt viermal je Sekunde; Maestro wartet dann vor jedem Befehl länger auf Ruhe. Deshalb
+# nur wenige Befehle, solange sie läuft.
+- scrollUntilVisible:
+    element:
+      id: focus-start-25
+    direction: UP
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    id: focus-start-25
+- extendedWaitUntil:
+    visible:
+      id: focus-clock
+    timeout: 10000
+- tapOn:
+    id: focus-toggle
+- assertVisible:
+    id: focus-state
+    text: "Pausiert"
+- tapOn:
+    id: focus-end
+- extendedWaitUntil:
+    visible:
+      id: focus-finished
+      text: "Beendet nach weniger als einer Minute; nichts festgehalten\\."
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: detail-back
+    direction: UP
+    timeout: 15000
+- tapOn:
+    id: detail-back
+- extendedWaitUntil:
+    visible: ".*1 von 1 Schritten · 1 offener Bug.*"
+    timeout: 15000
 - openLink: shinka://sync
 - extendedWaitUntil:
     visible:

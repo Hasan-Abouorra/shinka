@@ -48,11 +48,4 @@ export function restShare(timer: RestTimer, now: number): number {
   return Math.min(1, Math.max(0, (timer.endsAt - now) / (timer.totalSeconds * 1000)));
 }
 
-/** „1:05“ für 65 Sekunden; ab einer Stunde „1:00:05“. */
-export function clockOf(seconds: number): string {
-  const whole = Math.max(0, Math.floor(seconds));
-  const hours = Math.floor(whole / 3600);
-  const minutes = Math.floor((whole % 3600) / 60);
-  const rest = String(whole % 60).padStart(2, '0');
-  return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`;
-}
+export { clockOf } from '../../ui/clock';

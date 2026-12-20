@@ -5,6 +5,8 @@ import { BOARD_STATUSES, MAX_TITLE_LENGTH, parseWhen, type BoardStatus } from '@
 import { todayIn, useProfile } from '../account/profile';
 import { messageOf } from '../account/text';
 import { lensViewOf } from '../lens-views';
+import { FocusPanel } from '../focus/focus-panel';
+import { DevLens } from '../lenses/dev/dev-lens';
 import { FitnessLens } from '../lenses/fitness/fitness-lens';
 import { RestBar } from '../lenses/fitness/rest-bar';
 import { useRows, useRowsState } from '../sync/hooks';
@@ -78,6 +80,8 @@ export function QuestDetails({
   const done = quest.status === 'done';
   const archived = quest.status === 'archived';
   const fitness = quest.lens === 'fitness';
+  const dev = quest.lens === 'dev';
+  const focusPanel = <FocusPanel client={client} quest={quest} timeZone={profile.timeZone} color={colors[view.color]} />;
 
   return (
     <View style={styles.screen}>
@@ -114,7 +118,7 @@ export function QuestDetails({
                 Wiederkehrend
               </Text>
               <Pressable role="button" testID="detail-complete" style={styles.primary} onPress={() => void run(async () => {
-                const completion = await completeQuestRow(client.writer, quest, { now: new Date().toISOString(), timeZone: profile.timeZone });
+                const completion = await completeQuestRow(client, quest, { now: new Date().toISOString(), timeZone: profile.timeZone });
                 return 'due_on' in completion.changes && completion.changes.due_on !== null
                   ? `Erledigt. Nächster Termin ${dayLabel(completion.changes.due_on, today)}.`
                   : 'Erledigt.';
@@ -127,7 +131,7 @@ export function QuestDetails({
               current={quest.status}
               color={colors[view.color]}
               onPick={(status) => void run(async () => {
-                const move = await moveQuestRow(client.writer, quest, status, { now: new Date().toISOString(), timeZone: profile.timeZone });
+                const move = await moveQuestRow(client, quest, status, { now: new Date().toISOString(), timeZone: profile.timeZone });
                 if (move === null) {
                   return null;
                 }
@@ -141,6 +145,9 @@ export function QuestDetails({
             {message}
           </Text>
         )}
+
+        {dev && focusPanel}
+        {dev && <DevLens client={client} quest={quest} timeZone={profile.timeZone} />}
 
         <DueField client={client} quest={quest} today={today} timeZone={profile.timeZone} />
 
@@ -168,7 +175,9 @@ export function QuestDetails({
           </View>
         </View>
 
-        {!fitness && items.length > 0 && <Items items={items} />}
+        {!fitness && !dev && items.length > 0 && <Items items={items} />}
+
+        {!dev && focusPanel}
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Aufräumen</Text>
@@ -395,7 +404,7 @@ function Items({ items }: { items: readonly ItemRow[] }) {
           </Text>
         ))}
       </View>
-      <Text style={styles.muted}>Schritte abhaken lässt sich in der Ansicht der Lens; die Dev-Lens kommt mit dem zweiten Teil von Roadmap-Schritt 5.</Text>
+      <Text style={styles.muted}>Abhaken lässt sich das in der Ansicht der Lens; für diesen Bereich kommt sie mit einem späteren Roadmap-Schritt.</Text>
     </View>
   );
 }

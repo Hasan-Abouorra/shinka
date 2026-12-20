@@ -103,6 +103,19 @@ if ! grep -q "android.permission.VIBRATE: granted=true" <<< "$package_info"; the
   exit 1
 fi
 report "Android-App darf vibrieren; die kurze Pause lief in der Fitness-Lens bis zum Ende"
+# Dev-Lens (ADR 0023): der abgehakte Schritt mit seinem Ereignis samt Dedup-Schlüssel, der Bug mit P1
+# und der Branch aus der Schnellerfassung. Die Fokus-Session unter einer Minute hält nichts fest.
+dev=""
+for _ in $(seq 1 30); do
+  dev=$(docker exec postgres psql -U shinka -d shinka -tAc "SELECT (SELECT count(*) FROM quest_items i JOIN quests q ON q.id = i.quest_id JOIN events e ON e.type = 'dev.step_completed' AND e.dedup_key = 'dev.step_completed:' || i.id::text AND e.payload->>'questId' = q.id::text WHERE q.title = 'feature/android-login mergen' AND q.lens = 'dev' AND q.payload->>'branch' = 'feature/android-login' AND i.kind = 'step' AND i.done) || ' ' || (SELECT count(*) FROM quest_items i JOIN quests q ON q.id = i.quest_id WHERE q.title = 'feature/android-login mergen' AND i.kind = 'bug' AND i.payload->>'severity' = 'P1' AND NOT i.done) || ' ' || (SELECT count(*) FROM events WHERE type = 'focus.session_completed')")
+  [ "$dev" = "1 1 0" ] && break
+  sleep 2
+done
+if [ "$dev" != "1 1 0" ]; then
+  echo "::error::Schritt, Ereignis oder Bug aus der Dev-Lens auf Android fehlen beim Server, oder eine Fokus-Session unter einer Minute wurde festgehalten (Schritte, Bugs, Fokus: $dev)"
+  exit 1
+fi
+report "Dev-Lens auf Android: abgehakter Schritt mit Ereignis und Bug mit P1 liegen in PostgreSQL; die kurze Fokus-Session hielt nichts fest"
 
 before=$(adb shell "cat $DATA/shared_prefs/*.xml 2>/dev/null" | tr -d '\r' | grep -c 'shinka\.' || true)
 if [ "$before" = "0" ]; then

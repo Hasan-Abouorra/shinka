@@ -13,3 +13,4 @@ export * from './lenses/ritual';
 export * from './lenses/general';
 export * from './capture';
 export * from './quests';
+export * from './focus';

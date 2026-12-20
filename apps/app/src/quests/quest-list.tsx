@@ -111,7 +111,8 @@ function QuestLine({
           <Text style={[styles.lineTitle, done && styles.lineTitleDone]} numberOfLines={2} testID={`quest-title-${quest.id}`}>
             {quest.title}
           </Text>
-          <Text style={styles.lineMeta} numberOfLines={1}>
+          {/* Zwei Zeilen: Bei Dev-Quests passen Schritte und offene Bugs auf dem Telefon nicht in eine. */}
+          <Text style={styles.lineMeta} numberOfLines={2}>
             {metaOf(quest, items)}
           </Text>
         </View>

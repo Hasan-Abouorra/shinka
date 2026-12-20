@@ -41,3 +41,4 @@ export const devLens = {
 } as const satisfies LensModule;
 
 export * from './capture';
+export * from './workflow';
