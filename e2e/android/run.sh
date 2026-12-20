@@ -95,12 +95,14 @@ if [ "$logged" != "2" ]; then
   exit 1
 fi
 report "Fitness-Lens auf Android: zwei Sätze mit 42,5 kg und ihre Ereignisse liegen in PostgreSQL"
-# Am Ende der Pause vibriert das Telefon; ohne diese Berechtigung ginge das unter Android nicht.
-if ! adb shell dumpsys package app.shinka | tr -d '\r' | grep -q "android.permission.VIBRATE"; then
-  echo "::error::Die App fordert android.permission.VIBRATE nicht an"
+# Am Ende der Pause vibriert das Telefon; ohne diese Berechtigung ginge das unter Android nicht. Die
+# Ausgabe erst ganz lesen: grep -q in der Pipe beendete adb vorzeitig, und pipefail meldete das als Fehler.
+package_info=$(adb shell dumpsys package app.shinka | tr -d '\r')
+if ! grep -q "android.permission.VIBRATE: granted=true" <<< "$package_info"; then
+  echo "::error::Die App hat die Berechtigung android.permission.VIBRATE nicht"
   exit 1
 fi
-report "Android-App fordert die Berechtigung zum Vibrieren an; die Pause lief bis „Pause vorbei“"
+report "Android-App darf vibrieren; die kurze Pause lief in der Fitness-Lens bis zum Ende"
 
 before=$(adb shell "cat $DATA/shared_prefs/*.xml 2>/dev/null" | tr -d '\r' | grep -c 'shinka\.' || true)
 if [ "$before" = "0" ]; then
