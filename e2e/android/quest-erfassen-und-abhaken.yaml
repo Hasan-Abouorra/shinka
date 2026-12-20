@@ -114,18 +114,22 @@ name: Quest erfassen und abhaken
     visible:
       id: fitness-awake
     timeout: 10000
-# Die Lens ist länger als der Bildschirm; Maestro scrollt zu jedem Element, bevor es tippt.
+# Die Lens ist länger als der Bildschirm. Maestro scrollt jedes Element zur Mitte, bevor es tippt: Am
+# unteren Rand liegt die Navigationsleiste von Android über der App, und ein Tipp dort wäre „Zurück“.
 - scrollUntilVisible:
     element:
       id: fitness-exercise-0-edit
     direction: DOWN
+    centerElement: true
     timeout: 15000
 - tapOn:
     id: fitness-exercise-0-edit
+# Das Formular ersetzt die Karte an ihrer Stelle; seine Felder liegen darüber.
 - scrollUntilVisible:
     element:
       id: fitness-form-rest
-    direction: DOWN
+    direction: UP
+    centerElement: true
     timeout: 15000
 - tapOn:
     id: fitness-form-rest
@@ -135,18 +139,21 @@ name: Quest erfassen und abhaken
     element:
       id: fitness-form-save
     direction: DOWN
+    centerElement: true
     timeout: 15000
 - tapOn:
     id: fitness-form-save
 - scrollUntilVisible:
     element:
       text: ".*Pause 0:03.*"
-    direction: DOWN
+    direction: UP
+    centerElement: true
     timeout: 15000
 - scrollUntilVisible:
     element:
       id: fitness-weight-up
     direction: UP
+    centerElement: true
     timeout: 15000
 - assertVisible:
     id: fitness-weight
@@ -160,6 +167,7 @@ name: Quest erfassen und abhaken
     element:
       id: fitness-log
     direction: DOWN
+    centerElement: true
     timeout: 15000
 - tapOn:
     id: fitness-log
@@ -180,6 +188,7 @@ name: Quest erfassen und abhaken
     element:
       id: fitness-log
     direction: DOWN
+    centerElement: true
     timeout: 15000
 - tapOn:
     id: fitness-log

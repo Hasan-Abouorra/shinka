@@ -24,7 +24,7 @@ diagnose() {
       grep -o 'text="[^"]*"' "$LOGS/bildschirm.xml" | sed 's/^text="//; s/"$//' | grep -v '^$' | head -40 || true
     fi
     echo "--- Maestro"
-    grep -ho '<failure[^>]*' "$LOGS"/maestro-*.xml 2> /dev/null | head -3 || true
+    grep -ho '<failure[^<]*' "$LOGS"/maestro-*.xml 2> /dev/null | head -3 || true
   } > "$LOGS/android-fehler.txt" 2>&1
 }
 on_error() {
