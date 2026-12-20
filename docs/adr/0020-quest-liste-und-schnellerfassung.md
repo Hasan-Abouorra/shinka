@@ -35,7 +35,7 @@ Schritt 4 der Roadmap heißt „Quest-Liste, Board und Schnellerfassung mit Type
 8. **Was entsteht.** Aus einer Eingabe entsteht eine Quest mit Titel, Lens, Priorität, Termin, Wiederholung und der Nutzlast der Lens.
    - Tag und Uhrzeit werden mit der Zone des Profils zu den Spalten aus ADR 0014.
    - Die Nutzlast prüft die App gegen das Schema der Lens. Lehnt es eine Angabe ab, fällt die optionale Angabe weg, statt dass der Server die Quest ablehnt.
-   - Sätze wie „4x8 mit 80 kg“ werden eigene Zeilen in `quest_items` (Art `set`), höchstens 20.
+   - Sätze wie „4x8 mit 80 kg“ werden eigene Zeilen in `quest_items` (Art `set`), höchstens 20. Seit E19 (ADR 0022, Punkt 7) entsteht daraus eine Übung des Plans (Art `exercise`) mit diesen Sätzen.
    - Steht „bis“, „bis zum“, „spätestens“, „until“ oder „by“ vor einem Termin, fällt das Wort mit dem Termin aus dem Titel.
 9. **Lernen aus Korrekturen.** Wählt man einen anderen Bereich, als die Typerkennung selbst gesetzt hätte, lernt sie die Wörter der Eingabe (`learnFromCorrection`).
    - Das Vokabular liegt in `profiles.settings.captureVocabulary` und gleicht sich über PowerSync mit allen Geräten ab.

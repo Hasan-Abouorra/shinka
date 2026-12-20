@@ -1,6 +1,6 @@
 # Technische Bestandsaufnahme
 
-- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19. und 20. Dezember 2026 (Abschnitte 13 bis 21). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1` und Abschnitt 21 auf `schritt-4-teil-2`
+- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19. und 20. Dezember 2026 (Abschnitte 13 bis 22). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2` und Abschnitt 22 auf `schritt-5-teil-1`
 - Grundlage: der Code in diesem Repository und die tatsächlich ausgeführten Prüfungen, nicht die Beschreibungen im Konzept
 
 ## 1. Was es gibt
@@ -677,7 +677,7 @@ Die Fehler wurden lokal eingebaut, jeweils gegen einen eigenen Bau des Browser-T
 
 ## 22. Roadmap-Schritt 5, Teil 1: Fitness-Lens mit Pausentimer ohne Netz
 
-Begonnen am 20. Dezember 2026. Hasan hat vier Fragen entschieden: erst Fitness, dann Dev; Übungsplan und Sätze je Einheit; Pausentimer in der App ohne Netz; Abschluss per Knopf. Sie stehen mit den übrigen Festlegungen in ADR 0022. Pull Request #6 bringt Teil 1; am 20. Dezember 2026 waren alle sechs CI-Jobs grün.
+Begonnen am 20. Dezember 2026. Hasan hat vier Fragen entschieden: erst Fitness, dann Dev; Übungsplan und Sätze je Einheit; Pausentimer in der App ohne Netz; Abschluss per Knopf. Sie stehen mit den übrigen Festlegungen in ADR 0022, das Hasan am 20. Dezember 2026 als E19 freigegeben hat, die Änderung an E17 eingeschlossen. Pull Request #6 bringt Teil 1; am 20. Dezember 2026 waren alle sechs CI-Jobs grün.
 
 ### Umgesetzt
 

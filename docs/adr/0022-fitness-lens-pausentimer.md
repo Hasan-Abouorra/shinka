@@ -1,6 +1,6 @@
 # 0022 Schritt 5, Teil 1: Fitness-Lens mit Pausentimer ohne Netz
 
-- Status: festgelegt am 20. Dezember 2026 für Roadmap-Schritt 5, Teil 1, umgesetzt in Pull Request #6. Die Punkte 1 bis 4 hat Hasan am 20. Dezember 2026 entschieden; die übrigen folgen dem Konzept, dem Prototyp und E17. Punkt 7 ändert als Folge von Punkt 2 eine Einzelheit aus E17 (ADR 0020, Punkt 8); sonst ändert keine Entscheidung hier eine freigegebene.
+- Status: festgelegt am 20. Dezember 2026 für Roadmap-Schritt 5, Teil 1, umgesetzt in Pull Request #6. Die Punkte 1 bis 4 hat Hasan am 20. Dezember 2026 entschieden; die übrigen folgen dem Konzept, dem Prototyp und E17. Punkt 7 ändert als Folge von Punkt 2 eine Einzelheit aus E17 (ADR 0020, Punkt 8); sonst ändert keine Entscheidung hier eine freigegebene. Am 20. Dezember 2026 hat Hasan dieses ADR als E19 freigegeben, die Änderung an E17 eingeschlossen.
 - Grundlage: Konzept, Lens-Tabelle (Fitness), Abschnitte „UX auf Mobile, Tablet und Desktop“, Datenmodell, Konfliktregeln und Gamification; Prototyp mit der Lens „Fitness“; E5 (ADR 0005), E6 (ADR 0006), E17 (ADR 0020)
 
 ## Kontext
