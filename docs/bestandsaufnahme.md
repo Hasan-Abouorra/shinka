@@ -753,7 +753,7 @@ Alle fünf hat der Test erkannt:
 
 ## 23. Roadmap-Schritt 5, Teil 2: Dev-Lens und Fokus-Session
 
-Begonnen am 20. Dezember 2026. Hasan hat drei Fragen entschieden: Story Points pro Quest; die Fokus-Session für alle Quests, in der Dev-Lens oben; bei wiederkehrenden Dev-Quests beginnen die Schritte nach jedem Termin wieder offen, XP gibt es je Schritt einmal. Sie stehen mit den übrigen Festlegungen in ADR 0023. Pull Request #7 bringt Teil 2; die Freigabe steht aus.
+Begonnen am 20. Dezember 2026. Hasan hat drei Fragen entschieden: Story Points pro Quest; die Fokus-Session für alle Quests, in der Dev-Lens oben; bei wiederkehrenden Dev-Quests beginnen die Schritte nach jedem Termin wieder offen, XP gibt es je Schritt einmal. Sie stehen mit den übrigen Festlegungen in ADR 0023. Pull Request #7 bringt Teil 2; am 20. Dezember 2026 waren alle sechs CI-Jobs grün. Die Freigabe steht aus.
 
 ### Umgesetzt
 
@@ -771,16 +771,16 @@ Begonnen am 20. Dezember 2026. Hasan hat drei Fragen entschieden: Story Points p
 
 | Prüfung | Lokal | GitHub-CI |
 | --- | --- | --- |
-| `pnpm verify`: 40 Testdateien mit 692 Tests, darunter 57 für die App, 307 für die Lenses und 173 für die Verträge; 27 Vertragsdateien; 14 Architekturregeln, 18 Proben | Grün | Steht aus |
-| Datenbank: V1 und V2 mit den vier SQL-Prüfungen (unverändert) | Nicht erneut ausgeführt; kein Schema geändert | Steht aus |
-| Backend (unverändert) | Nicht ausgeführt: Hier gibt es kein Maven | Steht aus |
-| Dev-Lens und Fokus-Session, 11 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Steht aus |
-| Die sechs Browser-Tests aus den Schritten 3 bis 5 | Grün gegen die Nachbildung der API | Steht aus |
-| Android-Bau und Emulator mit der Dev-Lens | Nicht ausgeführt: Hier gibt es kein Android SDK | Steht aus |
-| CI-Workflow und Skripte | actionlint und shellcheck ohne Befund | Steht aus |
+| `pnpm verify`: 40 Testdateien mit 692 Tests, darunter 57 für die App, 307 für die Lenses und 173 für die Verträge; 27 Vertragsdateien; 14 Architekturregeln, 18 Proben | Grün | Grün, 692 Tests |
+| Datenbank: V1 und V2 mit den vier SQL-Prüfungen (unverändert) | Nicht erneut ausgeführt; kein Schema geändert | Grün gegen PostgreSQL 17 |
+| Backend (unverändert) | Nicht ausgeführt: Hier gibt es kein Maven | Grün: Domäne 91, Datenbankzugriff 31, Spring-Anwendung 181 Testfälle; keiner übersprungen |
+| Dev-Lens und Fokus-Session, 11 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Grün gegen die echte API |
+| Die sechs Browser-Tests aus den Schritten 3 bis 5 | Grün gegen die Nachbildung der API | Grün gegen die echte API |
+| Android-Bau und Emulator mit der Dev-Lens | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün im zweiten Lauf: APK 44 MB mit SQLCipher; Dev-Lens mit Schritt, Bug und kurzer Fokus-Session, Schritt, Ereignis und Bug in PostgreSQL, keine Fokus-Session festgehalten; die bisherigen Prüfungen ebenfalls grün. Der erste Lauf fand die Lücke unten |
+| CI-Workflow und Skripte | actionlint und shellcheck ohne Befund | Alle sechs Jobs grün im zweiten Lauf; der Browser-Job brauchte 8 Minuten |
 | iOS | Nicht gebaut | Nicht gebaut |
 
-Die Nachbildung der API prüft Nutzlasten nicht gegen die Schemas. Ob die echte API Schritte, Bugs, Ereignisse und die geänderte Nutzlast der Quest annimmt, zeigt erst die CI.
+Die Nachbildung der API prüft Nutzlasten nicht gegen die Schemas. In der CI nahm die echte API Schritte, Bugs, beide Ereignisse und die geänderte Nutzlast der Quest an: Im Browser-Test kam alles auf dem anderen Gerät an, mit 80 XP und 6 Aktivitäten; auf Android lagen Schritt, Ereignis und Bug in PostgreSQL.
 
 ### Lücken, die dabei gefunden und geschlossen wurden
 
