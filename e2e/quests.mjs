@@ -2,7 +2,7 @@
 /**
  * Ende-zu-Ende-Test der Quest-Screens aus Roadmap-Schritt 4, Teil 1 (ADR 0020), mit zwei Geräten
  * und demselben Testkonto. Geprüft wird über die echte App, PowerSync und die API:
- * - Die Schnellerfassung erkennt den Bereich, legt Sätze an und speichert Sprache als „Allgemein“.
+ * - Die Schnellerfassung erkennt den Bereich, plant Sätze und speichert Sprache als „Allgemein“.
  * - Eine Korrektur lernt sie: Dasselbe Wort erkennt sie danach selbst.
  * - Abhaken auf einem Gerät erledigt die Quest oder schiebt die wiederkehrende weiter, und das andere
  *   Gerät zeigt die XP aus dem Ereignis.
@@ -88,7 +88,8 @@ const passed = await runScenario(
       await capture(a, 'Bankdrücken 4x8 mit 80 kg morgen', { expect: 'Fitness' });
       await submitCapture(a);
       const text = await row(a, 'Bankdrücken').textContent();
-      assertMatch(text, /Fitness · 0 von 4 erledigt/, 'Zeile von Bankdrücken');
+      // Seit Schritt 5 eine Übung mit vier geplanten Sätzen; die Zeile zählt die Sätze der Einheit (ADR 0022).
+      assertMatch(text, /Fitness · 0 von 4 Sätzen/, 'Zeile von Bankdrücken');
       assertMatch(text, /morgen/, 'Termin von Bankdrücken');
     });
 

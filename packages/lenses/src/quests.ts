@@ -19,7 +19,7 @@ import type { CaptureResult } from './capture';
 
 /** Höchstlänge eines Titels, wie in `quests.title`. */
 export const MAX_TITLE_LENGTH = 200;
-/** Mehr Sätze legt die Schnellerfassung nicht an; „100x5“ ist eher ein Tippfehler. */
+/** Mehr Sätze plant die Schnellerfassung nicht; „100x5“ ist eher ein Tippfehler. */
 export const MAX_CAPTURED_SETS = 20;
 
 /**
@@ -49,7 +49,7 @@ export interface QuestDraft {
   readonly due: { readonly day: string; readonly time: string | null } | null;
   readonly recurrence: string | null;
   readonly payload: { readonly v: number } & Readonly<Record<string, unknown>>;
-  /** Eigene Zeilen in `quest_items`, etwa die Sätze aus „Bankdrücken 4x8 mit 80 kg“. */
+  /** Eigene Zeilen in `quest_items`, etwa die Übung aus „Bankdrücken 4x8 mit 80 kg“. */
   readonly items: readonly DraftItem[];
   /** Ob Titel und Nutzlast so angelegt werden können; sonst fehlt meist der Titel. */
   readonly valid: boolean;
@@ -106,13 +106,24 @@ function itemsFor(lens: CreatableLens, result: CaptureResult, title: string): Dr
   if (sets === null || reps === null || sets < 1 || reps < 1) {
     return [];
   }
-  const exercise = truncate(details.exercise ?? title, 80);
-  if (exercise === '') {
+  const name = truncate(details.exercise ?? title, 80);
+  if (name === '') {
     return [];
   }
   const weightKg = details.weightKg ?? null;
-  const item = { v: 1, exercise, reps: Math.min(reps, 1000), weightKg: weightKg === null ? null : Math.min(weightKg, 1000) };
-  return Array.from({ length: Math.min(sets, MAX_CAPTURED_SETS) }, () => ({ kind: 'set' as ItemKind, payload: item }));
+  // Seit Schritt 5 eine Übung des Plans; die Sätze entstehen erst beim Training (ADR 0022).
+  return [
+    {
+      kind: 'exercise' as ItemKind,
+      payload: {
+        v: 1,
+        name,
+        sets: Math.min(sets, MAX_CAPTURED_SETS),
+        reps: Math.min(reps, 1000),
+        weightKg: weightKg === null ? null : Math.min(weightKg, 1000),
+      },
+    },
+  ];
 }
 
 /**
@@ -181,6 +192,19 @@ function timeOf(instant: string, timeZone: string): string {
   return new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(instant));
 }
 
+function isRecurringQuest(quest: Pick<CompletableQuest, 'recurrence_rule'>): boolean {
+  return quest.recurrence_rule !== null && quest.recurrence_rule !== '';
+}
+
+/**
+ * Termin, zu dem Abhaken und Training gehören: bei wiederkehrenden Quests der fällige Termin, sonst
+ * `once`. Nach dem Abhaken springt eine wiederkehrende Quest weiter, und die nächste Einheit beginnt
+ * leer (ADR 0020, 0022). `today` gilt nur, wenn eine wiederkehrende Quest keinen Tag hat.
+ */
+export function occurrenceOf(quest: Pick<CompletableQuest, 'recurrence_rule' | 'due_on'>, today: string): string {
+  return isRecurringQuest(quest) ? (quest.due_on ?? today) : 'once';
+}
+
 /**
  * Hakt eine Quest ab (ADR 0005, 0020). Das Ereignis trägt bei einmaligen Quests `once`, bei
  * wiederkehrenden den erledigten Termin; so zählt jeder Termin genau einmal, auch wenn zwei Geräte
@@ -189,8 +213,8 @@ function timeOf(instant: string, timeZone: string): string {
 export function completeQuest(quest: CompletableQuest, context: CompletionContext): Completion {
   const today = localDayOf(context.now, context.timeZone);
   const lens = Object.prototype.hasOwnProperty.call(LENSES, quest.lens) ? (quest.lens as LensId) : null;
-  const recurring = quest.recurrence_rule !== null && quest.recurrence_rule !== '';
-  const occurrence = recurring ? (quest.due_on ?? today) : 'once';
+  const recurring = isRecurringQuest(quest);
+  const occurrence = occurrenceOf(quest, today);
   const payload: EventPayloads['quest.completed'] = {
     v: 1,
     questId: quest.id as EntityId,

@@ -6,11 +6,17 @@ const draftOf = (input: string, lens?: Parameters<typeof captureQuest>[1]['lens'
   questDraft(captureQuest(input, { ...today, ...(lens === undefined ? {} : { lens }) }));
 
 describe('questDraft', () => {
-  it('legt für Sätze mit Gewicht je Satz ein Element an', () => {
+  // Bis Schritt 5 entstanden hier vier Satz-Zeilen; seit ADR 0022 ist es eine Übung mit vier Sätzen.
+  it('legt für Sätze mit Gewicht eine Übung des Plans an', () => {
     const draft = draftOf('Bankdrücken 4x8 mit 80 kg morgen');
     expect(draft).toMatchObject({ lens: 'fitness', title: 'Bankdrücken', due: { day: '2026-12-09', time: null }, valid: true });
-    expect(draft.items).toHaveLength(4);
-    expect(draft.items[0]).toEqual({ kind: 'set', payload: { v: 1, exercise: 'Bankdrücken', reps: 8, weightKg: 80 } });
+    expect(draft.items).toEqual([{ kind: 'exercise', payload: { v: 1, name: 'Bankdrücken', sets: 4, reps: 8, weightKg: 80 } }]);
+  });
+
+  it('plant Übungen mit Körpergewicht ohne Gewicht', () => {
+    expect(draftOf('Klimmzüge 3 Sätze à 8').items).toEqual([
+      { kind: 'exercise', payload: { v: 1, name: 'Klimmzüge', sets: 3, reps: 8, weightKg: null } },
+    ]);
   });
 
   it('übernimmt die geplante Dauer in die Nutzlast', () => {
@@ -52,8 +58,10 @@ describe('questDraft', () => {
     expect(questDraft(captureQuest('Winkler lesen', today), ' ').valid).toBe(false);
   });
 
-  it('legt höchstens 20 Sätze an', () => {
-    expect(draftOf('Liegestütze 50x10').items).toHaveLength(20);
+  it('plant höchstens 20 Sätze', () => {
+    expect(draftOf('Liegestütze 50x10').items).toEqual([
+      { kind: 'exercise', payload: { v: 1, name: 'Liegestütze', sets: 20, reps: 10, weightKg: null } },
+    ]);
   });
 });
 

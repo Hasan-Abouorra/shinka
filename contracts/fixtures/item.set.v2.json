@@ -1,0 +1,83 @@
+{
+  "$comment": "Beispiel-Nutzlasten für item.set.v2. Zod, Ajv und der Java-Validator müssen gleich urteilen.",
+  "valid": [
+    {
+      "v": 2,
+      "exerciseId": "0193a5b0-7c00-7000-8000-000000000b01",
+      "exercise": "Bankdrücken",
+      "occurrence": "2026-12-14",
+      "reps": 8,
+      "weightKg": 82.5
+    },
+    {
+      "v": 2,
+      "exercise": "Klimmzug",
+      "occurrence": "once",
+      "reps": 10,
+      "weightKg": null,
+      "rpe": 8.5
+    }
+  ],
+  "invalid": [
+    {
+      "why": "Einheit fehlt",
+      "payload": {
+        "v": 2,
+        "exercise": "Kniebeuge",
+        "reps": 5,
+        "weightKg": 100
+      }
+    },
+    {
+      "why": "Einheit ist kein Tag",
+      "payload": {
+        "v": 2,
+        "exercise": "Kniebeuge",
+        "occurrence": "heute",
+        "reps": 5,
+        "weightKg": 100
+      }
+    },
+    {
+      "why": "Übungs-ID ist keine UUIDv7",
+      "payload": {
+        "v": 2,
+        "exerciseId": "3b241101-e2bb-4255-8caf-4136c566a962",
+        "exercise": "Kniebeuge",
+        "occurrence": "once",
+        "reps": 5,
+        "weightKg": 100
+      }
+    },
+    {
+      "why": "Null Wiederholungen",
+      "payload": {
+        "v": 2,
+        "exercise": "Kniebeuge",
+        "occurrence": "once",
+        "reps": 0,
+        "weightKg": 100
+      }
+    },
+    {
+      "why": "Version 1 mit Feldern der Version 2",
+      "payload": {
+        "v": 1,
+        "exercise": "Kniebeuge",
+        "occurrence": "once",
+        "reps": 5,
+        "weightKg": 100
+      }
+    },
+    {
+      "why": "Negatives Gewicht",
+      "payload": {
+        "v": 2,
+        "exercise": "Kniebeuge",
+        "occurrence": "once",
+        "reps": 5,
+        "weightKg": -2.5
+      }
+    }
+  ]
+}

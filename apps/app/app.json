@@ -13,7 +13,8 @@
     },
     "android": {
       "package": "app.shinka",
-      "allowBackup": false
+      "allowBackup": false,
+      "permissions": ["android.permission.VIBRATE"]
     },
     "web": {
       "bundler": "metro",

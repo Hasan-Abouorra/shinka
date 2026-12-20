@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAccount, type Account } from '../src/account/account';
 import { RescuePanel } from '../src/account/rescue-panel';
 import { SignInForms } from '../src/account/sign-in-forms';
@@ -67,6 +68,7 @@ export default function SyncCheckScreen() {
 
 function SyncedView({ account, client }: { account: Account; client: SyncClient }) {
   const session = account.session!;
+  const insets = useSafeAreaInsets();
 
   // Auf iOS und Android zeigt die Ansicht, dass die Datenbank verschlüsselt ist (ADR 0012).
   const [encryption, setEncryption] = useState<string | null>(null);
@@ -105,7 +107,8 @@ function SyncedView({ account, client }: { account: Account; client: SyncClient 
   }, [client, title]);
 
   return (
-    <ScrollView contentContainerStyle={styles.page}>
+    // Unter Android liegt die Navigationsleiste über dem unteren Rand; der letzte Knopf muss darüber enden.
+    <ScrollView contentContainerStyle={[styles.page, { paddingBottom: 24 + insets.bottom }]}>
       <Text style={styles.title}>Sync-Prüfung</Text>
       <Text style={styles.muted} testID="sync-identity">
         Konto {session.name} · Gerät {client.deviceId.slice(-4)}

@@ -15,7 +15,7 @@ import { dayLabel } from '../../src/quests/labels';
 import { stepSelection } from '../../src/quests/palette';
 import { QuestDetails } from '../../src/quests/quest-details';
 import { QuestList } from '../../src/quests/quest-list';
-import { ITEM_COUNTS, VISIBLE_QUESTS, type ItemCount, type QuestRow } from '../../src/quests/rows';
+import { FITNESS_PROGRESS, ITEM_COUNTS, VISIBLE_QUESTS, type ItemCount, type QuestRow } from '../../src/quests/rows';
 import { useToday } from '../../src/quests/today';
 import { useWorkspace, type QuestView } from '../../src/quests/workspace';
 import { useRows } from '../../src/sync/hooks';
@@ -50,13 +50,14 @@ function Quests({ client }: { client: SyncClient }) {
   const today = useToday(profile.timeZone);
   const quests = useRows<QuestRow>(client.database, VISIBLE_QUESTS);
   const counts = useRows<ItemCount>(client.database, ITEM_COUNTS);
+  const fitness = useRows<ItemCount>(client.database, FITNESS_PROGRESS, [today]);
   const [filter, setFilter] = useState<LensFilter>('all');
   const { view } = workspace;
   const split = layout !== 'phone';
   const selected = split ? workspace.selected : null;
   const groups = useMemo(() => groupQuests(quests, today, filter), [quests, today, filter]);
   const columns = useMemo(() => boardColumns(quests, today, profile.timeZone, filter), [quests, today, profile.timeZone, filter]);
-  const itemsByQuest = useMemo(() => new Map(counts.map((count) => [count.quest_id, count])), [counts]);
+  const itemsByQuest = useMemo(() => new Map([...counts, ...fitness].map((count) => [count.quest_id, count])), [counts, fitness]);
   const draggable = useMemo(() => split && hasFinePointer(), [split]);
 
   const [toast, setToast] = useState<string | null>(null);

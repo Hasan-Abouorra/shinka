@@ -5,6 +5,8 @@ import { BOARD_STATUSES, MAX_TITLE_LENGTH, parseWhen, type BoardStatus } from '@
 import { todayIn, useProfile } from '../account/profile';
 import { messageOf } from '../account/text';
 import { lensViewOf } from '../lens-views';
+import { FitnessLens } from '../lenses/fitness/fitness-lens';
+import { RestBar } from '../lenses/fitness/rest-bar';
 import { useRows, useRowsState } from '../sync/hooks';
 import type { SyncClient } from '../sync/sync-client';
 import { Icon } from '../ui/icons';
@@ -75,131 +77,137 @@ export function QuestDetails({
   const view = lensViewOf(quest.lens);
   const done = quest.status === 'done';
   const archived = quest.status === 'archived';
+  const fitness = quest.lens === 'fitness';
 
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={[styles.page, embedded && styles.pageEmbedded]}
-      keyboardShouldPersistTaps="handled"
-      testID={embedded ? 'details-pane' : undefined}
-    >
-      <CloseButton embedded={embedded} onClose={onClose} />
-      <View style={styles.lensRow}>
-        <Sigil lens={quest.lens} size={44} />
-        <View>
-          <Text style={styles.small}>Bereich</Text>
-          <Text style={styles.lensName} testID="detail-lens">
-            {view.label}
-          </Text>
-        </View>
-      </View>
-
-      <TitleField client={client} quest={quest} />
-
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Status</Text>
-        {archived ? (
-          <Text style={styles.status} testID="detail-status">
-            Archiviert
-          </Text>
-        ) : isRecurring(quest) ? (
-          <View style={styles.statusRow}>
-            <Text style={styles.status} testID="detail-status">
-              Wiederkehrend
+    <View style={styles.screen}>
+      <ScrollView
+        style={styles.fill}
+        contentContainerStyle={[styles.page, embedded && styles.pageEmbedded]}
+        keyboardShouldPersistTaps="handled"
+        testID={embedded ? 'details-pane' : undefined}
+      >
+        <CloseButton embedded={embedded} onClose={onClose} />
+        <View style={styles.lensRow}>
+          <Sigil lens={quest.lens} size={44} />
+          <View>
+            <Text style={styles.small}>Bereich</Text>
+            <Text style={styles.lensName} testID="detail-lens">
+              {view.label}
             </Text>
-            <Pressable role="button" testID="detail-complete" style={styles.primary} onPress={() => void run(async () => {
-              const completion = await completeQuestRow(client.writer, quest, { now: new Date().toISOString(), timeZone: profile.timeZone });
-              return 'due_on' in completion.changes && completion.changes.due_on !== null
-                ? `Erledigt. Nächster Termin ${dayLabel(completion.changes.due_on, today)}.`
-                : 'Erledigt.';
-            })}>
-              <Text style={styles.primaryText}>Erledigt</Text>
-            </Pressable>
           </View>
-        ) : (
-          <Stages
-            current={quest.status}
-            color={colors[view.color]}
-            onPick={(status) => void run(async () => {
-              const move = await moveQuestRow(client.writer, quest, status, { now: new Date().toISOString(), timeZone: profile.timeZone });
-              if (move === null) {
-                return null;
-              }
-              return move.event !== null ? 'Erledigt.' : done ? `Wieder offen: ${BOARD_TITLES[status]}.` : null;
-            })}
-          />
-        )}
-      </View>
-      {message !== null && (
-        <Text style={styles.message} testID="detail-message">
-          {message}
-        </Text>
-      )}
-
-      <DueField client={client} quest={quest} today={today} timeZone={profile.timeZone} />
-
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Priorität</Text>
-        <View style={styles.wrap} accessibilityRole="radiogroup">
-          {[0, 1, 2, 3].map((value) => {
-            const selected = quest.priority === value;
-            return (
-              <Pressable
-                key={value}
-                role="radio"
-                aria-checked={selected}
-                testID={`detail-priority-${value}`}
-                style={[styles.chip, selected && styles.chipSelected]}
-                onPress={() => void run(async () => {
-                  await client.writer.update('quests', quest.id, { priority: value });
-                  return null;
-                })}
-              >
-                <Text style={styles.chipText}>{priorityLabel(value) ?? 'Keine'}</Text>
-              </Pressable>
-            );
-          })}
         </View>
-      </View>
 
-      {items.length > 0 && <Items items={items} />}
+        <TitleField client={client} quest={quest} />
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Aufräumen</Text>
-        <View style={styles.wrap}>
-          {!archived && (
-            <Pressable role="button" testID="detail-archive" style={styles.secondary} onPress={() => void run(async () => {
-              await archiveQuest(client.writer, quest.id);
-              onClose();
-              return null;
-            })}>
-              <Text style={styles.secondaryText}>Archivieren</Text>
-            </Pressable>
+        {fitness && <FitnessLens client={client} quest={quest} timeZone={profile.timeZone} />}
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Status</Text>
+          {archived ? (
+            <Text style={styles.status} testID="detail-status">
+              Archiviert
+            </Text>
+          ) : isRecurring(quest) ? (
+            <View style={styles.statusRow}>
+              <Text style={styles.status} testID="detail-status">
+                Wiederkehrend
+              </Text>
+              <Pressable role="button" testID="detail-complete" style={styles.primary} onPress={() => void run(async () => {
+                const completion = await completeQuestRow(client.writer, quest, { now: new Date().toISOString(), timeZone: profile.timeZone });
+                return 'due_on' in completion.changes && completion.changes.due_on !== null
+                  ? `Erledigt. Nächster Termin ${dayLabel(completion.changes.due_on, today)}.`
+                  : 'Erledigt.';
+              })}>
+                <Text style={styles.primaryText}>Erledigt</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <Stages
+              current={quest.status}
+              color={colors[view.color]}
+              onPick={(status) => void run(async () => {
+                const move = await moveQuestRow(client.writer, quest, status, { now: new Date().toISOString(), timeZone: profile.timeZone });
+                if (move === null) {
+                  return null;
+                }
+                return move.event !== null ? 'Erledigt.' : done ? `Wieder offen: ${BOARD_TITLES[status]}.` : null;
+              })}
+            />
           )}
-          {confirmDelete ? (
-            <>
-              <Pressable role="button" testID="detail-delete-confirm" style={[styles.secondary, styles.danger]} onPress={() => void run(async () => {
-                await deleteQuest(client.writer, quest.id);
+        </View>
+        {message !== null && (
+          <Text style={styles.message} testID="detail-message">
+            {message}
+          </Text>
+        )}
+
+        <DueField client={client} quest={quest} today={today} timeZone={profile.timeZone} />
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Priorität</Text>
+          <View style={styles.wrap} accessibilityRole="radiogroup">
+            {[0, 1, 2, 3].map((value) => {
+              const selected = quest.priority === value;
+              return (
+                <Pressable
+                  key={value}
+                  role="radio"
+                  aria-checked={selected}
+                  testID={`detail-priority-${value}`}
+                  style={[styles.chip, selected && styles.chipSelected]}
+                  onPress={() => void run(async () => {
+                    await client.writer.update('quests', quest.id, { priority: value });
+                    return null;
+                  })}
+                >
+                  <Text style={styles.chipText}>{priorityLabel(value) ?? 'Keine'}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        {!fitness && items.length > 0 && <Items items={items} />}
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Aufräumen</Text>
+          <View style={styles.wrap}>
+            {!archived && (
+              <Pressable role="button" testID="detail-archive" style={styles.secondary} onPress={() => void run(async () => {
+                await archiveQuest(client.writer, quest.id);
                 onClose();
                 return null;
               })}>
-                <Text style={[styles.secondaryText, { color: colors.critical }]}>Endgültig löschen</Text>
+                <Text style={styles.secondaryText}>Archivieren</Text>
               </Pressable>
-              <Pressable role="button" testID="detail-delete-cancel" style={styles.secondary} onPress={() => setConfirmDelete(false)}>
-                <Text style={styles.secondaryText}>Abbrechen</Text>
+            )}
+            {confirmDelete ? (
+              <>
+                <Pressable role="button" testID="detail-delete-confirm" style={[styles.secondary, styles.danger]} onPress={() => void run(async () => {
+                  await deleteQuest(client.writer, quest.id);
+                  onClose();
+                  return null;
+                })}>
+                  <Text style={[styles.secondaryText, { color: colors.critical }]}>Endgültig löschen</Text>
+                </Pressable>
+                <Pressable role="button" testID="detail-delete-cancel" style={styles.secondary} onPress={() => setConfirmDelete(false)}>
+                  <Text style={styles.secondaryText}>Abbrechen</Text>
+                </Pressable>
+              </>
+            ) : (
+              <Pressable role="button" testID="detail-delete" style={styles.secondary} onPress={() => setConfirmDelete(true)}>
+                <Text style={[styles.secondaryText, { color: colors.critical }]}>Löschen</Text>
               </Pressable>
-            </>
-          ) : (
-            <Pressable role="button" testID="detail-delete" style={styles.secondary} onPress={() => setConfirmDelete(true)}>
-              <Text style={[styles.secondaryText, { color: colors.critical }]}>Löschen</Text>
-            </Pressable>
+            )}
+          </View>
+          {confirmDelete && (
+            <Text style={styles.muted}>Die Quest verschwindet auf allen Geräten. Erledigte Termine bleiben im Verlauf und behalten ihre XP.</Text>
           )}
         </View>
-        {confirmDelete && (
-          <Text style={styles.muted}>Die Quest verschwindet auf allen Geräten. Erledigte Termine bleiben im Verlauf und behalten ihre XP.</Text>
-        )}
-      </View>
-    </ScrollView>
+      </ScrollView>
+      {fitness && <RestBar questId={quest.id} />}
+    </View>
   );
 }
 
@@ -387,7 +395,7 @@ function Items({ items }: { items: readonly ItemRow[] }) {
           </Text>
         ))}
       </View>
-      <Text style={styles.muted}>Abhaken lassen sich Sätze und Schritte in der Ansicht der Lens; sie kommt mit Roadmap-Schritt 5.</Text>
+      <Text style={styles.muted}>Schritte abhaken lässt sich in der Ansicht der Lens; die Dev-Lens kommt mit dem zweiten Teil von Roadmap-Schritt 5.</Text>
     </View>
   );
 }
@@ -396,6 +404,9 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.bg,
+  },
+  fill: {
+    flex: 1,
   },
   page: {
     padding: 20,
