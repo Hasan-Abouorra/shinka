@@ -2,7 +2,7 @@
 
 Personal Productivity Universe: eine adaptive To-do- und Productivity-App für iOS, Android und Web. Produktkonzept, Architektur und Freigaben stehen im [Konzeptdokument](https://claude.ai/artifact/Wr3uVYXp1Vzz7TfKX9h7Tb), die Architekturentscheidungen in [docs/adr](docs/adr).
 
-Dieser Stand umfasst das Fundament für das MVP (Projektstruktur, Domänenkern mit Typerkennung und Wiederholungsplanung, Verträge, Datenbankschema, Architekturtests), Roadmap-Schritt 2 (die API mit Konten, Anmeldung, Geräten, Upload, Export und Kontolöschung) und Roadmap-Schritt 3. Teil 1 bringt die Synchronisierung über PowerSync im Web, geprüft mit zwei Geräten ohne Netz (ADR 0018). Teil 2 bringt das Abmelden nach ADR 0012 mit Rettungspaket, iOS und Android mit SQLCipher und die Anmeldung per E-Mail-Code über Supabase (ADR 0019). Von Roadmap-Schritt 4 ist Teil 1 umgesetzt: die ersten Screens mit Quest-Liste, Schnellerfassung mit Typerkennung, Details und Abhaken mit XP (ADR 0020). Board und Desktop-Ansicht folgen mit Teil 2. Was davon tatsächlich läuft, was nur ein Gerüst ist und welche Risiken offen sind, steht in der [technischen Bestandsaufnahme](docs/bestandsaufnahme.md).
+Dieser Stand umfasst das Fundament für das MVP (Projektstruktur, Domänenkern mit Typerkennung und Wiederholungsplanung, Verträge, Datenbankschema, Architekturtests), Roadmap-Schritt 2 (die API mit Konten, Anmeldung, Geräten, Upload, Export und Kontolöschung) und Roadmap-Schritt 3. Teil 1 bringt die Synchronisierung über PowerSync im Web, geprüft mit zwei Geräten ohne Netz (ADR 0018). Teil 2 bringt das Abmelden nach ADR 0012 mit Rettungspaket, iOS und Android mit SQLCipher und die Anmeldung per E-Mail-Code über Supabase (ADR 0019). Von Roadmap-Schritt 4 ist Teil 1 umgesetzt: die ersten Screens mit Quest-Liste, Schnellerfassung mit Typerkennung, Details und Abhaken mit XP (ADR 0020). Teil 2 bringt das Board mit den Status aus Migration V2, die Desktop-Ansicht mit Seitenleiste und Liste neben den Details, Tastenkürzel und die Befehlspalette (ADR 0021). Was davon tatsächlich läuft, was nur ein Gerüst ist und welche Risiken offen sind, steht in der [technischen Bestandsaufnahme](docs/bestandsaufnahme.md).
 
 ## Aufbau
 
@@ -43,16 +43,18 @@ Dieser Stand umfasst das Fundament für das MVP (Projektstruktur, Domänenkern m
 | `mvn -f apps/api/pom.xml verify` | Backend bauen und testen, einschließlich Schema-Parität und ArchUnit |
 | `docker compose -f infra/docker-compose.yml up -d` | Lokale PostgreSQL mit logischer Replikation starten |
 | `pnpm --filter @shinka/app exec expo run:android` | Entwicklungsbau auf Android; Expo Go reicht wegen SQLCipher nicht mehr (für iOS: `run:ios` auf einem Mac) |
-| `node e2e/two-devices.mjs`, `node e2e/sign-out.mjs`, `node e2e/email-sign-in.mjs`, `node e2e/quests.mjs` | Browser-Tests gegen laufende Dienste; Video und Bericht nach `e2e/out/` |
+| `node e2e/two-devices.mjs`, `node e2e/sign-out.mjs`, `node e2e/email-sign-in.mjs`, `node e2e/quests.mjs`, `node e2e/board.mjs` | Browser-Tests gegen laufende Dienste; Video und Bericht nach `e2e/out/` |
 
 Migration und Datenbankprüfungen lokal:
 
 ```sh
 export PGHOST=localhost PGUSER=shinka PGPASSWORD=shinka-local PGDATABASE=shinka
 psql -v ON_ERROR_STOP=1 -f db/migrations/V1__initial_schema.sql
+psql -v ON_ERROR_STOP=1 -f db/migrations/V2__quest_status_board.sql
 psql -v ON_ERROR_STOP=1 -f db/tests/v1_invariants.sql
 psql -v ON_ERROR_STOP=1 -f db/tests/v1_sync.sql
 psql -v ON_ERROR_STOP=1 -f db/tests/v1_accounts.sql
+psql -v ON_ERROR_STOP=1 -f db/tests/v2_board.sql
 ```
 
 Die Prüfungen laufen in einer Transaktion und hinterlassen keine Daten.
@@ -100,30 +102,32 @@ Die Synchronisierung braucht fünf Dienste: PostgreSQL mit logischer Replikation
 
 ## Stand der Prüfung am 19. Dezember 2026
 
-„Lokal“ heißt in der Arbeitsumgebung ausgeführt, „CI“ auf GitHub Actions. Den Verlauf seit dem ersten CI-Lauf am 15. Dezember 2026 beschreibt die [Bestandsaufnahme](docs/bestandsaufnahme.md), Abschnitte 17 bis 20. Die Zahlen der CI stammen aus den Hinweisen der Läufe für Pull Request #4.
+„Lokal“ heißt in der Arbeitsumgebung ausgeführt, „CI“ auf GitHub Actions. Den Verlauf seit dem ersten CI-Lauf am 15. Dezember 2026 beschreibt die [Bestandsaufnahme](docs/bestandsaufnahme.md), Abschnitte 17 bis 21. Die Zahlen der CI stammen aus den Hinweisen der Läufe für Pull Request #5.
 
 | Bereich | Ergebnis | Wo geprüft |
 | --- | --- | --- |
-| TypeScript | Lint ohne Befund, keine Typfehler, 35 Testdateien mit 591 Tests grün, darunter der feste Testsatz der Typerkennung, 53 Tests für `@shinka/sync` und 12 für die App | Lokal und CI |
+| TypeScript | Lint ohne Befund, keine Typfehler, 36 Testdateien mit 617 Tests grün, darunter der feste Testsatz der Typerkennung, 53 Tests für `@shinka/sync` und 32 für die App | Lokal und CI |
 | Verträge | 25 Vertragsdateien aktuell, Parität Zod/Ajv, OpenAPI gültig | Lokal und CI |
 | Architekturregeln | 14 Regeln ohne Verstoß, alle 18 Proben schlagen an | Lokal und CI |
 | Sync-Konfiguration | Vom Compiler von PowerSync (0.45.3) ohne Fehler übersetzt; Tabellen, Kontofilter und Publikation stimmen überein | Lokal und CI |
-| App im Web | Typprüfung und Web-Build; Anmeldung, Home, Quest-Liste, Schnellerfassung und Details; Testansicht `/sync`; vier Browser-Tests | Lokal und CI |
-| App auf Android | Release-Bau für den Emulator (APK 44 MB), SQLCipher in der nativen Bibliothek nachgewiesen. Im Emulator mit Android 11: Anmeldung, Datei auf dem Gerät nicht als SQLite lesbar, Quest beim Server, Schnellerfassung und Abhaken mit erledigter Quest und XP-Ereignis beim Server, Quest eines zweiten Geräts angekommen, nach dem Abmelden keine Datenbankdatei und kein Wert der App mehr | Nur CI; hier gibt es kein Android SDK |
+| App im Web | Typprüfung und Web-Build; Anmeldung, Home, Quest-Liste, Board, Schnellerfassung und Details; auf dem Desktop Seitenleiste, geteilte Ansicht, Tastenkürzel und Befehlspalette; Testansicht `/sync`; fünf Browser-Tests | Lokal und CI |
+| App auf Android | Release-Bau für den Emulator (APK 44 MB), SQLCipher in der nativen Bibliothek nachgewiesen. Im Emulator mit Android 11: Anmeldung, Datei auf dem Gerät nicht als SQLite lesbar, Quest beim Server, Schnellerfassung und Abhaken mit erledigter Quest und XP-Ereignis beim Server, Status „Aktiv“ aus den Details des Boards beim Server, Quest eines zweiten Geräts angekommen, nach dem Abmelden keine Datenbankdatei und kein Wert der App mehr | Nur CI; hier gibt es kein Android SDK |
 | App auf iOS | Nur über die gemeinsame Typprüfung | Weder lokal noch in der CI gebaut |
-| Datenbank | Migration V1 und die drei SQL-Prüfungen | Lokal gegen PostgreSQL 16, in der CI gegen 17 |
+| Datenbank | Migrationen V1 und V2 mit den vier SQL-Prüfungen | Lokal gegen PostgreSQL 16, in der CI gegen 17 |
 | Backend | Domäne 91, Datenbankzugriff 31 und Spring-Anwendung 161 Testfälle grün, keiner übersprungen | Spring nur in der CI; Domäne und Datenbankzugriff auch lokal ohne Maven |
 | Zwei Geräte offline | Alle Schritte bestanden: Abgleich, Änderungen ohne Netz, Zusammenführen verschiedener Felder, Konflikt im selben Feld nach Feldstempel, Kontowechsel | CI gegen die echte API, PostgreSQL 17 und PowerSync 1.31.1; lokal gegen eine vorläufige Nachbildung der API |
 | Abmelden und Rettungspaket | Alle Schritte bestanden: Rückfrage vor dem Abmelden, Sichern als Datei, danach nichts mehr im Browser, neue Geräte-ID, Abmeldung durch den Server mit Rettungspaket, Übernehmen nach erneuter Anmeldung | CI gegen die echte API; lokal gegen die Nachbildung |
 | Anmeldung per E-Mail-Code | Alle Schritte bestanden: falscher Code abgelehnt, zwei Geräte im selben Konto, beim Abmelden endet die Sitzung beim Anmeldedienst, das andere Gerät bleibt angemeldet | CI gegen die echte API; in beiden Fällen gegen die Nachbildung von Supabase Auth im Test-Anmeldedienst, nicht gegen Supabase selbst |
 | Quest-Liste und Schnellerfassung | Alle 9 Schritte bestanden: Typerkennung mit Sätzen, Sprach-Quest als allgemeine, Lernen aus einer Korrektur auf beiden Geräten, Abhaken mit XP und nächstem Termin, Termin und Priorität in den Details, Löschen auf beiden Geräten | CI gegen die echte API; lokal gegen die Nachbildung |
+| Board, Desktop und Befehlspalette | Alle 9 Schritte bestanden, mit Desktop und Smartphone: Anlegen über Strg+K, Auswahl mit J, Ziehen nach Aktiv, Review aus den Details des anderen Geräts, „Fertig“ hakt ab, kein doppeltes XP nach erneutem Abhaken, Suche in der Palette, X und Tagesfortschritt | CI gegen die echte API; lokal gegen die Nachbildung |
 | Aussagekraft des Tests mit zwei Geräten | Erkennt einen Server, der nach Ankunft statt nach Feldstempel entscheidet, und einen Stream ohne Kontofilter | Lokal, einmalig |
 | Aussagekraft der Tests aus Teil 2 | Erkennen drei eingebaute Fehler: Datenbank bleibt nach dem Abmelden, kein Rettungspaket bei 409, Sitzung beim Anmeldedienst bleibt | Lokal, einmalig |
 | Aussagekraft des Tests der Quest-Liste | Erkennt vier eingebaute Fehler: kein Ereignis beim Abhaken, wiederkehrende Quest springt nicht weiter, Sprach-Quest nicht als allgemeine, Korrektur nicht gelernt | Lokal, einmalig |
+| Aussagekraft des Board-Tests | Erkennt vier eingebaute Fehler: „Fertig“ ohne XP, Klick nach dem Ziehen öffnet die Details, X ohne Wirkung, Server ohne V2 | Lokal, einmalig |
 | CI-Workflow | actionlint mit shellcheck ohne Befund; auf GitHub alle sechs Jobs grün | Lokal und CI |
 
 ## Nächste Schritte
 
-Roadmap-Schritt 2 ist abgeschlossen und mit Pull Request #1 in `main`. Schritt 3, Teil 1 ist mit Pull Request #2 in `main`: Synchronisierung über PowerSync im Web, geprüft mit zwei Geräten ohne Netz (ADR 0018, freigegeben als E15). Teil 2 ist mit Pull Request #3 in `main`: Abmelden nach ADR 0012 mit Rettungspaket, iOS und Android mit SQLCipher und die Anmeldung per E-Mail-Code (ADR 0019, freigegeben als E16). Schritt 4, Teil 1 ist mit Pull Request #4 in `main`: Quest-Liste, Schnellerfassung mit Typerkennung, Details und Abhaken mit XP (ADR 0020, freigegeben als E17). Details stehen in der [Bestandsaufnahme](docs/bestandsaufnahme.md), Abschnitte 19 und 20.
+Roadmap-Schritt 2 ist abgeschlossen und mit Pull Request #1 in `main`. Schritt 3, Teil 1 ist mit Pull Request #2 in `main`: Synchronisierung über PowerSync im Web, geprüft mit zwei Geräten ohne Netz (ADR 0018, freigegeben als E15). Teil 2 ist mit Pull Request #3 in `main`: Abmelden nach ADR 0012 mit Rettungspaket, iOS und Android mit SQLCipher und die Anmeldung per E-Mail-Code (ADR 0019, freigegeben als E16). Schritt 4, Teil 1 ist mit Pull Request #4 in `main`: Quest-Liste, Schnellerfassung mit Typerkennung, Details und Abhaken mit XP (ADR 0020, freigegeben als E17). Teil 2 ist mit Pull Request #5 in `main`: Board mit Migration V2, Desktop-Ansicht, Tastenkürzel und Befehlspalette (ADR 0021, freigegeben als E18). Damit ist Schritt 4 abgeschlossen. Details stehen in der [Bestandsaufnahme](docs/bestandsaufnahme.md), Abschnitte 19 bis 21.
 
-Für den Betrieb fehlt noch, was Hasans Konten braucht: das Supabase-Projekt und PowerSync Cloud in der EU ([Anleitung](docs/betrieb/cloud-einrichtung.md)) sowie die Entwicklerkonten bei Apple und Google. Offen ist auch, wo PostgreSQL und die API laufen. Teil 2 von Schritt 4 bringt das Board mit der Migration V2 für den Status, die Desktop-Ansicht und die Befehlspalette.
+Für den Betrieb fehlt noch, was Hasans Konten braucht: das Supabase-Projekt und PowerSync Cloud in der EU ([Anleitung](docs/betrieb/cloud-einrichtung.md)) sowie die Entwicklerkonten bei Apple und Google. Offen ist auch, wo PostgreSQL und die API laufen. Nach Schritt 4 folgen mit Schritt 5 die Ansichten der Lenses, etwa Sätze und Schritte zum Abhaken.

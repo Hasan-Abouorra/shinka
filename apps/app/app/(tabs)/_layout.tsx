@@ -3,22 +3,30 @@ import { Tabs } from 'expo-router/js-tabs';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAccount } from '../../src/account/account';
+import { SideNav } from '../../src/nav/side-nav';
+import { CommandPalette } from '../../src/quests/command-palette';
+import { useWorkspace, WorkspaceProvider } from '../../src/quests/workspace';
+import type { SyncClient } from '../../src/sync/sync-client';
 import { Icon } from '../../src/ui/icons';
+import { hasKeyboardShortcuts, useLayout, type Layout } from '../../src/ui/layout';
+import { useShortcuts } from '../../src/ui/shortcuts';
 import { colors, fonts, scale } from '../../src/ui/theme';
 
 /**
- * Hauptnavigation (Konzept: „UX auf Mobile, Tablet und Desktop“): Tab-Leiste unten. In Schritt 4
- * gibt es Home und Quests; Progress, Explore und Profil kommen mit ihren Schritten, die Seitenleiste
- * für den Desktop mit Teil 2 (ADR 0020).
+ * Hauptnavigation (Konzept: „UX auf Mobile, Tablet und Desktop“): auf dem Smartphone die Tab-Leiste
+ * unten, auf dem Tablet eine schmale Leiste und auf dem Desktop eine Seitenleiste links (ADR 0021).
+ * In Schritt 4 gibt es Home und Quests; Progress, Explore und Profil kommen mit ihren Schritten.
+ * Im Browser öffnet Strg+K bzw. ⌘K überall die Befehlspalette.
  */
 export default function TabsLayout() {
   const account = useAccount();
   // Feste Höhe samt sicherem Bereich: Mit M PLUS 1 reicht die Standardhöhe der Leiste nicht für das Label.
   const insets = useSafeAreaInsets();
+  const layout = useLayout();
   if (account.phase === 'signed-out') {
     return <Redirect href="/sign-in" />;
   }
-  if (account.phase !== 'ready') {
+  if (account.phase !== 'ready' || account.client === null) {
     const message =
       account.phase === 'unconfigured'
         ? 'Die Synchronisierung ist nicht eingerichtet. Es fehlen EXPO_PUBLIC_SHINKA_API_URL und EXPO_PUBLIC_SHINKA_POWERSYNC_URL.'
@@ -32,29 +40,49 @@ export default function TabsLayout() {
     );
   }
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        sceneStyle: { backgroundColor: colors.bg },
-        tabBarActiveTintColor: colors.ink,
-        tabBarInactiveTintColor: colors.muted,
-        tabBarStyle: [styles.bar, { height: 60 + insets.bottom, paddingBottom: 4 + insets.bottom }],
-        tabBarLabelStyle: styles.label,
-      }}
-    >
-      <Tabs.Screen
-        name="index"
-        options={{ title: 'Home', tabBarButtonTestID: 'tab-home', tabBarIcon: ({ color }) => <Icon name="home" color={String(color)} /> }}
-      />
-      <Tabs.Screen
-        name="quests"
-        options={{ title: 'Quests', tabBarButtonTestID: 'tab-quests', tabBarIcon: ({ color }) => <Icon name="quests" color={String(color)} /> }}
-      />
-    </Tabs>
+    <WorkspaceProvider>
+      <Workspace client={account.client} layout={layout} bottomInset={insets.bottom} />
+    </WorkspaceProvider>
+  );
+}
+
+function Workspace({ client, layout, bottomInset }: { client: SyncClient; layout: Layout; bottomInset: number }) {
+  const workspace = useWorkspace();
+  useShortcuts([{ key: 'k', mod: true, whileTyping: true, run: workspace.paletteOpen ? workspace.closePalette : workspace.openPalette }]);
+  const phone = layout === 'phone';
+  return (
+    <View style={styles.root}>
+      <Tabs
+        tabBar={phone ? undefined : (props) => <SideNav {...props} layout={layout} />}
+        screenOptions={{
+          headerShown: false,
+          sceneStyle: { backgroundColor: colors.bg },
+          tabBarPosition: phone ? 'bottom' : 'left',
+          tabBarActiveTintColor: colors.ink,
+          tabBarInactiveTintColor: colors.muted,
+          tabBarStyle: [styles.bar, { height: 60 + bottomInset, paddingBottom: 4 + bottomInset }],
+          tabBarLabelStyle: styles.label,
+        }}
+      >
+        <Tabs.Screen
+          name="index"
+          options={{ title: 'Home', tabBarButtonTestID: 'tab-home', tabBarIcon: ({ color }) => <Icon name="home" color={String(color)} /> }}
+        />
+        <Tabs.Screen
+          name="quests"
+          options={{ title: 'Quests', tabBarButtonTestID: 'tab-quests', tabBarIcon: ({ color }) => <Icon name="quests" color={String(color)} /> }}
+        />
+      </Tabs>
+      {hasKeyboardShortcuts && workspace.paletteOpen && <CommandPalette client={client} />}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: colors.bg,
+  },
   bar: {
     backgroundColor: colors.bg,
     borderTopColor: colors.line,

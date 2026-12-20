@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { captureQuest, completeQuest, plannedMinutesOf, questDraft, type CompletableQuest } from '../src';
+import { captureQuest, completeQuest, isBoardStatus, moveQuest, plannedMinutesOf, questDraft, type CompletableQuest } from '../src';
 
 const today = { today: '2026-12-08' };
 const draftOf = (input: string, lens?: Parameters<typeof captureQuest>[1]['lens']) =>
@@ -150,5 +150,47 @@ describe('completeQuest', () => {
 
   it('lehnt eine Wiederholung ab, die die App nicht weiterzählen kann', () => {
     expect(() => completeQuest(quest({ recurrence_rule: 'FREQ=HOURLY' }), berlin('2026-12-19T09:00:00.000Z'))).toThrow(RangeError);
+  });
+});
+
+describe('moveQuest', () => {
+  const now = berlin('2026-12-19T09:00:00.000Z');
+  const movable = (status: string, overrides: Partial<CompletableQuest> = {}) => ({ ...quest(overrides), status });
+
+  it('setzt zwischen Backlog, Aktiv und Review nur den Status', () => {
+    expect(moveQuest(movable('open'), 'active', now)).toEqual({ event: null, changes: { status: 'active' } });
+    expect(moveQuest(movable('active'), 'review', now)).toEqual({ event: null, changes: { status: 'review' } });
+    expect(moveQuest(movable('review'), 'open', now)).toEqual({ event: null, changes: { status: 'open' } });
+  });
+
+  it('hakt beim Verschieben nach Fertig ab, mit demselben Ereignis wie das Häkchen', () => {
+    const review = movable('review');
+    const move = moveQuest(review, 'done', now);
+    expect(move).toEqual(completeQuest(review, now));
+    expect(move?.event?.dedupKey).toBe(`quest.completed:${review.id}:once`);
+    expect(move?.changes).toEqual({ status: 'done' });
+  });
+
+  it('öffnet aus Fertig heraus wieder, in der Zielspalte und ohne neues Ereignis', () => {
+    expect(moveQuest(movable('done'), 'active', now)).toEqual({ event: null, changes: { status: 'active' } });
+    expect(moveQuest(movable('done'), 'open', now)).toEqual({ event: null, changes: { status: 'open' } });
+  });
+
+  it('tut nichts, wenn die Quest schon in der Spalte liegt oder archiviert ist', () => {
+    expect(moveQuest(movable('active'), 'active', now)).toBeNull();
+    expect(moveQuest(movable('done'), 'done', now)).toBeNull();
+    expect(moveQuest(movable('archived'), 'active', now)).toBeNull();
+  });
+
+  it('schiebt eine wiederkehrende Quest beim Abhaken zum nächsten Termin', () => {
+    const move = moveQuest(movable('open', { recurrence_rule: 'FREQ=DAILY', due_on: '2026-12-19' }), 'done', now);
+    expect(move?.event?.payload.occurrence).toBe('2026-12-19');
+    expect(move?.changes).toEqual({ due_on: '2026-12-20', due_at: null, due_tz: null });
+  });
+
+  it('kennt die Spalten des Boards', () => {
+    expect(['open', 'active', 'review', 'done'].every(isBoardStatus)).toBe(true);
+    expect(isBoardStatus('archived')).toBe(false);
+    expect(isBoardStatus('Active')).toBe(false);
   });
 });

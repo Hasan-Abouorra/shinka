@@ -1,5 +1,5 @@
 import { dueOf, dueToColumns } from '@shinka/core';
-import { completeQuest, type Completion, type QuestDraft } from '@shinka/lenses';
+import { completeQuest, moveQuest, type BoardStatus, type Completion, type Move, type QuestDraft } from '@shinka/lenses';
 import type { LocalWriter } from '@shinka/sync';
 import { parsePayload, type QuestRow } from './rows';
 
@@ -45,16 +45,40 @@ export async function completeQuestRow(
   context: { readonly now: string; readonly timeZone: string },
 ): Promise<Completion> {
   const completion = completeQuest({ ...quest, payload: parsePayload(quest) }, context);
-  const { event } = completion;
-  await writer.insert('events', {
+  await appendCompletion(writer, completion.event);
+  await writer.update('quests', quest.id, { ...completion.changes });
+  return completion;
+}
+
+function appendCompletion(writer: LocalWriter, event: Completion['event']): Promise<string> {
+  return writer.insert('events', {
     type: event.type,
     occurred_at: event.occurredAt,
     local_day: event.localDay,
     dedup_key: event.dedupKey,
     payload: event.payload,
   });
-  await writer.update('quests', quest.id, { ...completion.changes });
-  return completion;
+}
+
+/**
+ * Verschiebt auf dem Board (ADR 0021): nach „Fertig“ hakt ab wie das Häkchen, aus „Fertig“ heraus
+ * öffnet wieder in der Zielspalte. Liefert `null`, wenn nichts zu tun war.
+ */
+export async function moveQuestRow(
+  writer: LocalWriter,
+  quest: QuestRow,
+  target: BoardStatus,
+  context: { readonly now: string; readonly timeZone: string },
+): Promise<Move | null> {
+  const move = moveQuest({ ...quest, payload: parsePayload(quest) }, target, context);
+  if (move === null) {
+    return null;
+  }
+  if (move.event !== null) {
+    await appendCompletion(writer, move.event);
+  }
+  await writer.update('quests', quest.id, { ...move.changes });
+  return move;
 }
 
 /** Wieder offen; das Ereignis bleibt, und ein erneutes Abhaken zählt nicht doppelt (ADR 0005). */

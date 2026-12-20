@@ -8,6 +8,9 @@ const PATHS = {
   close: 'M6 6l12 12M18 6 6 18',
   check: 'M5 12.5l4.5 4.5L19 7.5',
   back: 'M15 5l-7 7 7 7',
+  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z M20 20l-3.5-3.5',
+  list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+  board: 'M4 4h5v16H4zM10 4h5v10h-5zM16 4h4v7h-4z',
 } as const;
 
 export type IconName = keyof typeof PATHS;

@@ -21,6 +21,35 @@ export function useRows<T>(database: CommonPowerSyncDatabase | null, sql: string
   return database === null ? [] : rows;
 }
 
+/**
+ * Wie `useRows`, dazu ob das Ergebnis zu dieser Abfrage schon da ist. So zeigt ein Screen beim
+ * Wechsel der Parameter weder alte Zeilen noch kurz „nicht gefunden“.
+ */
+export function useRowsState<T>(
+  database: CommonPowerSyncDatabase | null,
+  sql: string,
+  parameters: readonly unknown[] = [],
+): { readonly rows: T[]; readonly loaded: boolean } {
+  const [state, setState] = useState<{ readonly query: string; readonly rows: T[] } | null>(null);
+  const key = JSON.stringify(parameters);
+  const query = `${sql}\u0000${key}`;
+  useEffect(() => {
+    if (database === null) {
+      return undefined;
+    }
+    const controller = new AbortController();
+    database.watch(
+      sql,
+      JSON.parse(key) as unknown[],
+      { onResult: (result) => setState({ query: `${sql}\u0000${key}`, rows: (result.rows?._array ?? []) as T[] }) },
+      { signal: controller.signal },
+    );
+    return () => controller.abort();
+  }, [database, sql, key]);
+  const current = database !== null && state !== null && state.query === query;
+  return { rows: current ? state.rows : [], loaded: current };
+}
+
 export interface SyncState {
   readonly connected: boolean;
   readonly connecting: boolean;

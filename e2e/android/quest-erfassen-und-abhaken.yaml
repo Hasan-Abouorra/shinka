@@ -1,6 +1,7 @@
-# Android, Schritt 4 (ADR 0020): Schnellerfassung mit Typerkennung, Quest-Liste und Abhaken auf dem
-# Gerät, mit den nativen Paketen für Schrift und Symbole. Danach zurück zur Sync-Testansicht, auf der
-# Teil 2 weiterläuft. Eingaben bleiben ohne Umlaute, weil Maestro sie unter Android nicht sicher tippt.
+# Android, Schritt 4 (ADR 0020 und 0021): Schnellerfassung mit Typerkennung, Quest-Liste und Abhaken
+# auf dem Gerät, mit den nativen Paketen für Schrift und Symbole; dann das Board und der Status in den
+# Details. Danach zurück zur Sync-Testansicht, auf der Teil 2 weiterläuft. Eingaben bleiben ohne
+# Umlaute, weil Maestro sie unter Android nicht sicher tippt.
 appId: app.shinka
 name: Quest erfassen und abhaken
 ---
@@ -47,6 +48,29 @@ name: Quest erfassen und abhaken
     visible:
       id: home-xp-FIT
       text: ".*10 XP"
+    timeout: 15000
+- tapOn:
+    id: tab-quests
+- tapOn:
+    id: view-board
+- extendedWaitUntil:
+    visible:
+      id: board-column-open
+    timeout: 15000
+- tapOn:
+    text: "Quest von Android"
+- extendedWaitUntil:
+    visible:
+      id: detail-stage-active
+    timeout: 15000
+- tapOn:
+    id: detail-stage-active
+- tapOn:
+    id: detail-back
+# Die Spalte Aktiv liegt auf dem Smartphone rechts außerhalb; ob der Status ankam, prüft run.sh in PostgreSQL.
+- extendedWaitUntil:
+    visible:
+      id: board-column-open
     timeout: 15000
 - openLink: shinka://sync
 - extendedWaitUntil:

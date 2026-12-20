@@ -92,3 +92,21 @@ export function recurrenceLabel(rule: string | null): string | null {
 export function priorityLabel(priority: number): string | null {
   return priority >= 1 && priority <= 3 ? `P${4 - priority}` : null;
 }
+
+/** Status in Worten; Backlog ist `open` (E17, ADR 0021). */
+export function statusLabel(status: string): string {
+  switch (status) {
+    case 'open':
+      return 'Backlog';
+    case 'active':
+      return 'Aktiv';
+    case 'review':
+      return 'Review';
+    case 'done':
+      return 'Erledigt';
+    case 'archived':
+      return 'Archiviert';
+    default:
+      return status;
+  }
+}
