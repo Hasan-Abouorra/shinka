@@ -114,17 +114,40 @@ name: Quest erfassen und abhaken
     visible:
       id: fitness-awake
     timeout: 10000
+# Die Lens ist länger als der Bildschirm; Maestro scrollt zu jedem Element, bevor es tippt.
+- scrollUntilVisible:
+    element:
+      id: fitness-exercise-0-edit
+    direction: DOWN
+    timeout: 15000
 - tapOn:
     id: fitness-exercise-0-edit
+- scrollUntilVisible:
+    element:
+      id: fitness-form-rest
+    direction: DOWN
+    timeout: 15000
 - tapOn:
     id: fitness-form-rest
 - inputText: "3"
 - hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: fitness-form-save
+    direction: DOWN
+    timeout: 15000
 - tapOn:
     id: fitness-form-save
-- extendedWaitUntil:
-    visible: ".*Pause 0:03.*"
-    timeout: 10000
+- scrollUntilVisible:
+    element:
+      text: ".*Pause 0:03.*"
+    direction: DOWN
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: fitness-weight-up
+    direction: UP
+    timeout: 15000
 - assertVisible:
     id: fitness-weight
     text: "40 kg"
@@ -133,6 +156,11 @@ name: Quest erfassen und abhaken
 - assertVisible:
     id: fitness-weight
     text: "42[,.]5 kg"
+- scrollUntilVisible:
+    element:
+      id: fitness-log
+    direction: DOWN
+    timeout: 15000
 - tapOn:
     id: fitness-log
 - extendedWaitUntil:
@@ -148,6 +176,11 @@ name: Quest erfassen und abhaken
     id: rest-skip
 - assertNotVisible:
     id: rest-bar
+- scrollUntilVisible:
+    element:
+      id: fitness-log
+    direction: DOWN
+    timeout: 15000
 - tapOn:
     id: fitness-log
 - extendedWaitUntil:
@@ -156,9 +189,19 @@ name: Quest erfassen und abhaken
     timeout: 20000
 - tapOn:
     id: rest-dismiss
+- scrollUntilVisible:
+    element:
+      id: fitness-sets
+    direction: UP
+    timeout: 15000
 - assertVisible:
     id: fitness-sets
     text: "2 von 3"
+- scrollUntilVisible:
+    element:
+      id: detail-back
+    direction: UP
+    timeout: 15000
 - tapOn:
     id: detail-back
 - extendedWaitUntil:
