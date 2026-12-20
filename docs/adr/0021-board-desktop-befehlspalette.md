@@ -1,6 +1,6 @@
 # 0021 Schritt 4, Teil 2: Board, Desktop-Ansicht und Befehlspalette
 
-- Status: festgelegt am 19. Dezember 2026 für Roadmap-Schritt 4, Teil 2. Die Punkte 1 bis 3 hat Hasan am 19. Dezember 2026 entschieden. Die übrigen Punkte folgen dem Konzept, dem Prototyp und E17; sie gelten, sobald Hasan dieses ADR freigibt. Keine Entscheidung hier ändert eine freigegebene.
+- Status: festgelegt am 19. Dezember 2026 für Roadmap-Schritt 4, Teil 2, umgesetzt in Pull Request #5. Die Punkte 1 bis 3 hat Hasan am 19. Dezember 2026 entschieden; die übrigen folgen dem Konzept, dem Prototyp und E17. Am 20. Dezember 2026 hat Hasan dieses ADR als E18 freigegeben. Keine Entscheidung hier ändert eine freigegebene.
 - Grundlage: E17 (ADR 0020) mit den Status des Boards und der Migration V2; Konzept, Abschnitte „UX auf Mobile, Tablet und Desktop“ und Tests; Prototyp mit den Screens „Quests“, „Desktop Quests“ und „Desktop Home“
 
 ## Kontext

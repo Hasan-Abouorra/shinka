@@ -1,6 +1,6 @@
 # Technische Bestandsaufnahme
 
-- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18. und 19. Dezember 2026 (Abschnitte 13 bis 21). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1` und Abschnitt 21 auf `schritt-4-teil-2`
+- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19. und 20. Dezember 2026 (Abschnitte 13 bis 21). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1` und Abschnitt 21 auf `schritt-4-teil-2`
 - Grundlage: der Code in diesem Repository und die tatsächlich ausgeführten Prüfungen, nicht die Beschreibungen im Konzept
 
 ## 1. Was es gibt
@@ -609,7 +609,7 @@ Für den Emulator-Ablauf gibt es keine Probe mit eingebautem Fehler, weil er hie
 
 ## 21. Roadmap-Schritt 4, Teil 2: Board, Desktop-Ansicht und Befehlspalette
 
-Begonnen am 19. Dezember 2026. Hasan hat drei Fragen entschieden: Karten im Browser ziehen und den Status überall in den Details wählen; „Fertig“ ist Abhaken; „Fertig“ zeigt die letzten sieben Tage. Sie stehen mit den übrigen Festlegungen in ADR 0021. Pull Request #5 bringt Teil 2.
+Begonnen am 19. Dezember 2026. Hasan hat drei Fragen entschieden: Karten im Browser ziehen und den Status überall in den Details wählen; „Fertig“ ist Abhaken; „Fertig“ zeigt die letzten sieben Tage. Sie stehen mit den übrigen Festlegungen in ADR 0021, das Hasan am 20. Dezember 2026 als E18 freigegeben hat. Pull Request #5 bringt Teil 2.
 
 ### Umgesetzt
 
