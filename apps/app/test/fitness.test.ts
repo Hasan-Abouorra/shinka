@@ -93,8 +93,10 @@ describe('Beschriftungen', () => {
     expect(volumeLabel(2340.4)).toBe('2.340 kg');
   });
 
-  it('zählt bei Fitness-Quests Sätze, sonst erledigte Elemente', () => {
+  it('zählt bei Fitness-Quests Sätze, bei Dev-Quests Schritte (ADR 0023), sonst erledigte Elemente', () => {
     expect(itemsLabel('fitness', { quest_id: QUEST, total: 12, done: 2 })).toBe('2 von 12 Sätzen');
-    expect(itemsLabel('dev', { quest_id: QUEST, total: 4, done: 1 })).toBe('1 von 4 erledigt');
+    expect(itemsLabel('general', { quest_id: QUEST, total: 4, done: 1 })).toBe('1 von 4 erledigt');
+    expect(itemsLabel('ritual', { quest_id: QUEST, total: 4, done: 1 })).toBe('1 von 4 erledigt');
+    expect(itemsLabel('dev', { quest_id: QUEST, total: 4, done: 1 })).toBe('1 von 4 Schritten');
   });
 });

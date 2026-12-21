@@ -122,7 +122,7 @@ export function FitnessLens({ client, quest, timeZone }: { client: SyncClient; q
   const finish = () =>
     void run(async () => {
       restStore.skip();
-      const completion = await completeQuestRow(client.writer, quest, { now: new Date().toISOString(), timeZone });
+      const completion = await completeQuestRow(client, quest, { now: new Date().toISOString(), timeZone });
       setSelected(null);
       setExpanded(null);
       return 'due_on' in completion.changes && completion.changes.due_on !== null

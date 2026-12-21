@@ -93,6 +93,7 @@ export function SideNav({ state, descriptors, emitter, navigateToTab, layout }: 
           <Key label="Befehlspalette" keys={paletteShortcut()} />
           <Key label="Navigieren" keys="J / K" />
           <Key label="Abhaken" keys="X" />
+          <Key label="Fokus starten" keys="F" />
         </View>
       )}
     </View>

@@ -750,3 +750,78 @@ Alle fünf hat der Test erkannt:
 - Für Verlauf und Bestleistungen liest die Lens alle Sätze des Kontos.
 - iOS wird weiterhin nicht gebaut.
 - Die lokalen Browser-Tests laufen gegen die Nachbildung der API, die in der CI gegen die echte.
+
+## 23. Roadmap-Schritt 5, Teil 2: Dev-Lens und Fokus-Session
+
+Begonnen am 20. Dezember 2026. Hasan hat drei Fragen entschieden: Story Points pro Quest; die Fokus-Session für alle Quests, in der Dev-Lens oben; bei wiederkehrenden Dev-Quests beginnen die Schritte nach jedem Termin wieder offen, XP gibt es je Schritt einmal. Sie stehen mit den übrigen Festlegungen in ADR 0023, das Hasan am 21. Dezember 2026 als E20 freigegeben hat. Pull Request #7 bringt Teil 2; am 20. Dezember 2026 waren alle sechs CI-Jobs grün.
+
+### Umgesetzt
+
+| Bereich | Inhalt |
+| --- | --- |
+| Datenmodell | Keine neuen Schemas: Die Lens nutzt `quest.dev.v1`, `item.step.v1`, `item.bug.v1`, `dev.step_completed` und `focus.session_completed` aus E5; Kern, Server-Code und Datenbankschema unverändert |
+| Lenses | `workflow.ts`: Ereignis „Schritt erledigt“, Heatmap über 16 Wochen mit Stufen, Story Points der Woche; `focus.ts`: Ereignis der Fokus-Session ohne XP |
+| Dev-Lens | Pipeline wie bisher oben; Branch, PR, Umgebung und Story Points als Chips mit Formular; „x von y Schritten“ und Story Points der Woche; Schritte anlegen, abhaken, entfernen; Bugs mit Schwere und Schritten zum Nachstellen, behoben und wieder offen; Aktivitäts-Heatmap. Ab 600 Pixel Breite Spalten, darunter Tabs |
+| Fokus-Session | 25 oder 50 Minuten für jede Quest, eine Session für die ganze App, Pause und Weiter, Ende als Zeitpunkt, „Beenden“ zählt die gelaufenen ganzen Minuten, Vibration am Ende, „Heute im Fokus“; auf dem Desktop die Taste F |
+| Wiederkehrende Quests | Nach einem erledigten Termin beginnen die Schritte von Dev- und Ritual-Quests wieder offen (ADR 0023, Punkte 3 und 13) |
+| Liste und Board | „x von y Schritten · n offene Bugs“ für Dev-Quests; die Meta-Zeile der Liste darf zweizeilig werden |
+| Tests | Vitest für Lens-Logik, Fokus-Rechnung, Formular, Beschriftungen, Schreiben beim Abhaken und Zurücksetzen; Browser-Test `e2e/dev.mjs`; Dev-Lens im Android-Ablauf mit Prüfung in PostgreSQL |
+
+### Tests und wo sie gelaufen sind
+
+| Prüfung | Lokal | GitHub-CI |
+| --- | --- | --- |
+| `pnpm verify`: 40 Testdateien mit 692 Tests, darunter 57 für die App, 307 für die Lenses und 173 für die Verträge; 27 Vertragsdateien; 14 Architekturregeln, 18 Proben | Grün | Grün, 692 Tests |
+| Datenbank: V1 und V2 mit den vier SQL-Prüfungen (unverändert) | Nicht erneut ausgeführt; kein Schema geändert | Grün gegen PostgreSQL 17 |
+| Backend (unverändert) | Nicht ausgeführt: Hier gibt es kein Maven | Grün: Domäne 91, Datenbankzugriff 31, Spring-Anwendung 181 Testfälle; keiner übersprungen |
+| Dev-Lens und Fokus-Session, 11 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Grün gegen die echte API |
+| Die sechs Browser-Tests aus den Schritten 3 bis 5 | Grün gegen die Nachbildung der API | Grün gegen die echte API |
+| Android-Bau und Emulator mit der Dev-Lens | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün im zweiten Lauf: APK 44 MB mit SQLCipher; Dev-Lens mit Schritt, Bug und kurzer Fokus-Session, Schritt, Ereignis und Bug in PostgreSQL, keine Fokus-Session festgehalten; die bisherigen Prüfungen ebenfalls grün. Der erste Lauf fand die Lücke unten |
+| CI-Workflow und Skripte | actionlint und shellcheck ohne Befund | Alle sechs Jobs grün im zweiten Lauf; der Browser-Job brauchte 8 Minuten |
+| iOS | Nicht gebaut | Nicht gebaut |
+
+Die Nachbildung der API prüft Nutzlasten nicht gegen die Schemas. In der CI nahm die echte API Schritte, Bugs, beide Ereignisse und die geänderte Nutzlast der Quest an: Im Browser-Test kam alles auf dem anderen Gerät an, mit 80 XP und 6 Aktivitäten; auf Android lagen Schritt, Ereignis und Bug in PostgreSQL.
+
+### Lücken, die dabei gefunden und geschlossen wurden
+
+- **Uhr mit veralteter Zeit.** Der neue Browser-Test fand beim Start der Fokus-Session „25:18“ statt „25:00“: Die Ansicht rechnete im ersten Bild mit der Zeit ihres letzten Ticks. Die Restzeit kann jetzt nie größer sein als zu Beginn des laufenden Abschnitts, auch nicht nach „Weiter“.
+- **XP-Prüfung beim Tippen.** Zuerst las die Lens aus einer Abfrage, ob ein Schritt seine XP schon hatte. Nach schnellem Tippen hätte sie einen älteren Stand sehen können. Jetzt fragt sie die lokale Datenbank im Moment des Tippens; gefunden bei der Durchsicht, bevor ein Test fehlschlug.
+- **Zurücksetzen nur, wo entschieden.** Das Zurücksetzen der Schritte galt im ersten Entwurf für alle wiederkehrenden Quests. Entschieden ist es für Dev-Quests und, nach ADR 0013, für Rituale; andere Lenses bleiben unverändert.
+- **Quest des zweiten Geräts unterhalb des Bildschirms.** Im ersten CI-Lauf bestanden auf Android die Dev-Lens und ihre Prüfung in PostgreSQL. Danach scheiterte der Ablauf „Abgleich vom Server und Abmelden“: Mit der Dev-Quest standen fünf Quests in der Testansicht `/sync`, und die Quest des zweiten Geräts lag als letzte unterhalb des Bildschirms. Der Ablauf wartete nur, ohne zu scrollen. Jetzt scrollt er zu ihr und wartet dabei weiter bis zu 90 Sekunden.
+- **Bildschirmfotos.** Auf dem Smartphone war „2 offene Bugs“ in der Liste abgeschnitten; die Meta-Zeile darf jetzt zweizeilig werden. Außerdem standen die Story Points doppelt da, abgehakte Schritte hatten kein Häkchen, und das × kurzer Bugs stand mitten in der Zeile. Die Heatmap bekam deutlichere Stufen, Seitenleiste und Kopf der Quests nennen die Taste F.
+
+### Bestehende Tests, die angepasst wurden
+
+Keine Prüfung wurde entfernt oder abgeschwächt.
+
+- `apps/app/test/fitness.test.ts` nahm für die Beschriftung „1 von 4 erledigt“ eine Dev-Quest als Beispiel für „andere Quests“. Dev-Quests zeigen jetzt Schritte (ADR 0023, Punkt 12). Der Fall prüft „1 von 4 erledigt“ nun mit einer allgemeinen und einer Ritual-Quest und zusätzlich „1 von 4 Schritten“ für eine Dev-Quest.
+- `e2e/android/quest-erfassen-und-abhaken.yaml` hat nach der Fitness-Lens einen Abschnitt für die Dev-Lens; die Schritte davor sind unverändert. `e2e/android/run.sh` prüft zusätzlich Schritt, Ereignis und Bug in PostgreSQL.
+- `e2e/android/abgleich-und-abmelden.yaml` scrollt zur Quest des zweiten Geräts, statt nur zu warten, bis sie zu sehen ist. Geprüft wird weiter, dass sie innerhalb von 90 Sekunden erscheint.
+- Die Details zeigen bei Dev-Quests die Lens statt der Liste „Elemente“; die Fokus-Aktion steht in den Details jeder Quest.
+
+### Aussagekraft
+
+Die Fehler wurden lokal eingebaut, jeweils gegen einen eigenen Bau des Browser-Tests; danach wurde der Code wiederhergestellt.
+
+Alle fünf hat der Test erkannt:
+
+| Eingebauter Fehler | Ergebnis |
+| --- | --- |
+| Jeder Haken bringt XP, nicht nur der erste | Erkannt in Schritt 3: Beim zweiten Haken kam „+20 XP Development“ statt „seine XP gab es schon“ |
+| Nach einem erledigten Termin bleiben die Haken stehen | Erkannt in Schritt 9: Die nächste Einheit zeigte „2 von 2 Schritten“ |
+| „Beenden“ hält die geplanten statt der gelaufenen Minuten fest | Erkannt in Schritt 8: Nach Sekunden hieß es „Beendet nach 25 Min.“ |
+| Liste und Board zählen Bugs als Schritte | Erkannt in Schritt 6: B zeigte nicht „1 von 3 Schritten · 1 offener Bug“ |
+| Ein zweites F startet eine neue Session | Erkannt in Schritt 8: Statt „Fokus läuft schon bei …“ kam eine neue Session |
+
+### Offene Punkte
+
+- Die Pausenuhr der Fitness-Lens aus Teil 1 hat dieselbe Ursache wie die Fokus-Uhr oben: Beim Start einer Pause kann sie für ein Bild eine zu große Restzeit zeigen. Nicht geändert, weil das außerhalb dieses Teils liegt; die Korrektur wäre eine Begrenzung in `remainingSeconds`.
+
+### Bewusste Grenzen von Teil 2
+
+- Keine Anbindung an GitHub oder GitLab; PR-Status, CI und Commits fehlen.
+- Die Fokus-Session läuft nur in der App. Sperrbildschirm, Live Activity, Mitteilungen und Pomodoro-Zyklen kommen später. Wird die App beendet, ist eine laufende Session verloren.
+- Schritte lassen sich nicht umbenennen oder umsortieren, Bugs nicht bearbeiten.
+- Fokus-Sessions speisen noch keine Personalisierung.
+- iOS wird weiterhin nicht gebaut.
+- Die lokalen Browser-Tests laufen gegen die Nachbildung der API, die in der CI gegen die echte.

@@ -31,16 +31,30 @@ export function parsePayload(row: Pick<QuestRow, 'payload'>): unknown {
   }
 }
 
-/** Anzahl der Elemente je Quest, etwa Schritte; bei Fitness-Quests die Sätze der laufenden Einheit. */
+/**
+ * Anzahl der Elemente je Quest, etwa Schritte; bei Fitness-Quests die Sätze der laufenden Einheit,
+ * bei Dev-Quests die Schritte und dazu die offenen Bugs.
+ */
 export interface ItemCount {
   readonly quest_id: string;
   readonly total: number;
   readonly done: number;
+  readonly bugs?: number;
 }
 
-/** Übungen und Sätze zählt {@link FITNESS_PROGRESS}; abgehakt heißt dort etwas anderes. */
-export const ITEM_COUNTS =
-  "SELECT quest_id, COUNT(*) AS total, SUM(CASE WHEN done THEN 1 ELSE 0 END) AS done FROM quest_items WHERE kind NOT IN ('exercise', 'set') GROUP BY quest_id";
+/** Übungen und Sätze zählt {@link FITNESS_PROGRESS}, Schritte und Bugs von Dev-Quests {@link DEV_PROGRESS}. */
+export const ITEM_COUNTS = `SELECT i.quest_id, COUNT(*) AS total, SUM(CASE WHEN i.done THEN 1 ELSE 0 END) AS done
+FROM quest_items i JOIN quests q ON q.id = i.quest_id
+WHERE i.kind NOT IN ('exercise', 'set') AND q.lens <> 'dev' GROUP BY i.quest_id`;
+
+/** Fortschritt einer Dev-Quest (ADR 0023): abgehakte von allen Schritten und die offenen Bugs. */
+export const DEV_PROGRESS = `SELECT q.id AS quest_id,
+  SUM(CASE WHEN i.kind = 'step' THEN 1 ELSE 0 END) AS total,
+  SUM(CASE WHEN i.kind = 'step' AND i.done THEN 1 ELSE 0 END) AS done,
+  SUM(CASE WHEN i.kind = 'bug' AND NOT i.done THEN 1 ELSE 0 END) AS bugs
+FROM quests q JOIN quest_items i ON i.quest_id = q.id
+WHERE q.lens = 'dev' AND i.kind IN ('step', 'bug')
+GROUP BY q.id`;
 
 /**
  * Fortschritt einer Fitness-Quest (ADR 0022): geplante Sätze aller Übungen und absolvierte Sätze der
@@ -56,7 +70,21 @@ FROM quests q JOIN quest_items i ON i.quest_id = q.id
 WHERE q.lens = 'fitness' AND i.kind IN ('exercise', 'set')
 GROUP BY q.id`;
 
-/** „2 von 4 erledigt“, bei Fitness-Quests „2 von 12 Sätzen“. */
-export function itemsLabel(lens: string, items: ItemCount): string {
-  return lens === 'fitness' ? `${items.done} von ${items.total} Sätzen` : `${items.done} von ${items.total} erledigt`;
+/**
+ * „2 von 4 erledigt“, bei Fitness-Quests „2 von 12 Sätzen“, bei Dev-Quests „2 von 5 Schritten · 1 offener
+ * Bug“; `null`, wenn es nichts zu sagen gibt.
+ */
+export function itemsLabel(lens: string, items: ItemCount): string | null {
+  if (lens === 'fitness') {
+    return `${items.done} von ${items.total} Sätzen`;
+  }
+  if (lens === 'dev') {
+    const bugs = items.bugs ?? 0;
+    const parts = [
+      items.total > 0 ? `${items.done} von ${items.total} Schritten` : null,
+      bugs > 0 ? `${bugs} ${bugs === 1 ? 'offener Bug' : 'offene Bugs'}` : null,
+    ].filter((part) => part !== null);
+    return parts.length === 0 ? null : parts.join(' · ');
+  }
+  return `${items.done} von ${items.total} erledigt`;
 }

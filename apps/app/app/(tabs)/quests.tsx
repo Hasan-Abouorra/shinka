@@ -15,7 +15,7 @@ import { dayLabel } from '../../src/quests/labels';
 import { stepSelection } from '../../src/quests/palette';
 import { QuestDetails } from '../../src/quests/quest-details';
 import { QuestList } from '../../src/quests/quest-list';
-import { FITNESS_PROGRESS, ITEM_COUNTS, VISIBLE_QUESTS, type ItemCount, type QuestRow } from '../../src/quests/rows';
+import { DEV_PROGRESS, FITNESS_PROGRESS, ITEM_COUNTS, VISIBLE_QUESTS, type ItemCount, type QuestRow } from '../../src/quests/rows';
 import { useToday } from '../../src/quests/today';
 import { useWorkspace, type QuestView } from '../../src/quests/workspace';
 import { useRows } from '../../src/sync/hooks';
@@ -23,6 +23,8 @@ import type { SyncClient } from '../../src/sync/sync-client';
 import { Icon } from '../../src/ui/icons';
 import { hasFinePointer, hasKeyboardShortcuts, useLayout } from '../../src/ui/layout';
 import { useShortcuts } from '../../src/ui/shortcuts';
+import { startFocusFor } from '../../src/focus/focus-panel';
+import { focusStore } from '../../src/focus/focus-store';
 import { colors, fonts, scale, sigilFont, tint } from '../../src/ui/theme';
 
 const FILTERS: readonly LensFilter[] = ['all', ...(Object.keys(LENSES) as LensId[])];
@@ -51,13 +53,14 @@ function Quests({ client }: { client: SyncClient }) {
   const quests = useRows<QuestRow>(client.database, VISIBLE_QUESTS);
   const counts = useRows<ItemCount>(client.database, ITEM_COUNTS);
   const fitness = useRows<ItemCount>(client.database, FITNESS_PROGRESS, [today]);
+  const dev = useRows<ItemCount>(client.database, DEV_PROGRESS);
   const [filter, setFilter] = useState<LensFilter>('all');
   const { view } = workspace;
   const split = layout !== 'phone';
   const selected = split ? workspace.selected : null;
   const groups = useMemo(() => groupQuests(quests, today, filter), [quests, today, filter]);
   const columns = useMemo(() => boardColumns(quests, today, profile.timeZone, filter), [quests, today, profile.timeZone, filter]);
-  const itemsByQuest = useMemo(() => new Map([...counts, ...fitness].map((count) => [count.quest_id, count])), [counts, fitness]);
+  const itemsByQuest = useMemo(() => new Map([...counts, ...fitness, ...dev].map((count) => [count.quest_id, count])), [counts, fitness, dev]);
   const draggable = useMemo(() => split && hasFinePointer(), [split]);
 
   const [toast, setToast] = useState<string | null>(null);
@@ -85,7 +88,7 @@ function Quests({ client }: { client: SyncClient }) {
           show(`Wieder offen: ${quest.title}`);
           return;
         }
-        const completion = await completeQuestRow(client.writer, quest, context());
+        const completion = await completeQuestRow(client, quest, context());
         const next = 'due_on' in completion.changes ? completion.changes.due_on : null;
         show(next === null ? `Erledigt: ${quest.title}` : `Erledigt. Nächster Termin ${dayLabel(next, today)}.`);
       } catch (thrown) {
@@ -98,7 +101,7 @@ function Quests({ client }: { client: SyncClient }) {
   const move = useCallback(
     async (quest: QuestRow, status: BoardStatus) => {
       try {
-        const done = await moveQuestRow(client.writer, quest, status, context());
+        const done = await moveQuestRow(client, quest, status, context());
         if (done !== null) {
           show(done.event !== null ? `Erledigt: ${quest.title}` : `${BOARD_TITLES[status]}: ${quest.title}`);
         }
@@ -126,6 +129,22 @@ function Quests({ client }: { client: SyncClient }) {
           }
         },
       },
+      {
+        // F für Fokus (Konzept, Desktop): 25 Minuten für die gewählte Quest (ADR 0023).
+        key: 'f',
+        run: () => {
+          const quest = quests.find((candidate) => candidate.id === workspace.selected);
+          if (quest === undefined) {
+            return;
+          }
+          const running = focusStore.snapshot().session;
+          show(
+            startFocusFor(client, quest, 25, profile.timeZone)
+              ? `Fokus gestartet: 25 Min. für ${quest.title}`
+              : `Fokus läuft schon bei „${running?.title ?? ''}“.`,
+          );
+        },
+      },
       { key: 'Escape', run: () => workspace.select(null) },
     ],
     split && focused && !workspace.paletteOpen,
@@ -147,7 +166,7 @@ function Quests({ client }: { client: SyncClient }) {
                   任務
                 </Text>
               </View>
-              {split && hasKeyboardShortcuts && Platform.OS === 'web' && <Text style={styles.hint}>J / K wechseln, X hakt ab</Text>}
+              {split && hasKeyboardShortcuts && Platform.OS === 'web' && <Text style={styles.hint}>J / K wechseln, X hakt ab, F startet Fokus</Text>}
             </View>
 
             {account.rescued !== null && <RescuePanel set={account.rescued} client={client} onDone={account.clearRescued} />}
