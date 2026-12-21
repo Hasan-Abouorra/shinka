@@ -1,6 +1,6 @@
 # 0023 Schritt 5, Teil 2: Dev-Lens und Fokus-Session
 
-- Status: festgelegt am 20. Dezember 2026 für Roadmap-Schritt 5, Teil 2, umgesetzt in Pull Request #7. Die Punkte 1 bis 3 hat Hasan am 20. Dezember 2026 entschieden; die übrigen folgen dem Konzept, dem Prototyp und E17 bis E19. Punkt 12 ergänzt E19 (ADR 0022, Punkt 15) für Dev-Quests, Punkt 13 setzt ADR 0013, Punkt 3, für Rituale um; sonst ändert keine Entscheidung hier eine freigegebene. Wartet auf Hasans Freigabe.
+- Status: festgelegt am 20. Dezember 2026 für Roadmap-Schritt 5, Teil 2, umgesetzt in Pull Request #7. Die Punkte 1 bis 3 hat Hasan am 20. Dezember 2026 entschieden; die übrigen folgen dem Konzept, dem Prototyp und E17 bis E19. Punkt 12 ergänzt E19 (ADR 0022, Punkt 15) für Dev-Quests, Punkt 13 setzt ADR 0013, Punkt 3, für Rituale um; sonst ändert keine Entscheidung hier eine freigegebene. Am 21. Dezember 2026 hat Hasan dieses ADR als E20 freigegeben.
 - Grundlage: Konzept, Lens-Tabelle (Dev), Abschnitte „UX auf Mobile, Tablet und Desktop“, Datenmodell und Gamification; Prototyp mit der Lens „Dev“; E5 (ADR 0005), E6 (ADR 0006), ADR 0013, E17 bis E19 (ADR 0020 bis 0022)
 
 ## Kontext

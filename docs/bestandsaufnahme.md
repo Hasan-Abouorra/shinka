@@ -753,7 +753,7 @@ Alle fünf hat der Test erkannt:
 
 ## 23. Roadmap-Schritt 5, Teil 2: Dev-Lens und Fokus-Session
 
-Begonnen am 20. Dezember 2026. Hasan hat drei Fragen entschieden: Story Points pro Quest; die Fokus-Session für alle Quests, in der Dev-Lens oben; bei wiederkehrenden Dev-Quests beginnen die Schritte nach jedem Termin wieder offen, XP gibt es je Schritt einmal. Sie stehen mit den übrigen Festlegungen in ADR 0023. Pull Request #7 bringt Teil 2; am 20. Dezember 2026 waren alle sechs CI-Jobs grün. Die Freigabe steht aus.
+Begonnen am 20. Dezember 2026. Hasan hat drei Fragen entschieden: Story Points pro Quest; die Fokus-Session für alle Quests, in der Dev-Lens oben; bei wiederkehrenden Dev-Quests beginnen die Schritte nach jedem Termin wieder offen, XP gibt es je Schritt einmal. Sie stehen mit den übrigen Festlegungen in ADR 0023, das Hasan am 21. Dezember 2026 als E20 freigegeben hat. Pull Request #7 bringt Teil 2; am 20. Dezember 2026 waren alle sechs CI-Jobs grün.
 
 ### Umgesetzt
 

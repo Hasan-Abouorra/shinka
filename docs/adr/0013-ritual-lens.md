@@ -7,7 +7,7 @@
 
 1. Eine eigenständige, bewusst schlanke Lens `ritual` für Journaling, Meditation, Tagesreflexion, Wochenreviews und persönliche Routinen. Sie zahlt auf GRW ein; damit bekommt jede Stat im MVP eine Lens.
 2. Quest-Nutzlast `quest.ritual.v1`: Art des Rituals (`journaling`, `meditation`, `reflection`, `review`, `routine`) und optional geplante Minuten für den Timer.
-3. Checklisten über die geteilten Schritte (`step`). Bei wiederkehrenden Ritualen setzt die App die Haken zurück, sobald ein Termin erledigt ist.
+3. Checklisten über die geteilten Schritte (`step`). Bei wiederkehrenden Ritualen setzt die App die Haken zurück, sobald ein Termin erledigt ist. Umgesetzt mit E20 (ADR 0023, Punkt 13).
 4. Zeitmessung ohne neuen Ereignistyp: jede gemessene Einheit als `focus.session_completed`, der erledigte Termin als `quest.completed` mit `effortMinutes`.
 5. Optionale Reflexionsfelder als eigene Zeilen, damit zwei Geräte sich ergänzen (R1): Fragen (`item.prompt.v1`) gehören zum Ritual, Antworten (`item.reflection.v1`) zu einem Termin, mit oder ohne Frage.
 6. Die Typerkennung erkennt Rituale an eigenen Signalen. Journaling, Meditation, Tagebuch, Routine und Reviews lagen vorher bei „Allgemein“; fünf Beispielsätze erwarten deshalb jetzt Ritual statt Allgemein, bei unveränderter Strenge (direkte Wahl). „Routine“ zählt nur am Wortende, damit „Routineuntersuchung“ allgemein bleibt.
