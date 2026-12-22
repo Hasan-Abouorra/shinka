@@ -48,7 +48,7 @@ Das Konzept beschreibt Sprachen als Daten: Jede Sprache legt der Nutzer selbst a
 10. **Zwei Karten je Eintrag.** Vorwärts steht das Wort vorn (bei Arabisch das vokalisierte, falls vorhanden), rückwärts die Bedeutung. Neue Karten kommen höchstens eine je Eintrag und Tag: Die zweite Richtung wartet bis zu einem Tag, an dem keine Karte des Eintrags bewertet wurde.
 11. **Tagespensum.**
     - Dran sind alle Karten, die heute fällig sind, auch Lernschritte später am Tag, und neue Karten bis zur Zahl des Tages. Reihenfolge: jetzt fällige, dann neue (ältester Eintrag zuerst, vorwärts vor rückwärts), dann später am Tag fällige, etwa nach „Nochmal“.
-    - Das Tagesziel ist erreicht, wenn heute mindestens eine Karte bewertet wurde und nichts mehr fällig oder neu ist.
+    - Das Tagesziel ist erreicht, wenn heute mindestens eine Karte bewertet wurde und nichts mehr fällig oder neu ist. Seit E23 (ADR 0026, Punkt 10) zählt dafür auch eine heute wiedererkannte Karte.
     - Die Bonusrunde bringt je Tipp fünf weitere neue Karten, solange es Einträge mit ungelernten Karten gibt.
 12. **Bewerten.**
     - Karteikarte: umdrehen und mit Nochmal, Schwer, Gut oder Leicht bewerten; jeder Knopf zeigt, wann die Karte wiederkommt.
@@ -57,7 +57,7 @@ Das Konzept beschreibt Sprachen als Daten: Jede Sprache legt der Nutzer selbst a
     - Jede Bewertung schreibt eine Zeile ins Lernprotokoll und das Ereignis `language.card_reviewed` ohne fachlichen Schlüssel: 2 LNG je Bewertung (Konzept, E8).
     - Zeitpunkte, die PowerSync vom Server liefert, bringt die App vor FSRS in die Form ISO 8601 mit Zone. Unlesbare Bewertungen übergeht sie, statt den Plan zu verhindern.
 13. **Tägliche Quest.**
-    - Erreicht eine Bewertung das Tagesziel, hakt die App die tägliche Quest ab, sofern sie heute oder früher fällig und offen ist. Das nutzt das bestehende Abhaken: ein Ereignis `quest.completed` mit Schlüssel je Termin, 10 XP Basis für LNG (die Quest hat keine geplante Dauer), nächster Termin morgen.
+    - Erreicht eine Bewertung das Tagesziel, hakt die App die tägliche Quest ab, sofern sie heute oder früher fällig und offen ist; seit E23 (ADR 0026, Punkt 10) auch ein Wiedererkennen. Das nutzt das bestehende Abhaken: ein Ereignis `quest.completed` mit Schlüssel je Termin, 10 XP Basis für LNG (die Quest hat keine geplante Dauer), nächster Termin morgen.
     - Von Hand abhaken geht nicht. Die Details zeigen „Täglich · hakt sich ab, sobald das Tagespensum geschafft ist“; der Haken in der Liste und die Taste X zeigen diesen Hinweis.
     - Erreichen zwei Geräte das Ziel für denselben Tag, zählt der Server das Abhaken einmal (E5).
     - Bewertungen auf einem anderen Gerät haken auf dem Gerät ab, auf dem sie entstehen.
@@ -65,8 +65,8 @@ Das Konzept beschreibt Sprachen als Daten: Jede Sprache legt der Nutzer selbst a
 ### Lens
 
 14. **Aufbau wie im Prototyp.**
-    - Ring des Tagesziels (Bewertungen heute von allen, die heute anstehen), „x fällig · y neu“ oder „Tagesziel erreicht“, die XP von heute.
-    - Die Karte mit Vorder- und Rückseite; Felder der gelernten Sprache folgen ihrer Schreibrichtung, auch in den Eingabefeldern. Darunter die vier Stufen und der Schalter „Eintippen“.
+    - Ring des Tagesziels (Bewertungen heute von allen, die heute anstehen), „x fällig · y neu“ oder „Tagesziel erreicht“, die XP von heute. Seit E23 (ADR 0026, Punkt 11) zählen Ring und XP auch wiedererkannte Karten.
+    - Die Karte mit Vorder- und Rückseite; Felder der gelernten Sprache folgen ihrer Schreibrichtung, auch in den Eingabefeldern. Darunter die vier Stufen und der Schalter „Eintippen“. Seit E23 (ADR 0026, Punkt 1) wählt eine Leiste über der Karte die Übungsform; sie ersetzt den Schalter.
     - Nach dem Ziel ein Systemfenster „Tagesziel erreicht“ mit „Bonusrunde starten“.
     - „Fällig in den nächsten 7 Tagen“ als Balken.
     - Der Wortschatz mit Suche, Filter nach Tags und der Stufe je Eintrag: Neu, Im Lernen, Vertraut, Gefestigt ab 21 Tagen Stabilität; ein Eintrag hat die niedrigste Stufe seiner Karten. Antippen öffnet Bearbeiten und Löschen; Löschen fragt nach, die Bewertungen bleiben.

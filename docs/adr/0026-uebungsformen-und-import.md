@@ -1,6 +1,6 @@
 # 0026 Schritt 6, Teil 3: Übungsformen und Import aus CSV in der Sprach-Lens
 
-- Status: festgelegt am 22. Dezember 2026 für Roadmap-Schritt 6, Teil 3, umgesetzt in Pull Request #10. Die Punkte 1 bis 4 hat Hasan am 22. Dezember 2026 entschieden; die übrigen folgen dem Konzept, E5 (ADR 0005), E6 (ADR 0006), E8 (ADR 0008) und E21 (ADR 0024). Punkt 1 ersetzt den Schalter „Eintippen“ aus E21 (ADR 0024, Punkt 14) durch eine Leiste; Punkt 2 ergänzt das Tagesziel aus E21 (Punkte 11, 13 und 14) um wiedererkannte Karten. Sonst ändert keine Entscheidung hier eine freigegebene.
+- Status: festgelegt am 22. Dezember 2026 für Roadmap-Schritt 6, Teil 3, umgesetzt in Pull Request #10. Die Punkte 1 bis 4 hat Hasan am 22. Dezember 2026 entschieden; die übrigen folgen dem Konzept, E5 (ADR 0005), E6 (ADR 0006), E8 (ADR 0008) und E21 (ADR 0024). Punkt 1 ersetzt den Schalter „Eintippen“ aus E21 (ADR 0024, Punkt 14) durch eine Leiste; Punkt 2 ergänzt das Tagesziel aus E21 (Punkte 11, 13 und 14) um wiedererkannte Karten. Sonst ändert keine Entscheidung hier eine freigegebene. Am 22. Dezember 2026 hat Hasan dieses ADR als E23 freigegeben.
 - Grundlage: Konzept, Abschnitt „Sprachlernmodul“ mit der Tabelle der Übungsformen („Nur Abruf-Übungen verändern den Plan“), Gamification (eine bewertete Karte 2 LNG) und Datenschutz (Vokabeln als CSV); E5, E6, E8, E14 (ADR 0017) und E21
 
 ## Kontext
