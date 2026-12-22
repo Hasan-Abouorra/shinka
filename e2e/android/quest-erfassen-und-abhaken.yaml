@@ -523,8 +523,17 @@ name: Quest erfassen und abhaken
       id: detail-back
     direction: UP
     timeout: 15000
+# Erst tippen, wenn nichts mehr scrollt, und erst weiter wischen, wenn die Liste steht: Zweimal blieb die
+# App hier in den Details (Bestandsaufnahme, Abschnitte 25 und 26). Vermutlich brach das Wischen danach
+# den Tipp ab, weil die App ihn noch nicht verarbeitet hatte.
+- waitForAnimationToEnd:
+    timeout: 5000
 - tapOn:
     id: detail-back
+- extendedWaitUntil:
+    notVisible:
+      id: detail-back
+    timeout: 15000
 # Die tägliche Quest steht unter „Wiederkehrend“, unterhalb der Quests ohne Termin.
 - scrollUntilVisible:
     element:
