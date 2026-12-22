@@ -7,6 +7,8 @@ import app.shinka.domain.account.AccountPurge;
 import app.shinka.domain.account.AccountStore;
 import app.shinka.domain.account.Accounts;
 import app.shinka.domain.account.IdentityProviderAdmin;
+import app.shinka.domain.account.VocabularyCsvReader;
+import app.shinka.domain.account.VocabularyExport;
 import app.shinka.domain.sync.AccountGate;
 import app.shinka.domain.sync.DeviceRegistry;
 import java.net.http.HttpClient;
@@ -38,6 +40,11 @@ public class AccountConfig {
     @Bean
     AccountExport accountExport(AccountGate gate, AccountExportReader reader, Clock clock) {
         return new AccountExport(gate, reader, clock);
+    }
+
+    @Bean
+    VocabularyExport vocabularyExport(AccountGate gate, VocabularyCsvReader reader) {
+        return new VocabularyExport(gate, reader);
     }
 
     @Bean

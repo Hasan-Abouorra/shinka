@@ -1,6 +1,6 @@
 # Technische Bestandsaufnahme
 
-- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19. und 20. Dezember 2026 (Abschnitte 13 bis 22). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2` und Abschnitt 22 auf `schritt-5-teil-1`
+- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20. und 22. Dezember 2026 (Abschnitte 13 bis 24). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2` und Abschnitt 24 auf `schritt-6-teil-1`
 - Grundlage: der Code in diesem Repository und die tatsächlich ausgeführten Prüfungen, nicht die Beschreibungen im Konzept
 
 ## 1. Was es gibt
@@ -823,5 +823,85 @@ Alle fünf hat der Test erkannt:
 - Die Fokus-Session läuft nur in der App. Sperrbildschirm, Live Activity, Mitteilungen und Pomodoro-Zyklen kommen später. Wird die App beendet, ist eine laufende Session verloren.
 - Schritte lassen sich nicht umbenennen oder umsortieren, Bugs nicht bearbeiten.
 - Fokus-Sessions speisen noch keine Personalisierung.
+- iOS wird weiterhin nicht gebaut.
+- Die lokalen Browser-Tests laufen gegen die Nachbildung der API, die in der CI gegen die echte.
+
+## 24. Roadmap-Schritt 6, Teil 1: Sprach-Lens mit frei angelegten Sprachen und FSRS
+
+Begonnen am 22. Dezember 2026. Hasan hat vier Fragen entschieden: Schritt 6 in drei Teilen, die Sprache zuerst; eine neue Sprache über ein Formular, zu dem die Schnellerfassung führt; die tägliche Quest hakt sich selbst ab, sobald das Tagespensum geschafft ist, danach ist eine Bonusrunde möglich; ein Stapel je Sprache, Themen als Tags. Sie stehen mit den übrigen Festlegungen in ADR 0024, das Hasan am 22. Dezember 2026 als E21 freigegeben hat. Pull Request #8 bringt Teil 1; am 22. Dezember 2026 waren im dritten Lauf alle sechs CI-Jobs grün.
+
+### Umgesetzt
+
+| Bereich | Inhalt |
+| --- | --- |
+| Datenmodell | Migration V3 mit `languages`, `vocab_templates`, `vocab_entries`, `cards` und `review_logs`; Löschvermerke für die vier Tabellen mit Feldern, das Lernprotokoll nur anhängend; Schemas `vocab.template.v1` und `vocab.entry.v1` mit Fixtures; fünf Streams in PowerSync, Publikation und Rechte |
+| Server | Der Upload prüft Vorlagen und Einträge gegen die neuen Schemas und hängt Bewertungen idempotent an; `GET /v1/account/export/vocabulary` liefert die Vokabeln als CSV (E14) |
+| Lenses und FSRS | Vorlagen je Sprache aus dem Konzept, Formular „Sprache anlegen“, Zuordnung in der Schnellerfassung; Tagesplan mit Geschwisterregel, Pensum, Tagesziel, Bonusrunde, Prognose und Stufen; Eintippen mit Normalisierung, Varianten und Tippfehlern |
+| App | Formular „Sprache anlegen“ und „Sprache bearbeiten“; die Sprach-Lens mit Ring, Karteikarte, vier Stufen mit Abständen, Eintippen, Systemfenster mit Bonusrunde, Prognose, Wortschatz mit Suche, Tags und Stufen, Einträge anlegen, bearbeiten und löschen; die tägliche Quest hakt sich selbst ab; Liste und Board zeigen „x fällig · y neu“; Schnellerfassung und Befehlspalette ordnen Sprach-Quests ihrer Sprache zu |
+| Tests | Vitest für Vorlagen, Plan, Eintippen, Schreiben und Beschriftungen; SQL-Prüfung `v3_language.sql`; JUnit für Upload und CSV; Browser-Test `e2e/language.mjs`; Sprach-Lens im Android-Ablauf mit Prüfung in PostgreSQL |
+
+### Tests und wo sie gelaufen sind
+
+| Prüfung | Lokal | GitHub-CI |
+| --- | --- | --- |
+| `pnpm verify`: 43 Testdateien mit 759 Tests, darunter 73 für die App, 319 für die Lenses, 36 für `@shinka/srs`, 53 für `@shinka/sync` und 192 für die Verträge; 29 Vertragsdateien; OpenAPI gültig mit der bekannten Warnung; 14 Architekturregeln, 18 Proben | Grün | Grün, 759 Tests |
+| Datenbank: V1 bis V3 in eine leere Datenbank, dann die fünf SQL-Prüfungen | Grün gegen PostgreSQL 16 | Grün gegen PostgreSQL 17 |
+| Backend: Domäne mit den neuen Fällen für Vorlagen, Einträge und Bewertungen | 93 Testfälle grün mit einem Ersatz für JUnit, ohne Maven | Grün, 93 Testfälle |
+| Backend: Datenbankzugriff und Spring-Anwendung, darunter der CSV-Export gegen PostgreSQL und die API von Upload bis CSV | Nicht ausgeführt: Hier gibt es kein Maven. Der Datenbankzugriff wurde nur übersetzt; die beiden SQL-Abfragen des Exports liefen von Hand gegen PostgreSQL 16 und in der Nachbildung der API im Browser-Test | Grün im zweiten Lauf: Datenbankzugriff 32, Spring-Anwendung 199 Testfälle, keiner übersprungen. Der erste Lauf fand die Lücke bei den bestehenden Tests unten |
+| Sprach-Lens, 11 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API, die dafür den JSON- und den CSV-Export nachbildet | Grün gegen die echte API, auch der CSV-Export |
+| Die sieben Browser-Tests aus den Schritten 3 bis 5 | Grün gegen die Nachbildung der API | Grün gegen die echte API |
+| Android-Bau und Emulator mit der Sprach-Lens | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün im dritten Lauf: APK 44 MB mit SQLCipher; Sprache aus der Schnellerfassung, ein Eintrag und eine bewertete Karte; Sprache, tägliche Quest, Karten, Bewertung und Ereignis in PostgreSQL; die bisherigen Prüfungen ebenfalls grün. Der zweite Lauf fand die Lücke mit der Tastatur unten |
+| CI-Workflow und Skripte | actionlint und shellcheck ohne Befund | Alle sechs Jobs grün im dritten Lauf; der Browser-Job brauchte gut 10 Minuten |
+| iOS | Nicht gebaut | Nicht gebaut |
+
+Die Nachbildung der API prüft Nutzlasten nicht gegen die Schemas, und ihren CSV-Export habe ich der Java-Klasse nachgebaut. In der CI nahm die echte API Sprache, Vorlage, Einträge, Karten und Bewertungen an: Im Browser-Test kamen sie auf dem anderen Gerät an, die CSV stimmte Zeichen für Zeichen, und auf Android lagen Sprache, Quest, Karten und Bewertung in PostgreSQL.
+
+### Lücken, die dabei gefunden und geschlossen wurden
+
+- **Zeitpunkte von PowerSync.** FSRS verlangt ISO 8601 mit „T“ und Zone. PowerSync liefert Zeitpunkte vom Server je nach Spalte mit Leerzeichen, sechs Nachkommastellen oder „+00“; das Board normalisierte sie deshalb schon. Die Sprach-Lens tut das jetzt auch, bevor sie plant, und übergeht unlesbare Bewertungen, statt abzustürzen. Gefunden bei der Durchsicht; Chrome liest die Formate auch ohne, deshalb prüft das ein Vitest-Fall.
+- **Lint der React-Regeln.** `Date.now()` beim Zeichnen und ein `setState` in einem Effekt fielen im ersten `pnpm verify` auf. Die Zeit liest die Lens jetzt erst beim Tippen; die lokale Liste neuer Bewertungen wird beim nächsten Speichern bereinigt.
+- **Bestätigung beim Hinzufügen.** „Gespeichert“ erschien nur bei geschlossenem Formular, obwohl es für den nächsten Eintrag offen bleibt. Gefunden beim Schreiben des Android-Ablaufs; die Bestätigung steht jetzt auch über dem offenen Formular.
+- **Tastatur nach dem Speichern.** Im zweiten CI-Lauf fand der Android-Ablauf die Bestätigung nicht: Nach dem Speichern sprang der Fokus ins erste Feld, auf dem Telefon ging die Tastatur wieder auf und verdeckte die Hälfte der Lens. Den Fokus setzt die Lens jetzt nur im Browser, wo man mit der Tastatur gleich weitertippt. Außerdem scrollt der Ablauf in der Liste zur täglichen Quest, die unter „Wiederkehrend“ unterhalb des Bildschirms stehen kann.
+- **CSV im Browser-Test.** `Response.text()` entfernt das Byte Order Mark; der Test liest die Datei deshalb als Bytes, sonst hätte er ein fehlendes BOM nicht bemerkt.
+
+### Bestehende Tests, die angepasst wurden
+
+Keine Prüfung wurde entfernt oder abgeschwächt.
+
+- `db/tests/v1_sync.sql` erwartet elf statt sieben Tabellen mit Feldstempeln: sieben aus V1, vier aus V3.
+- `packages/sync/test/migration.ts` liest alle Migrationen in der Reihenfolge ihrer Version statt nur V1. Es liest nur `CREATE TABLE` und bricht deshalb ab, sobald eine Migration `ALTER TABLE … ADD COLUMN` nutzt, statt eine Spalte zu übersehen.
+- `AccountData.fillEveryTable` füllt auch die neuen Tabellen, weil der Test der Kontolöschung in jeder Tabelle eines Kontos Zeilen verlangt.
+- `PostgresUploadTest.kenntNurTabellenUndSpaltenDesSchemas` erwartete „Sprachtabellen kommen mit einem späteren Schritt“, also keine Tabelle `languages`. Mit V3 gibt es sie; der Fall prüft jetzt, dass `languages` bekannt ist, dass `review_logs.reviewed_at` den Typ `timestamptz` hat und dass eine Tabelle, die es nicht gibt, unbekannt bleibt. Gefunden im ersten CI-Lauf; die übrigen 31 Fälle des Datenbankzugriffs waren darin schon grün, darunter der neue CSV-Export gegen PostgreSQL.
+- `e2e/quests.mjs` wartet bei „20 Kanji wiederholen“ auf den neuen Hinweis `capture-language-needed` statt auf `capture-pending-lens` und prüft zusätzlich seinen Text. Die Quest entsteht weiterhin als allgemeine.
+- `e2e/android/quest-erfassen-und-abhaken.yaml` hat nach der Dev-Lens einen Abschnitt für die Sprach-Lens; die Schritte davor sind unverändert. `e2e/android/run.sh` prüft zusätzlich Sprache, tägliche Quest, Karten, Bewertung und Ereignis in PostgreSQL.
+
+### Aussagekraft
+
+Die Fehler wurden lokal eingebaut, jeweils gegen einen eigenen Bau des Browser-Tests; danach wurde der Code wiederhergestellt.
+
+Fünf von sechs hat der Test erkannt:
+
+| Eingebauter Fehler | Ergebnis |
+| --- | --- |
+| Die tägliche Quest hakt sich nicht selbst ab | Erkannt in Schritt 9: B zeigte die Quest nicht für morgen |
+| Akzente zählen beim Eintippen | Erkannt in Schritt 6: „arbol“ galt als Tippfehler und zählte als Schwer |
+| Je Karte zählt nur die letzte Bewertung | Erkannt in Schritt 8: A zählte nach dem Abgleich nicht alle Bewertungen |
+| Die tägliche Quest lässt sich von Hand abhaken | Erkannt in Schritt 4: Der Hinweis fehlte |
+| Bewertung ohne Ereignis | Erkannt in Schritt 8: Beim Server fehlten die Ereignisse zu den Bewertungen |
+| Zeitpunkte aus der Datenbank ohne Normalisierung an FSRS | Nicht erkannt: Chrome liest die Formate von PowerSync auch so. Die Normalisierung schützt Umgebungen, die das nicht tun; geprüft durch Vitest |
+
+### Offene Punkte
+
+- An einem Tag ohne fällige und ohne neue Karten bleibt die tägliche Quest offen, weil das Ziel eine Bewertung verlangt; danach steht sie als überfällig in der Liste, bis wieder gelernt wird. Das folgt aus der Entscheidung zu Punkt 3; ob sie an solchen Tagen ohne XP auf den nächsten Tag springen soll, ist eine fachliche Frage.
+- Die Pausenuhr der Fitness-Lens kann beim Start einer Pause für ein Bild eine zu große Restzeit zeigen (Abschnitt 23); weiterhin nicht geändert.
+- Eintippen wurde auf Android nicht geprüft; der Emulator-Ablauf bewertet eine Karteikarte.
+
+### Bewusste Grenzen von Teil 1
+
+- Die Wissens-Lens kommt mit Teil 2; Lückentext, Hörverständnis, Multiple Choice, Zuordnen und der Import aus CSV mit Teil 3.
+- Felder einer Vorlage lassen sich nicht bearbeiten, eine Sprache nicht löschen; Ziel, Niveau, Lerntage und ein Tagespensum in Minuten fehlen.
+- Persönliche FSRS-Parameter, tatsächliche gegen Ziel-Behaltensquote, Lernzeit pro Woche und das Gesamtbild aller Sprachen fehlen.
+- Keine eigenen Schriften je Schriftsystem und kein Combo-Zähler; Arabisch zeichnet das System.
+- Den Export bietet die App noch nicht an; die API liefert ihn.
 - iOS wird weiterhin nicht gebaut.
 - Die lokalen Browser-Tests laufen gegen die Nachbildung der API, die in der CI gegen die echte.

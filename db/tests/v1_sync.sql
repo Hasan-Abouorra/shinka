@@ -19,7 +19,8 @@ BEGIN
       AND EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = c.oid AND t.tgname = c.relname || '_leave_tombstone')
       AND EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = c.oid AND t.tgname = c.relname || '_stay_deleted');
     ASSERT stamped = guarded, format('field_versions in %s, Trigger in %s', stamped, guarded);
-    ASSERT cardinality(stamped) = 7, format('Erwartet: sieben Tabellen mit einfachen Feldern, gefunden: %s', stamped);
+    -- Sieben aus V1, dazu vier aus V3 (languages, vocab_templates, vocab_entries, cards).
+    ASSERT cardinality(stamped) = 11, format('Erwartet: elf Tabellen mit einfachen Feldern, gefunden: %s', stamped);
 END $$;
 
 -- 2. Ganztägige Aufgaben und Termine mit Zeitzone, auch über Tagesgrenze und Sommerzeit hinweg.

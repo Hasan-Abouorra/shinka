@@ -281,7 +281,10 @@ class PostgresUploadTest {
     void kenntNurTabellenUndSpaltenDesSchemas() throws SQLException {
         SchemaCatalog catalog = SchemaCatalog.load(connection);
         assertTrue(catalog.hasTable("quests"));
-        assertFalse(catalog.hasTable("languages"), "Sprachtabellen kommen mit einem späteren Schritt");
+        // Seit V3 gehören die Sprachtabellen dazu (ADR 0024); eine Tabelle, die es nicht gibt, bleibt unbekannt.
+        assertTrue(catalog.hasTable("languages"));
+        assertEquals(Optional.of("timestamptz"), catalog.typeOf("review_logs", "reviewed_at"));
+        assertFalse(catalog.hasTable("gibt_es_nicht"));
         assertEquals(Optional.of("timestamptz"), catalog.typeOf("quests", "due_at"));
         assertEquals(Optional.of("jsonb"), catalog.typeOf("quests", "field_versions"));
         assertNull(catalog.typeOf("quests", "gibt_es_nicht").orElse(null));

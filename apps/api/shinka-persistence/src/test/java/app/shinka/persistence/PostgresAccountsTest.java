@@ -242,6 +242,39 @@ class PostgresAccountsTest {
     }
 
     @Test
+    void exportiertVokabelnAlsCsvMitSpaltenAllerVorlagenUndNurAusDemEigenenKonto() throws SQLException {
+        Account mine = accounts.signIn(new Identity("https://auth.test/v1", "vokabeln"));
+        Account other = accounts.signIn(new Identity("https://auth.test/v1", "vokabeln-fremd"));
+        AccountData.fillLanguageTables(connection, mine.id(), this::newId);
+        AccountData.fillLanguageTables(connection, other.id(), this::newId);
+        UUID arabic = newId();
+        UUID template = newId();
+        execute("INSERT INTO languages (id, user_id, name, code) VALUES (?, ?, 'Arabisch', 'ar')", arabic, mine.id());
+        execute("INSERT INTO vocab_templates (id, user_id, language_id, payload, payload_version) VALUES (?, ?, ?, "
+                + "'{\"v\": 1, \"fields\": [{\"key\": \"word\"}, {\"key\": \"vocalized\"}, {\"key\": \"meaning\"}]}', 1)",
+                template, mine.id(), arabic);
+        execute("INSERT INTO vocab_entries (id, user_id, language_id, template_id, payload, payload_version) VALUES (?, ?, ?, ?, "
+                + "'{\"v\": 1, \"fields\": [{\"key\": \"word\", \"value\": \"كتاب\"}, {\"key\": \"vocalized\", "
+                + "\"value\": \"كِتَاب\"}, {\"key\": \"meaning\", \"value\": \" Buch, Heft \"}]}', 1)",
+                newId(), mine.id(), arabic, template);
+        execute("UPDATE vocab_entries SET tags = '[]' WHERE user_id = ? AND language_id = ?", mine.id(), arabic);
+
+        String csv = new JdbcVocabularyCsv(() -> connection).exportCsv(mine.id());
+        assertEquals(JdbcVocabularyCsv.BYTE_ORDER_MARK
+                + "language,code,word,vocalized,meaning,tags\r\n"
+                + "Arabisch,ar,كتاب,كِتَاب,\" Buch, Heft \",\r\n"
+                + "Spanisch,es,beber,,trinken,Essen\r\n", csv);
+        assertEquals(csv, new JdbcVocabularyCsv(() -> connection).exportCsv(mine.id()), "Wiederholte Exporte sind gleich");
+        assertEquals(1 + 1, new JdbcVocabularyCsv(() -> connection).exportCsv(other.id()).split("\r\n").length,
+                "Das andere Konto bekommt nur seine eine Zeile unter der Kopfzeile");
+        Account empty = accounts.signIn(new Identity("https://auth.test/v1", "vokabeln-leer"));
+        assertEquals(JdbcVocabularyCsv.BYTE_ORDER_MARK + "language,code,tags\r\n",
+                new JdbcVocabularyCsv(() -> connection).exportCsv(empty.id()));
+        assertEquals("\"a\"\"b\"", JdbcVocabularyCsv.cell("a\"b"));
+        assertEquals("plain", JdbcVocabularyCsv.cell("plain"));
+    }
+
+    @Test
     void zeigtUndEntferntNurGeraeteDesEigenenKontos() throws SQLException {
         Account mine = accounts.signIn(new Identity("https://auth.test/v1", "geraete"));
         Account other = accounts.signIn(new Identity("https://auth.test/v1", "nachbar"));

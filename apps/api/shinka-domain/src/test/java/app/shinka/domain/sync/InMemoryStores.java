@@ -33,7 +33,7 @@ final class InMemoryStores implements RowStore, TombstoneStore, EventStore, Payl
     final List<String> errors = new ArrayList<>();
     final Set<String> knownSchemas = new HashSet<>(Set.of(
             "quest.fitness.v1", "quest.dev.v1", "item.set.v1", "event.quest.completed.v1",
-            "event.language.card_reviewed.v1"));
+            "event.language.card_reviewed.v1", "vocab.template.v1", "vocab.entry.v1"));
 
     /** Alle Ports aus diesem Speicher, ohne Sicherungspunkte. */
     UploadPorts ports() {

@@ -4,6 +4,8 @@ import app.shinka.api.web.ApiErrors;
 import app.shinka.domain.account.Account;
 import app.shinka.domain.account.AccountExport;
 import app.shinka.domain.account.Accounts;
+import app.shinka.domain.account.VocabularyExport;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -27,14 +29,20 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/v1/account")
 public class AccountController {
 
+    /** CSV als UTF-8; der Text beginnt mit einem Byte Order Mark für Tabellenprogramme. */
+    static final MediaType TEXT_CSV = new MediaType("text", "csv", StandardCharsets.UTF_8);
+
     private final CurrentAccount current;
     private final AccountExport export;
+    private final VocabularyExport vocabulary;
     private final AccountDeletion deletion;
     private final Clock clock;
 
-    public AccountController(CurrentAccount current, AccountExport export, AccountDeletion deletion, Clock clock) {
+    public AccountController(CurrentAccount current, AccountExport export, VocabularyExport vocabulary,
+            AccountDeletion deletion, Clock clock) {
         this.current = Objects.requireNonNull(current, "current");
         this.export = Objects.requireNonNull(export, "export");
+        this.vocabulary = Objects.requireNonNull(vocabulary, "vocabulary");
         this.deletion = Objects.requireNonNull(deletion, "deletion");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
@@ -55,6 +63,20 @@ public class AccountController {
                 .contentType(MediaType.APPLICATION_JSON)
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(fileName).build().toString())
                 .body(json);
+    }
+
+    /**
+     * Vokabeln zusätzlich als CSV (E14, ADR 0017, Punkt 9): je Eintrag eine Zeile mit Sprache, Code, den
+     * Feldern der Vorlagen und den Tags; nur aus dem eigenen Konto.
+     */
+    @GetMapping("/export/vocabulary")
+    public ResponseEntity<String> exportVocabulary(@AuthenticationPrincipal Jwt jwt) {
+        String csv = current.asActive(jwt, vocabulary::export);
+        String fileName = "shinka-vokabeln-" + LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC) + ".csv";
+        return ResponseEntity.ok()
+                .contentType(TEXT_CSV)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(fileName).build().toString())
+                .body(csv);
     }
 
     /**

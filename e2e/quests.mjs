@@ -95,7 +95,9 @@ const passed = await runScenario(
 
     await step('A erfasst „20 Kanji wiederholen“: Sprache erkannt, gespeichert als allgemeine Quest', async () => {
       await capture(a, '20 Kanji wiederholen', { expect: 'Sprachen' });
-      await a.page.getByTestId('capture-pending-lens').waitFor({ timeout: TIMEOUT });
+      // Seit Schritt 6 nennt der Hinweis die fehlende Sprache und bietet das Formular an (ADR 0024).
+      await a.page.getByTestId('capture-language-needed').waitFor({ timeout: TIMEOUT });
+      assertMatch(await a.page.getByTestId('capture-language-needed').textContent(), /Noch ist keine Sprache angelegt/, 'Hinweis ohne Sprache');
       await submitCapture(a);
       assertMatch(await row(a, '20 Kanji wiederholen').textContent(), /Allgemein/, 'Zeile der Sprach-Quest');
     });

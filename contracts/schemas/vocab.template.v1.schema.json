@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:shinka:schema:vocab.template.v1",
+  "title": "vocab.template.v1",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "number",
+      "const": 1
+    },
+    "fields": {
+      "minItems": 2,
+      "maxItems": 12,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,31}(?![\\s\\S])"
+          },
+          "label": {
+            "type": "string",
+            "pattern": "^[^\\r\\n]{1,40}(?![\\s\\S])"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "script": {
+            "type": "string",
+            "enum": [
+              "target",
+              "base"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "required",
+          "script"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "forward": {
+      "type": "object",
+      "properties": {
+        "front": {
+          "minItems": 1,
+          "maxItems": 4,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,31}(?![\\s\\S])"
+          }
+        },
+        "back": {
+          "maxItems": 12,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,31}(?![\\s\\S])"
+          }
+        }
+      },
+      "required": [
+        "front",
+        "back"
+      ],
+      "additionalProperties": false
+    },
+    "reverse": {
+      "type": "object",
+      "properties": {
+        "front": {
+          "minItems": 1,
+          "maxItems": 4,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,31}(?![\\s\\S])"
+          }
+        },
+        "back": {
+          "maxItems": 12,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,31}(?![\\s\\S])"
+          }
+        }
+      },
+      "required": [
+        "front",
+        "back"
+      ],
+      "additionalProperties": false
+    },
+    "answers": {
+      "minItems": 1,
+      "maxItems": 4,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{0,31}(?![\\s\\S])"
+      }
+    }
+  },
+  "required": [
+    "v",
+    "fields",
+    "forward",
+    "reverse",
+    "answers"
+  ],
+  "additionalProperties": false
+}

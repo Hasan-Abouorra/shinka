@@ -6,6 +6,8 @@ import { useAccount } from '../../src/account/account';
 import { useProfile } from '../../src/account/profile';
 import { RescuePanel } from '../../src/account/rescue-panel';
 import { messageOf } from '../../src/account/text';
+import { languageIdOfQuest } from '../../src/languages/data';
+import { useLanguageProgress } from '../../src/languages/hooks';
 import { LENS_VIEWS } from '../../src/lens-views';
 import { completeQuestRow, moveQuestRow, reopenQuest } from '../../src/quests/actions';
 import { BOARD_TITLES, boardColumns } from '../../src/quests/board';
@@ -54,13 +56,24 @@ function Quests({ client }: { client: SyncClient }) {
   const counts = useRows<ItemCount>(client.database, ITEM_COUNTS);
   const fitness = useRows<ItemCount>(client.database, FITNESS_PROGRESS, [today]);
   const dev = useRows<ItemCount>(client.database, DEV_PROGRESS);
+  const languages = useLanguageProgress(client, profile.timeZone);
   const [filter, setFilter] = useState<LensFilter>('all');
   const { view } = workspace;
   const split = layout !== 'phone';
   const selected = split ? workspace.selected : null;
   const groups = useMemo(() => groupQuests(quests, today, filter), [quests, today, filter]);
   const columns = useMemo(() => boardColumns(quests, today, profile.timeZone, filter), [quests, today, profile.timeZone, filter]);
-  const itemsByQuest = useMemo(() => new Map([...counts, ...fitness, ...dev].map((count) => [count.quest_id, count])), [counts, fitness, dev]);
+  const itemsByQuest = useMemo(() => {
+    const byQuest = new Map([...counts, ...fitness, ...dev].map((count) => [count.quest_id, count]));
+    for (const quest of quests) {
+      const languageId = languageIdOfQuest(quest);
+      const label = languageId === null ? undefined : languages.labels.get(languageId);
+      if (label !== undefined) {
+        byQuest.set(quest.id, { quest_id: quest.id, total: 0, done: 0, label });
+      }
+    }
+    return byQuest;
+  }, [counts, fitness, dev, quests, languages.labels]);
   const draggable = useMemo(() => split && hasFinePointer(), [split]);
 
   const [toast, setToast] = useState<string | null>(null);
@@ -88,6 +101,10 @@ function Quests({ client }: { client: SyncClient }) {
           show(`Wieder offen: ${quest.title}`);
           return;
         }
+        if (languages.dailyQuestIds.has(quest.id)) {
+          show(`${quest.title} hakt sich selbst ab, sobald das Tagespensum geschafft ist.`);
+          return;
+        }
         const completion = await completeQuestRow(client, quest, context());
         const next = 'due_on' in completion.changes ? completion.changes.due_on : null;
         show(next === null ? `Erledigt: ${quest.title}` : `Erledigt. Nächster Termin ${dayLabel(next, today)}.`);
@@ -95,7 +112,7 @@ function Quests({ client }: { client: SyncClient }) {
         show(`Das ging nicht: ${messageOf(thrown)}`);
       }
     },
-    [client, context, show, today],
+    [client, context, show, today, languages.dailyQuestIds],
   );
 
   const move = useCallback(

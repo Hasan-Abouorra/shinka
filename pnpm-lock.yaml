@@ -65,6 +65,9 @@ importers:
       '@shinka/lenses':
         specifier: workspace:*
         version: link:../../packages/lenses
+      '@shinka/srs':
+        specifier: workspace:*
+        version: link:../../packages/srs
       '@shinka/sync':
         specifier: workspace:*
         version: link:../../packages/sync

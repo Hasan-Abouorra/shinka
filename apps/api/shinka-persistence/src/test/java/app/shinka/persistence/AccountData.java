@@ -42,6 +42,26 @@ final class AccountData {
         execute(connection, "SELECT touch_device(?, ?, 0)", user, device);
         execute(connection, "INSERT INTO stamp_corrections (user_id, original_stamp, table_name, row_id, device_id, "
                 + "corrected_stamp) VALUES (?, 'vorher', 'quests', ?, ?, 'nachher')", user, quest, device);
+        fillLanguageTables(connection, user, ids);
+    }
+
+    /** Sprachmodul (V3): Sprache mit Vorlage, Eintrag, Karte und Bewertung. */
+    static void fillLanguageTables(Connection connection, UUID user, Supplier<UUID> ids) throws SQLException {
+        UUID language = ids.get();
+        UUID template = ids.get();
+        UUID entry = ids.get();
+        UUID card = ids.get();
+        execute(connection, "INSERT INTO languages (id, user_id, name, code) VALUES (?, ?, 'Spanisch', 'es')", language, user);
+        execute(connection, "INSERT INTO vocab_templates (id, user_id, language_id, payload, payload_version) "
+                + "VALUES (?, ?, ?, '{\"v\": 1, \"fields\": [{\"key\": \"word\", \"label\": \"Wort\", "
+                + "\"required\": true, \"script\": \"target\"}, {\"key\": \"meaning\", \"label\": \"Bedeutung\", "
+                + "\"required\": true, \"script\": \"base\"}]}', 1)", template, user, language);
+        execute(connection, "INSERT INTO vocab_entries (id, user_id, language_id, template_id, payload, payload_version, tags) "
+                + "VALUES (?, ?, ?, ?, '{\"v\": 1, \"fields\": [{\"key\": \"word\", \"value\": \"beber\"}, "
+                + "{\"key\": \"meaning\", \"value\": \"trinken\"}]}', 1, '[\"Essen\"]')", entry, user, language, template);
+        execute(connection, "INSERT INTO cards (id, user_id, entry_id, direction) VALUES (?, ?, ?, 'forward')", card, user, entry);
+        execute(connection, "INSERT INTO review_logs (id, user_id, card_id, rating, method, reviewed_at, local_day) "
+                + "VALUES (?, ?, ?, 3, 'flashcard', now(), current_date)", ids.get(), user, card);
     }
 
     /** Alle Tabellen mit {@code user_id} im Schema der Verbindung. */

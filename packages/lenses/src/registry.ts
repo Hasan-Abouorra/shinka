@@ -4,12 +4,15 @@
  */
 import type { z } from 'zod';
 import { eventPayloads, itemPayloads, questPayloads } from './catalog';
+import { vocabPayloads } from './lenses/language';
 import { schemaId, type PayloadFamily } from './payload';
 
 export const PAYLOAD_FAMILIES: readonly PayloadFamily[] = [
   ...Object.values(questPayloads),
   ...Object.values(itemPayloads),
   ...Object.values(eventPayloads),
+  // Eigene Tabellen des Sprachmoduls (ADR 0024); der Server prüft sie wie Nutzlasten von Quests.
+  ...Object.values(vocabPayloads),
 ];
 
 export interface ExportableSchema {

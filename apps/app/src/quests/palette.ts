@@ -1,4 +1,4 @@
-import { questDraft, type CaptureResult, type LensId } from '@shinka/lenses';
+import { questDraft, type CaptureResult, type DraftContext, type LensId } from '@shinka/lenses';
 import type { QuestRow } from './rows';
 
 /** Wohin ein Befehl der Palette führt. */
@@ -8,7 +8,7 @@ export type PaletteEntry =
   | {
       readonly kind: 'create';
       readonly key: string;
-      /** Bereich, mit dem die Quest entsteht (Sprache bis Schritt 6 als allgemein). */
+      /** Bereich, mit dem die Quest entsteht; Sprache ohne angelegte Sprache als allgemein (ADR 0024). */
       readonly lens: LensId;
       /** Bereich, den der Nutzer statt der Erkennung wählt; daraus lernt die Typerkennung. */
       readonly chosen: LensId | null;
@@ -42,23 +42,25 @@ export function matches(haystack: string, query: string): boolean {
 /**
  * Einträge der Befehlspalette (ADR 0021). Mit Text zuerst Anlegen mit dem erkannten Bereich, bei
  * Unsicherheit auch mit den Vorschlägen, dann passende Quests, dann passende Befehle. Ohne Text nur
- * die Befehle. `detect` ist die Typerkennung mit Vokabular und Datum des Nutzers.
+ * die Befehle. `detect` ist die Typerkennung mit Vokabular und Datum des Nutzers, `context` kennt die
+ * angelegten Sprachen.
  */
 export function paletteEntries(
   text: string,
   quests: readonly QuestRow[],
   detect: (input: string, lens?: LensId) => CaptureResult,
+  context: DraftContext = {},
 ): PaletteEntry[] {
   if (text.trim() === '') {
     return GO_COMMANDS.map(({ target, label }) => ({ kind: 'go', key: `go-${target}`, target, label }));
   }
   const detected = detect(text);
-  const draft = questDraft(detected);
+  const draft = questDraft(detected, undefined, context);
   const creates: PaletteEntry[] = draft.valid
     ? [{ kind: 'create', key: `create-${draft.lens}`, lens: draft.lens, chosen: null, pendingLens: draft.pendingLens, title: draft.title }]
     : [];
   for (const lens of detected.suggestions) {
-    const alternative = questDraft(detect(text, lens));
+    const alternative = questDraft(detect(text, lens), undefined, context);
     if (alternative.valid && !creates.some((entry) => entry.kind === 'create' && entry.lens === alternative.lens)) {
       creates.push({
         kind: 'create',

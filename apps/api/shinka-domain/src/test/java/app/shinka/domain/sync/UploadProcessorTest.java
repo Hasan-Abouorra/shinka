@@ -224,6 +224,43 @@ class UploadProcessorTest {
     }
 
     @Test
+    void prueftVorlagenUndEintraegeDesSprachmodulsGegenIhreSchemas() {
+        UUID language = uuidV7();
+        Map<String, Object> entry = new HashMap<>();
+        entry.put("language_id", language.toString());
+        entry.put("template_id", uuidV7().toString());
+        entry.put("payload", Map.of("v", 1, "fields", List.of(Map.of("key", "word", "value", "beber"))));
+        UUID stored = uuidV7();
+        assertEquals(UploadStatus.APPLIED, one(put("vocab_entries", stored, entry)).status());
+
+        Map<String, Object> invalid = new HashMap<>(entry);
+        invalid.put("payload", Map.of("v", 1, "invalid", true));
+        assertEquals(UploadStatus.REJECTED, one(put("vocab_entries", uuidV7(), invalid)).status());
+        Map<String, Object> futureVersion = new HashMap<>(entry);
+        futureVersion.put("payload", Map.of("v", 2));
+        assertEquals(UploadStatus.REJECTED, one(put("vocab_templates", uuidV7(), futureVersion)).status());
+        Map<String, Object> withoutPayload = new HashMap<>(entry);
+        withoutPayload.remove("payload");
+        assertEquals(UploadStatus.REJECTED, one(put("vocab_entries", uuidV7(), withoutPayload)).status());
+
+        // Tags ändern sich ohne Nutzlast; eine geänderte Nutzlast wird wieder geprüft.
+        assertEquals(UploadStatus.APPLIED, one(patch("vocab_entries", stored, Map.of("tags", List.of("Essen")))).status());
+        assertEquals(UploadStatus.REJECTED,
+                one(patch("vocab_entries", stored, Map.of("payload", Map.of("v", 1, "invalid", true)))).status());
+        assertEquals(UploadStatus.APPLIED, one(put("languages", language, Map.of("name", "Spanisch", "code", "es"))).status());
+    }
+
+    @Test
+    void haengtBewertungenNurAnUndZaehltJedeNurEinmal() {
+        UUID review = uuidV7();
+        Map<String, Object> data = Map.of("card_id", uuidV7().toString(), "rating", 3, "method", "flashcard",
+                "reviewed_at", "2026-12-21T08:00:00Z", "local_day", "2026-12-21");
+        assertEquals(UploadStatus.APPLIED, one(put("review_logs", review, data)).status());
+        assertEquals(UploadStatus.DUPLICATE, one(put("review_logs", review, data)).status());
+        assertEquals(UploadStatus.REJECTED, one(patch("review_logs", review, Map.of("rating", 4))).status());
+    }
+
+    @Test
     void vergleichtNutzerIdsAlsUuid() {
         Map<String, Object> upperCase = fitnessQuest();
         upperCase.put("user_id", user.toString().toUpperCase());

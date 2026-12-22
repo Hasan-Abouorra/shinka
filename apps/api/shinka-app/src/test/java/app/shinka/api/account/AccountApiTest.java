@@ -159,4 +159,62 @@ class AccountApiTest extends ApiTestSupport {
         assertEquals(document.get("tables"), get("/v1/account/export", mine).expect(200).json().get("tables"),
                 "Wiederholte Exporte liefern dieselben Daten");
     }
+
+    @Test
+    void nimmtEineSpracheGegenDieSchemasAnUndExportiertIhreVokabelnAlsCsv() {
+        String mine = token(newSubject());
+        String theirs = token(newSubject());
+        signIn(mine);
+        signIn(theirs);
+        UUID phone = UUID.randomUUID();
+        UUID quest = newUuidV7();
+        UUID language = newUuidV7();
+        UUID template = newUuidV7();
+        UUID entry = newUuidV7();
+        Map<String, Object> templatePayload = Map.of("v", 1,
+                "fields", List.of(
+                        Map.of("key", "word", "label", "Wort", "required", true, "script", "target"),
+                        Map.of("key", "meaning", "label", "Bedeutung", "required", true, "script", "base"),
+                        Map.of("key", "example", "label", "Beispielsatz", "required", false, "script", "target")),
+                "forward", Map.of("front", List.of("word"), "back", List.of("meaning", "example")),
+                "reverse", Map.of("front", List.of("meaning"), "back", List.of("word", "example")),
+                "answers", List.of("word"));
+        List<Map<String, Object>> operations = List.of(
+                put("quests", quest, Map.of("title", "Spanisch", "lens", "language",
+                        "payload", Map.of("v", 1, "languageId", language.toString()), "recurrence_rule", "FREQ=DAILY",
+                        "due_on", "2026-12-21"), phone),
+                put("languages", language, Map.of("name", "Spanisch", "code", "es", "daily_quest_id", quest.toString()), phone),
+                put("vocab_templates", template, Map.of("language_id", language.toString(), "payload", templatePayload), phone),
+                put("vocab_entries", entry, Map.of("language_id", language.toString(), "template_id", template.toString(),
+                        "payload", Map.of("v", 1, "fields", List.of(Map.of("key", "word", "value", "beber"),
+                                Map.of("key", "meaning", "value", "trinken, \"saufen\""),
+                                Map.of("key", "example", "value", "Bebo agua.\nIch trinke Wasser."))),
+                        "tags", List.of("Essen", "Verben")), phone),
+                put("cards", newUuidV7(), Map.of("entry_id", entry.toString(), "direction", "forward"), phone),
+                put("vocab_entries", newUuidV7(), Map.of("language_id", language.toString(), "template_id", template.toString(),
+                        "payload", Map.of("v", 1, "fields", List.of(Map.of("key", "word", "value", "")))), phone),
+                Map.of("op", "PUT", "table", "review_logs", "id", newUuidV7().toString(), "data", Map.of(
+                        "card_id", newUuidV7().toString(), "rating", 3, "method", "typing",
+                        "reviewed_at", "2026-12-21T08:00:00Z", "local_day", "2026-12-21")));
+        assertEquals(List.of("APPLIED", "APPLIED", "APPLIED", "APPLIED", "APPLIED", "REJECTED", "APPLIED"),
+                statuses(upload("/v1/sync/upload", mine, phone, operations).expect(200)),
+                "Ein leeres Feld lehnt das Schema ab; alles andere kommt an");
+
+        Response csv = get("/v1/account/export/vocabulary", mine).expect(200);
+        assertTrue(csv.header("Content-Type").startsWith("text/csv"));
+        assertTrue(csv.header("Content-Disposition").contains("shinka-vokabeln-"));
+        assertEquals("\uFEFFlanguage,code,word,meaning,example,tags\r\n"
+                + "Spanisch,es,beber,\"trinken, \"\"saufen\"\"\",\"Bebo agua.\nIch trinke Wasser.\",Essen;Verben\r\n",
+                csv.body());
+        assertEquals("\uFEFFlanguage,code,tags\r\n", get("/v1/account/export/vocabulary", theirs).expect(200).body(),
+                "Ein anderes Konto sieht nur die Kopfzeile");
+        get("/v1/account/export/vocabulary", null).expect(401);
+    }
+
+    /** PUT mit einem Stempel des Geräts für alle Felder. */
+    private static Map<String, Object> put(String table, UUID id, Map<String, Object> data, UUID deviceId) {
+        Map<String, Object> stamped = new java.util.HashMap<>(data);
+        stamped.put("field_versions", Map.of("*", stamp(java.time.Instant.now(), deviceId)));
+        return Map.of("op", "PUT", "table", table, "id", id.toString(), "data", stamped);
+    }
 }

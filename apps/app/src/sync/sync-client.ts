@@ -40,6 +40,11 @@ const uuidSource: UuidSource = {
   randomBytes: fillRandom,
 };
 
+/** Neue UUIDv7 für eine Zeile, deren ID vor dem Schreiben feststehen muss, etwa eine Sprache und ihre Quest. */
+export function newRowId(): string {
+  return createUuidV7(uuidSource);
+}
+
 export interface Session {
   /** Supabase im Betrieb (E2); der Test-Anmeldedienst nur in Entwicklung und CI (ADR 0018). */
   readonly provider: 'supabase' | 'test';

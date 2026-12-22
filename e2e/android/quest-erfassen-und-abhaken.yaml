@@ -1,8 +1,9 @@
 # Android, Schritt 4 (ADR 0020 und 0021): Schnellerfassung mit Typerkennung, Quest-Liste und Abhaken
 # auf dem Gerät, mit den nativen Paketen für Schrift und Symbole; dann das Board und der Status in den
 # Details. Schritt 5 (ADR 0022): die Fitness-Lens mit Stepper, Satz abschließen, Pausentimer und
-# Trainingsmodus. Danach zurück zur Sync-Testansicht, auf der Teil 2 weiterläuft. Eingaben bleiben ohne
-# Umlaute, weil Maestro sie unter Android nicht sicher tippt.
+# Trainingsmodus; ADR 0023: die Dev-Lens. Schritt 6 (ADR 0024): eine Sprache aus der Schnellerfassung
+# und eine bewertete Karte. Danach zurück zur Sync-Testansicht, auf der Teil 2 weiterläuft. Eingaben
+# bleiben ohne Umlaute, weil Maestro sie unter Android nicht sicher tippt.
 appId: app.shinka
 name: Quest erfassen und abhaken
 ---
@@ -362,6 +363,131 @@ name: Quest erfassen und abhaken
 - extendedWaitUntil:
     visible: ".*1 von 1 Schritten · 1 offener Bug.*"
     timeout: 15000
+# Sprach-Lens (ADR 0024): Die Schnellerfassung erkennt Spanisch ohne angelegte Sprache und führt zum
+# vorausgefüllten Formular; danach ein Eintrag, Karte umdrehen und mit „Gut“ bewerten. Ob Sprache,
+# tägliche Quest, Karten, Bewertung und Ereignis ankamen, prüft run.sh in PostgreSQL.
+- tapOn:
+    id: capture-open
+- extendedWaitUntil:
+    visible:
+      id: capture-input
+    timeout: 30000
+- tapOn:
+    id: capture-input
+- inputText: Spanisch 2 neue Karten
+- extendedWaitUntil:
+    visible:
+      id: capture-language-needed
+    timeout: 15000
+- hideKeyboard
+- tapOn:
+    id: capture-language-new
+- extendedWaitUntil:
+    visible:
+      id: language-save
+    timeout: 15000
+- assertVisible:
+    id: language-direction
+    text: "Schreibrichtung: von links nach rechts"
+- tapOn:
+    id: language-save
+- extendedWaitUntil:
+    visible:
+      id: language-lens
+    timeout: 15000
+- assertVisible:
+    id: language-goal
+    text: "Noch keine Karten"
+- scrollUntilVisible:
+    element:
+      id: entry-add
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    id: entry-add
+- scrollUntilVisible:
+    element:
+      id: entry-field-word
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    id: entry-field-word
+- inputText: beber
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: entry-field-meaning
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    id: entry-field-meaning
+- inputText: trinken
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: entry-save
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    id: entry-save
+# Die Bestätigung steht über den Feldern, oberhalb des Bildschirms.
+- scrollUntilVisible:
+    element:
+      id: entry-saved
+    direction: UP
+    centerElement: true
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: language-card
+    direction: UP
+    centerElement: true
+    timeout: 15000
+- assertVisible:
+    id: card-front-word
+    text: "beber"
+- tapOn:
+    id: language-card
+- extendedWaitUntil:
+    visible:
+      id: card-back-meaning
+      text: "trinken"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: language-rate-3
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    id: language-rate-3
+- scrollUntilVisible:
+    element:
+      id: language-xp
+    direction: UP
+    centerElement: true
+    timeout: 15000
+- assertVisible:
+    id: language-xp
+    text: "1 Bewertung heute · \\+2 XP Languages"
+- scrollUntilVisible:
+    element:
+      id: detail-back
+    direction: UP
+    timeout: 15000
+- tapOn:
+    id: detail-back
+# Die tägliche Quest steht unter „Wiederkehrend“, unterhalb der Quests ohne Termin.
+- scrollUntilVisible:
+    element:
+      text: ".*Sprachen · täglich · 1 fällig · 0 neu.*"
+    direction: DOWN
+    centerElement: true
+    timeout: 20000
 - openLink: shinka://sync
 - extendedWaitUntil:
     visible:
