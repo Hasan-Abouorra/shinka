@@ -908,7 +908,7 @@ Fünf von sechs hat der Test erkannt:
 
 ## 25. Roadmap-Schritt 6, Teil 2: Wissens-Lens mit Quellen, Zeitleiste und Verknüpfungen
 
-Begonnen am 22. Dezember 2026. Hasan hat vier Fragen entschieden: eine Zeitleiste aus eigenen Einträgen, denen sich Erkenntnisse zuordnen lassen; XP nur für Erkenntnisse, je 15 KNW; Lesefortschritt in Seiten, wenn die Seitenzahl bekannt ist, sonst in Prozent; Verknüpfungen mit Teilfragen und Erkenntnissen, und jede Teilfrage zeigt, wie viele Erkenntnisse sie stützen. Sie stehen mit den übrigen Festlegungen in ADR 0025. Pull Request #9 bringt Teil 2; am 22. Dezember 2026 waren alle sechs CI-Jobs grün, der Emulator-Job im zweiten Versuch. Die Freigabe als E22 ist offen.
+Begonnen am 22. Dezember 2026. Hasan hat vier Fragen entschieden: eine Zeitleiste aus eigenen Einträgen, denen sich Erkenntnisse zuordnen lassen; XP nur für Erkenntnisse, je 15 KNW; Lesefortschritt in Seiten, wenn die Seitenzahl bekannt ist, sonst in Prozent; Verknüpfungen mit Teilfragen und Erkenntnissen, und jede Teilfrage zeigt, wie viele Erkenntnisse sie stützen. Sie stehen mit den übrigen Festlegungen in ADR 0025, das Hasan am 22. Dezember 2026 als E22 freigegeben hat. Pull Request #9 bringt Teil 2; am 22. Dezember 2026 waren alle sechs CI-Jobs grün, der Emulator-Job im zweiten Versuch, beim Commit mit den Ergebnissen der CI alle im ersten.
 
 ### Umgesetzt
 

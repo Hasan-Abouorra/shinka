@@ -45,7 +45,7 @@ Das Datenmodell aus E5 kannte Sätze als eigene Zeilen (`item.set.v1`) und das E
     - Es gibt eine Pause für die ganze App; sie läuft weiter, wenn man kurz in die Liste wechselt.
     - Am Ende vibriert das Telefon, sofern die App läuft, und die Lens zeigt acht Sekunden lang „Pause vorbei“. Kehrt die App aus dem Hintergrund zurück, gilt eine abgelaufene Pause sofort als vorbei.
 14. **Trainingsmodus.** Solange die Lens eines offenen Trainings auf Smartphone oder Tablet zu sehen ist, bleibt der Bildschirm an (`expo-keep-awake`). Der Hinweis „Bildschirm bleibt an“ erscheint nur, wenn das wirklich geklappt hat; im Browser braucht es dafür die Wake-Lock-API und einen sicheren Ursprung.
-15. **Liste und Board.** Bei Fitness-Quests zeigt die Meta-Zeile „x von y Sätzen“: absolvierte Sätze der laufenden Einheit von den geplanten. Andere Quests zählen wie bisher erledigte Elemente, ohne Übungen und Sätze. Seit E20 (ADR 0023, Punkt 12) zeigen Dev-Quests stattdessen Schritte und offene Bugs, seit E21 (ADR 0024, Punkt 14) Sprach-Quests ihr Tagespensum.
+15. **Liste und Board.** Bei Fitness-Quests zeigt die Meta-Zeile „x von y Sätzen“: absolvierte Sätze der laufenden Einheit von den geplanten. Andere Quests zählen wie bisher erledigte Elemente, ohne Übungen und Sätze. Seit E20 (ADR 0023, Punkt 12) zeigen Dev-Quests stattdessen Schritte und offene Bugs, seit E21 (ADR 0024, Punkt 14) Sprach-Quests ihr Tagespensum und seit E22 (ADR 0025, Punkt 14) Wissens-Quests ihre Teilfragen und den Lesefortschritt.
 16. **Android.** Die App fordert `android.permission.VIBRATE` an, damit die Pause am Ende vibrieren kann.
 
 ### Prüfung

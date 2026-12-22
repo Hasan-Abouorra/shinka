@@ -1,6 +1,6 @@
 # 0025 Schritt 6, Teil 2: Wissens-Lens mit Quellen, Zeitleiste und Verknüpfungen
 
-- Status: festgelegt am 22. Dezember 2026 für Roadmap-Schritt 6, Teil 2, umgesetzt in Pull Request #9. Die Punkte 1 bis 4 hat Hasan am 22. Dezember 2026 entschieden; die übrigen folgen dem Konzept, dem Prototyp „Lens Wissen“, E5 (ADR 0005), E6 (ADR 0006), E13 (ADR 0015) und E17 bis E21. Punkt 14 ergänzt E19 (ADR 0022, Punkt 15), E20 (ADR 0023, Punkt 12) und E21 (ADR 0024, Punkt 14) für Wissens-Quests; sonst ändert keine Entscheidung hier eine freigegebene. Offen ist die Freigabe als E22.
+- Status: festgelegt am 22. Dezember 2026 für Roadmap-Schritt 6, Teil 2, umgesetzt in Pull Request #9. Die Punkte 1 bis 4 hat Hasan am 22. Dezember 2026 entschieden; die übrigen folgen dem Konzept, dem Prototyp „Lens Wissen“, E5 (ADR 0005), E6 (ADR 0006), E13 (ADR 0015) und E17 bis E21. Punkt 14 ergänzt E19 (ADR 0022, Punkt 15), E20 (ADR 0023, Punkt 12) und E21 (ADR 0024, Punkt 14) für Wissens-Quests; sonst ändert keine Entscheidung hier eine freigegebene. Am 22. Dezember 2026 hat Hasan dieses ADR als E22 freigegeben.
 - Grundlage: Konzept, Lens-Tabelle (Wissen: Forschungsfrage, Quellen mit Lesefortschritt, Erkenntnisse mit Zitat, Seite und Tags, Verknüpfungen, Zeitleiste), Gamification (Erkenntnis festhalten: 15 KNW) und Datenmodell (`notes`); Prototyp mit der Lens „Wissen“; E5, E6, E13, E17 bis E21 (ADR 0020 bis 0024)
 
 ## Kontext
