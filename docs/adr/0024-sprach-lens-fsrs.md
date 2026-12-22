@@ -87,7 +87,7 @@ Das Konzept beschreibt Sprachen als Daten: Jede Sprache legt der Nutzer selbst a
     - `db/tests/v3_language.sql` prüft die Migration.
     - Der Browser-Test `e2e/language.mjs` prüft mit einem Smartphone und einem Desktop gegen die echten Dienste: Sprache aus der Schnellerfassung, Einträge, Geschwisterregel, Eintippen ohne Akzent, dieselbe Karte ohne Netz auf zwei Geräten bewertet, Abhaken der täglichen Quest mit XP, Bonusrunde und CSV.
     - Der Emulator-Ablauf legt eine Sprache aus der Schnellerfassung an, dazu einen Eintrag, und bewertet eine Karte. `e2e/android/run.sh` prüft Sprache, tägliche Quest, Karten, Bewertung und Ereignis in PostgreSQL.
-    - Geänderte bestehende Tests: `db/tests/v1_sync.sql` zählt elf statt sieben Tabellen mit Feldstempeln; `packages/sync/test/migration.ts` liest alle Migrationen statt nur V1; `AccountData.fillEveryTable` füllt die neuen Tabellen, weil der Test der Kontolöschung Zeilen in jeder Tabelle eines Kontos verlangt. Keiner prüft weniger als vorher.
+    - Geänderte bestehende Tests: `db/tests/v1_sync.sql` zählt elf statt sieben Tabellen mit Feldstempeln; `packages/sync/test/migration.ts` liest alle Migrationen statt nur V1; `AccountData.fillEveryTable` füllt die neuen Tabellen, weil der Test der Kontolöschung Zeilen in jeder Tabelle eines Kontos verlangt; `PostgresUploadTest` erwartete noch keine Tabelle `languages` und prüft jetzt, dass sie bekannt ist und eine erfundene Tabelle unbekannt bleibt. Keiner prüft weniger als vorher.
 
 ## Nicht in diesem Teil
 

@@ -869,6 +869,7 @@ Keine Prüfung wurde entfernt oder abgeschwächt.
 - `db/tests/v1_sync.sql` erwartet elf statt sieben Tabellen mit Feldstempeln: sieben aus V1, vier aus V3.
 - `packages/sync/test/migration.ts` liest alle Migrationen in der Reihenfolge ihrer Version statt nur V1. Es liest nur `CREATE TABLE` und bricht deshalb ab, sobald eine Migration `ALTER TABLE … ADD COLUMN` nutzt, statt eine Spalte zu übersehen.
 - `AccountData.fillEveryTable` füllt auch die neuen Tabellen, weil der Test der Kontolöschung in jeder Tabelle eines Kontos Zeilen verlangt.
+- `PostgresUploadTest.kenntNurTabellenUndSpaltenDesSchemas` erwartete „Sprachtabellen kommen mit einem späteren Schritt“, also keine Tabelle `languages`. Mit V3 gibt es sie; der Fall prüft jetzt, dass `languages` bekannt ist, dass `review_logs.reviewed_at` den Typ `timestamptz` hat und dass eine Tabelle, die es nicht gibt, unbekannt bleibt. Gefunden im ersten CI-Lauf.
 - `e2e/quests.mjs` wartet bei „20 Kanji wiederholen“ auf den neuen Hinweis `capture-language-needed` statt auf `capture-pending-lens` und prüft zusätzlich seinen Text. Die Quest entsteht weiterhin als allgemeine.
 - `e2e/android/quest-erfassen-und-abhaken.yaml` hat nach der Dev-Lens einen Abschnitt für die Sprach-Lens; die Schritte davor sind unverändert. `e2e/android/run.sh` prüft zusätzlich Sprache, tägliche Quest, Karten, Bewertung und Ereignis in PostgreSQL.
 
