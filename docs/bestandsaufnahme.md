@@ -908,7 +908,7 @@ Fünf von sechs hat der Test erkannt:
 
 ## 25. Roadmap-Schritt 6, Teil 2: Wissens-Lens mit Quellen, Zeitleiste und Verknüpfungen
 
-Begonnen am 22. Dezember 2026. Hasan hat vier Fragen entschieden: eine Zeitleiste aus eigenen Einträgen, denen sich Erkenntnisse zuordnen lassen; XP nur für Erkenntnisse, je 15 KNW; Lesefortschritt in Seiten, wenn die Seitenzahl bekannt ist, sonst in Prozent; Verknüpfungen mit Teilfragen und Erkenntnissen, und jede Teilfrage zeigt, wie viele Erkenntnisse sie stützen. Sie stehen mit den übrigen Festlegungen in ADR 0025. Pull Request #9 bringt Teil 2; die Freigabe als E22 ist offen.
+Begonnen am 22. Dezember 2026. Hasan hat vier Fragen entschieden: eine Zeitleiste aus eigenen Einträgen, denen sich Erkenntnisse zuordnen lassen; XP nur für Erkenntnisse, je 15 KNW; Lesefortschritt in Seiten, wenn die Seitenzahl bekannt ist, sonst in Prozent; Verknüpfungen mit Teilfragen und Erkenntnissen, und jede Teilfrage zeigt, wie viele Erkenntnisse sie stützen. Sie stehen mit den übrigen Festlegungen in ADR 0025. Pull Request #9 bringt Teil 2; am 22. Dezember 2026 waren alle sechs CI-Jobs grün, der Emulator-Job im zweiten Versuch. Die Freigabe als E22 ist offen.
 
 ### Umgesetzt
 
@@ -924,18 +924,18 @@ Begonnen am 22. Dezember 2026. Hasan hat vier Fragen entschieden: eine Zeitleist
 
 | Prüfung | Lokal | GitHub-CI |
 | --- | --- | --- |
-| `pnpm verify`: 45 Testdateien mit 815 Tests, darunter 88 für die App, 331 für die Lenses, 36 für `@shinka/srs`, 53 für `@shinka/sync` und 221 für die Verträge; 32 Vertragsdateien; OpenAPI gültig mit der bekannten Warnung; 14 Architekturregeln, 18 Proben | Grün | Steht aus |
-| Datenbank: V1 bis V4 in eine leere Datenbank, dann die sechs SQL-Prüfungen | Grün gegen PostgreSQL 16 | Steht aus |
-| Backend: Domäne | 93 Testfälle grün mit JUnit 5.9 aus den Paketen des Systems, ohne Maven | Steht aus |
-| Backend: Datenbankzugriff, darunter der neue Fall für Erkenntnisse, Verknüpfungen und Löschvermerke sowie Export und Kontolöschung mit `note_links` | 33 Testfälle grün, ebenfalls mit JUnit 5.9 ohne Maven, gegen PostgreSQL 16 | Steht aus |
-| Backend: Spring-Anwendung | Nicht ausgeführt: Hier gibt es kein Maven; gegen nachgebaute Schnittstellen übersetzt sie nicht | Steht aus |
-| Wissens-Lens, 10 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Steht aus |
-| Die acht Browser-Tests aus den Schritten 3 bis 6, Teil 1 | Grün gegen die Nachbildung der API | Steht aus |
-| Android-Bau und Emulator mit der Wissens-Lens | Nicht ausgeführt: Hier gibt es kein Android SDK. Die Abfrage aus `run.sh` lief von Hand gegen Daten aus dem Browser-Test | Steht aus |
-| CI-Workflow und Skripte | actionlint und shellcheck ohne Befund | Steht aus |
+| `pnpm verify`: 45 Testdateien mit 815 Tests, darunter 88 für die App, 331 für die Lenses, 36 für `@shinka/srs`, 53 für `@shinka/sync` und 221 für die Verträge; 32 Vertragsdateien; OpenAPI gültig mit der bekannten Warnung; 14 Architekturregeln, 18 Proben | Grün | Grün, 815 Tests |
+| Datenbank: V1 bis V4 in eine leere Datenbank, dann die sechs SQL-Prüfungen | Grün gegen PostgreSQL 16 | Grün gegen PostgreSQL 17 |
+| Backend: Domäne | 93 Testfälle grün mit JUnit 5.9 aus den Paketen des Systems, ohne Maven | Grün, 93 Testfälle |
+| Backend: Datenbankzugriff, darunter der neue Fall für Erkenntnisse, Verknüpfungen und Löschvermerke sowie Export und Kontolöschung mit `note_links` | 33 Testfälle grün, ebenfalls mit JUnit 5.9 ohne Maven, gegen PostgreSQL 16 | Grün, 33 Testfälle |
+| Backend: Spring-Anwendung | Nicht ausgeführt: Hier gibt es kein Maven; gegen nachgebaute Schnittstellen übersetzt sie nicht | Grün, 225 Testfälle, keiner übersprungen. Die 26 neuen sind die Fälle der Schema-Parität für die drei neuen Schemas |
+| Wissens-Lens, 10 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Grün gegen die echte API |
+| Die acht Browser-Tests aus den Schritten 3 bis 6, Teil 1 | Grün gegen die Nachbildung der API | Grün gegen die echte API; der Browser-Job brauchte gut 11 Minuten |
+| Android-Bau und Emulator mit der Wissens-Lens | Nicht ausgeführt: Hier gibt es kein Android SDK. Die Abfrage aus `run.sh` lief von Hand gegen Daten aus dem Browser-Test | Grün im zweiten Versuch: APK 44 MB mit SQLCipher; Recherche aus der Schnellerfassung, Teilfrage, zehn Seiten und eine Erkenntnis; Quelle, Erkenntnis mit Tag, Verknüpfung und Ereignis in PostgreSQL; die bisherigen Prüfungen ebenfalls grün. Der erste Versuch scheiterte vorher in der Sprach-Lens, siehe „Offene Punkte“ |
+| CI-Workflow und Skripte | actionlint und shellcheck ohne Befund | Alle sechs Jobs grün, der Emulator-Job im zweiten Versuch |
 | iOS | Nicht gebaut | Nicht gebaut |
 
-Die Nachbildung der API prüft Nutzlasten nicht gegen die Schemas. Ob die echte API die neuen Versionen der Quellen und Teilfragen und die Einträge der Zeitleiste annimmt, zeigt erst die CI.
+Die Nachbildung der API prüft Nutzlasten nicht gegen die Schemas. In der CI nahm die echte API die neuen Versionen der Quellen und Teilfragen und die Einträge der Zeitleiste an: Im Browser-Test kamen sie auf dem anderen Gerät an, und auf Android lagen Quelle, Erkenntnis und Verknüpfung in PostgreSQL.
 
 ### Lücken, die dabei gefunden und geschlossen wurden
 
@@ -978,7 +978,8 @@ Alle zehn Fehler in der Migration hat `v4_knowledge.sql` erkannt, zwei davon zus
 
 - Fortschritt, Titel und Seitenzahl einer Quelle stehen zusammen in ihrer Nutzlast. Ändern zwei Geräte ohne Netz dieselbe Quelle, gewinnt die spätere Änderung als Ganzes, auch wenn das andere Gerät weiter gelesen hatte (ADR 0025, Folgen).
 - Aus Teil 1 unverändert: Die tägliche Sprach-Quest bleibt an Tagen ohne fällige und neue Karten offen; ob sie dann ohne XP auf den nächsten Tag springen soll, ist eine fachliche Frage. Die Pausenuhr der Fitness-Lens kann für ein Bild eine zu große Restzeit zeigen. Eintippen ist auf Android nicht geprüft.
-- **Ein wackliger Lauf auf Android.** Beim Commit, der ADR 0024 als E21 freigab, scheiterte der Emulator-Job einmal (Lauf 51001971035) an einer Prüfung aus Schritt 5: „2 von 3 Sätzen“ war nicht zu sehen. Der Commit änderte nur Dokumente; derselbe Job lief im zweiten Versuch grün, ebenso alle Läufe davor und danach. Geändert habe ich nichts. Tritt das wieder auf, sollte der Ablauf dort auf die Zeile warten, statt sie sofort zu prüfen.
+- **Ein wackliger Lauf auf Android.** Beim Commit, der ADR 0024 als E21 freigab, scheiterte der Emulator-Job einmal (Lauf 51001971035) an einer Prüfung aus Schritt 5: „2 von 3 Sätzen“ war nicht zu sehen. Der Commit änderte nur Dokumente; derselbe Job lief im zweiten Versuch grün, ebenso alle Läufe davor und danach. Geändert habe ich nichts.
+- **Ein zweiter wackliger Lauf auf Android.** Im ersten Versuch für Pull Request #9 (Lauf 51120530173) blieb die App nach dem Tipp auf „Zurück“ in den Details der Sprach-Quest; der Ablauf fand danach die Zeile in der Liste nicht. Die Schritte dort sind seit Teil 1 unverändert und liefen in allen Läufen davor grün; der zweite Versuch war grün, samt dem neuen Abschnitt der Wissens-Lens. Zwei solche Fälle an verschiedenen Stellen sprechen für ein Zeitproblem des langsamen Emulators: Ein Tipp oder eine Anzeige kommt gelegentlich zu spät an. Geändert habe ich nichts. Wiederholt es sich, sollte der Ablauf nach jedem Wechsel des Screens warten, bis der neue Screen steht, bevor er weitertippt.
 
 ### Bewusste Grenzen von Teil 2
 
