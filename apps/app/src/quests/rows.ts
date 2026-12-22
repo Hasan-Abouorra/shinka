@@ -40,14 +40,20 @@ export interface ItemCount {
   readonly total: number;
   readonly done: number;
   readonly bugs?: number;
-  /** Fertige Zeile einer Sprach-Quest, etwa „18 fällig · 5 neu“; Sprach-Quests haben keine Elemente (ADR 0024). */
+  /**
+   * Fertige Zeile einer Sprach-Quest, etwa „18 fällig · 5 neu“ (ADR 0024), oder einer Wissens-Quest, etwa
+   * „2 von 5 Teilfragen · 38 % gelesen“ (ADR 0025).
+   */
   readonly label?: string;
 }
 
-/** Übungen und Sätze zählt {@link FITNESS_PROGRESS}, Schritte und Bugs von Dev-Quests {@link DEV_PROGRESS}. */
+/**
+ * Übungen und Sätze zählt {@link FITNESS_PROGRESS}, Schritte und Bugs von Dev-Quests {@link DEV_PROGRESS},
+ * Teilfragen und Quellen von Wissens-Quests `KNOWLEDGE_PROGRESS` der Wissens-Lens.
+ */
 export const ITEM_COUNTS = `SELECT i.quest_id, COUNT(*) AS total, SUM(CASE WHEN i.done THEN 1 ELSE 0 END) AS done
 FROM quest_items i JOIN quests q ON q.id = i.quest_id
-WHERE i.kind NOT IN ('exercise', 'set') AND q.lens <> 'dev' GROUP BY i.quest_id`;
+WHERE i.kind NOT IN ('exercise', 'set') AND q.lens NOT IN ('dev', 'knowledge') GROUP BY i.quest_id`;
 
 /** Fortschritt einer Dev-Quest (ADR 0023): abgehakte von allen Schritten und die offenen Bugs. */
 export const DEV_PROGRESS = `SELECT q.id AS quest_id,
@@ -77,7 +83,7 @@ GROUP BY q.id`;
  * Bug“; `null`, wenn es nichts zu sagen gibt.
  */
 export function itemsLabel(lens: string, items: ItemCount): string | null {
-  if (lens === 'language') {
+  if (lens === 'language' || lens === 'knowledge') {
     return items.label ?? null;
   }
   if (lens === 'fitness') {

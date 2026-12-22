@@ -27,6 +27,7 @@ export const SYNC_TABLES = {
   quests: 'fields-lww',
   quest_items: 'fields-lww',
   notes: 'fields-lww',
+  note_links: 'fields-lww',
   languages: 'fields-lww',
   vocab_templates: 'fields-lww',
   vocab_entries: 'fields-lww',

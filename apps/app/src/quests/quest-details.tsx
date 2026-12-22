@@ -9,6 +9,7 @@ import { FocusPanel } from '../focus/focus-panel';
 import { DAILY_LANGUAGE_OF_QUEST } from '../languages/data';
 import { DevLens } from '../lenses/dev/dev-lens';
 import { FitnessLens } from '../lenses/fitness/fitness-lens';
+import { KnowledgeLens } from '../lenses/knowledge/knowledge-lens';
 import { RestBar } from '../lenses/fitness/rest-bar';
 import { LanguageLens } from '../lenses/language/language-lens';
 import { useRows, useRowsState } from '../sync/hooks';
@@ -86,6 +87,7 @@ export function QuestDetails({
   const fitness = quest.lens === 'fitness';
   const dev = quest.lens === 'dev';
   const language = quest.lens === 'language';
+  const knowledge = quest.lens === 'knowledge';
   const focusPanel = <FocusPanel client={client} quest={quest} timeZone={profile.timeZone} color={colors[view.color]} />;
 
   return (
@@ -111,6 +113,7 @@ export function QuestDetails({
 
         {fitness && <FitnessLens client={client} quest={quest} timeZone={profile.timeZone} />}
         {language && <LanguageLens client={client} quest={quest} timeZone={profile.timeZone} />}
+        {knowledge && <KnowledgeLens client={client} quest={quest} timeZone={profile.timeZone} />}
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Status</Text>
@@ -185,7 +188,7 @@ export function QuestDetails({
           </View>
         </View>
 
-        {!fitness && !dev && items.length > 0 && <Items items={items} />}
+        {!fitness && !dev && !knowledge && items.length > 0 && <Items items={items} />}
 
         {!dev && focusPanel}
 

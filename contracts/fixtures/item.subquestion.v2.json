@@ -1,0 +1,43 @@
+{
+  "$comment": "Beispiel-Nutzlasten für item.subquestion.v2. Zod, Ajv und der Java-Validator müssen gleich urteilen.",
+  "valid": [
+    {
+      "v": 2,
+      "text": "Welche Rolle spielte Artikel 48 der Weimarer Verfassung?"
+    },
+    {
+      "v": 2,
+      "text": "Warum gilt das konstruktive Misstrauensvotum als Lehre aus Weimar?"
+    }
+  ],
+  "invalid": [
+    {
+      "why": "Antwort steht seit Version 2 im Haken der Zeile",
+      "payload": {
+        "v": 2,
+        "text": "Frage",
+        "answered": true
+      }
+    },
+    {
+      "why": "Text leer",
+      "payload": {
+        "v": 2,
+        "text": ""
+      }
+    },
+    {
+      "why": "Text fehlt",
+      "payload": {
+        "v": 2
+      }
+    },
+    {
+      "why": "Text mit Zeilenumbruch",
+      "payload": {
+        "v": 2,
+        "text": "Zwei\nZeilen"
+      }
+    }
+  ]
+}

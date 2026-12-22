@@ -1,0 +1,94 @@
+{
+  "$comment": "Beispiel-Nutzlasten für item.source.v2. Zod, Ajv und der Java-Validator müssen gleich urteilen.",
+  "valid": [
+    {
+      "v": 2,
+      "title": "Weimar 1918–1933. Die Geschichte der ersten deutschen Demokratie",
+      "author": "Heinrich August Winkler",
+      "sourceType": "book",
+      "pagesTotal": 600,
+      "pagesRead": 228
+    },
+    {
+      "v": 2,
+      "title": "Verfassung des Deutschen Reichs",
+      "sourceType": "primary",
+      "percentRead": 40
+    },
+    {
+      "v": 2,
+      "title": "Die Krise der Demokratie",
+      "sourceType": "video"
+    }
+  ],
+  "invalid": [
+    {
+      "why": "Unbekannte Art",
+      "payload": {
+        "v": 2,
+        "title": "Podcast",
+        "sourceType": "podcast"
+      }
+    },
+    {
+      "why": "Prozent über 100",
+      "payload": {
+        "v": 2,
+        "title": "Video",
+        "sourceType": "video",
+        "percentRead": 120
+      }
+    },
+    {
+      "why": "Prozent mit Nachkommastelle",
+      "payload": {
+        "v": 2,
+        "title": "Video",
+        "sourceType": "video",
+        "percentRead": 12.5
+      }
+    },
+    {
+      "why": "Seitenzahl 0",
+      "payload": {
+        "v": 2,
+        "title": "Buch",
+        "sourceType": "book",
+        "pagesTotal": 0
+      }
+    },
+    {
+      "why": "Titel fehlt",
+      "payload": {
+        "v": 2,
+        "sourceType": "book"
+      }
+    },
+    {
+      "why": "Titel mit Zeilenumbruch",
+      "payload": {
+        "v": 2,
+        "title": "Zwei\nZeilen",
+        "sourceType": "book"
+      }
+    },
+    {
+      "why": "Unbekanntes Feld",
+      "payload": {
+        "v": 2,
+        "title": "Buch",
+        "sourceType": "book",
+        "current": true
+      }
+    },
+    {
+      "why": "Falsche Version",
+      "payload": {
+        "v": 1,
+        "title": "Buch",
+        "sourceType": "book",
+        "percentRead": 10
+      }
+    }
+  ]
+}

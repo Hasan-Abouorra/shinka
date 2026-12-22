@@ -16,6 +16,7 @@ import {
 } from '@shinka/core';
 import { itemPayloads, LENSES, questPayloads, type ItemKind, type LensId } from './catalog';
 import type { CaptureResult } from './capture';
+import { sourceTitleOf, type KnowledgeCaptureDetails } from './lenses/knowledge';
 import type { LanguageCaptureDetails } from './lenses/language';
 
 /** Höchstlänge eines Titels, wie in `quests.title`. */
@@ -99,7 +100,36 @@ function payloadFor(lens: CreatableLens, result: CaptureResult, title: string, l
   }
 }
 
+/**
+ * Erkennt die Schnellerfassung bei einer Wissens-Quest die Art einer Quelle, legt sie die Quelle mit
+ * an, mit Seitenzahl, wenn eine genannt ist (ADR 0025): „Buch Clean Code lesen 450 Seiten“.
+ */
+function knowledgeItemsFor(result: CaptureResult, title: string): DraftItem[] {
+  const details = result.details as unknown as KnowledgeCaptureDetails;
+  if (details.sourceType === null || details.sourceType === undefined) {
+    return [];
+  }
+  const sourceTitle = truncate(sourceTitleOf(title), 300);
+  if (sourceTitle === '') {
+    return [];
+  }
+  return [
+    {
+      kind: 'source' as ItemKind,
+      payload: withoutUndefined({
+        v: 2,
+        title: sourceTitle,
+        sourceType: details.sourceType,
+        pagesTotal: clamp(details.pages, 1, 100_000),
+      }) as DraftItem['payload'],
+    },
+  ];
+}
+
 function itemsFor(lens: CreatableLens, result: CaptureResult, title: string): DraftItem[] {
+  if (lens === 'knowledge') {
+    return knowledgeItemsFor(result, title);
+  }
   if (lens !== 'fitness') {
     return [];
   }

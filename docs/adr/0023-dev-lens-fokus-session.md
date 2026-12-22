@@ -46,7 +46,7 @@ Schemas und Ereignisse dafür gibt es seit E5: die Nutzlast `quest.dev.v1`, die 
     - „Beenden“ hält die gelaufenen ganzen Minuten fest, Pausen nicht mitgerechnet; unter einer Minute hält sie nichts fest. Läuft die Zeit ab, vibriert das Telefon, sofern die App läuft, und die ganze Dauer wird mit dem Endzeitpunkt festgehalten. Kehrt die App aus dem Hintergrund zurück, gilt eine abgelaufene Session sofort als abgeschlossen.
     - Unter der Aktion steht „Heute im Fokus: N Min.“ für die Quest.
     - Auf dem Desktop startet F 25 Minuten für die gewählte Quest; Seitenleiste und Kopf der Quests nennen die Taste.
-12. **Liste und Board.** Bei Dev-Quests zeigt die Meta-Zeile „x von y Schritten · n offene Bugs“; ohne Schritte und ohne offene Bugs fehlt die Angabe. Das ergänzt E19, Punkt 15, nach dem andere Quests erledigte Elemente zählen. Die Meta-Zeile der Liste darf zweizeilig werden, damit das auf dem Smartphone ganz zu sehen ist. Seit E21 (ADR 0024, Punkt 14) zeigen Sprach-Quests dort ihr Tagespensum.
+12. **Liste und Board.** Bei Dev-Quests zeigt die Meta-Zeile „x von y Schritten · n offene Bugs“; ohne Schritte und ohne offene Bugs fehlt die Angabe. Das ergänzt E19, Punkt 15, nach dem andere Quests erledigte Elemente zählen. Die Meta-Zeile der Liste darf zweizeilig werden, damit das auf dem Smartphone ganz zu sehen ist. Seit E21 (ADR 0024, Punkt 14) zeigen Sprach-Quests dort ihr Tagespensum, seit E22 (ADR 0025, Punkt 14) Wissens-Quests ihre Teilfragen und den Lesefortschritt.
 13. **Rituale.** Das Zurücksetzen der Schritte gilt für wiederkehrende Dev- und Ritual-Quests. Für Rituale verlangt das ADR 0013, Punkt 3, schon; umgesetzt war es bisher nicht. Andere Lenses bleiben, wie sie sind.
 
 ### Prüfung

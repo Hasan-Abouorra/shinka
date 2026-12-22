@@ -73,7 +73,7 @@ Das Konzept beschreibt Sprachen als Daten: Jede Sprache legt der Nutzer selbst a
     - „Eintrag hinzufügen“ mit den Feldern der Vorlage und Tags; das Formular bleibt für den nächsten Eintrag offen. Im Browser springt der Fokus dann ins erste Feld, auf dem Telefon nicht, damit die Tastatur die Bestätigung nicht verdeckt.
     - „Sprache bearbeiten“.
     - Auf dem Desktop dreht die Leertaste um, 1 bis 4 bewerten.
-    - Liste und Board: Die Meta-Zeile einer Sprach-Quest zeigt „x fällig · y neu“, „Tagesziel erreicht“, „Heute nichts fällig“ oder „Noch keine Karten“, jede Minute neu berechnet. Das ergänzt E19, Punkt 15, und E20, Punkt 12.
+    - Liste und Board: Die Meta-Zeile einer Sprach-Quest zeigt „x fällig · y neu“, „Tagesziel erreicht“, „Heute nichts fällig“ oder „Noch keine Karten“, jede Minute neu berechnet. Das ergänzt E19, Punkt 15, und E20, Punkt 12. Seit E22 (ADR 0025, Punkt 14) zeigen Wissens-Quests dort ihre Teilfragen und den Lesefortschritt.
 
 ### Export
 

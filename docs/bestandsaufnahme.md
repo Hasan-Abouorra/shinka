@@ -1,6 +1,6 @@
 # Technische Bestandsaufnahme
 
-- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20. und 22. Dezember 2026 (Abschnitte 13 bis 24). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2` und Abschnitt 24 auf `schritt-6-teil-1`
+- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20. und 22. Dezember 2026 (Abschnitte 13 bis 25). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1` und Abschnitt 25 auf `schritt-6-teil-2`
 - Grundlage: der Code in diesem Repository und die tatsächlich ausgeführten Prüfungen, nicht die Beschreibungen im Konzept
 
 ## 1. Was es gibt
@@ -903,5 +903,90 @@ Fünf von sechs hat der Test erkannt:
 - Persönliche FSRS-Parameter, tatsächliche gegen Ziel-Behaltensquote, Lernzeit pro Woche und das Gesamtbild aller Sprachen fehlen.
 - Keine eigenen Schriften je Schriftsystem und kein Combo-Zähler; Arabisch zeichnet das System.
 - Den Export bietet die App noch nicht an; die API liefert ihn.
+- iOS wird weiterhin nicht gebaut.
+- Die lokalen Browser-Tests laufen gegen die Nachbildung der API, die in der CI gegen die echte.
+
+## 25. Roadmap-Schritt 6, Teil 2: Wissens-Lens mit Quellen, Zeitleiste und Verknüpfungen
+
+Begonnen am 22. Dezember 2026. Hasan hat vier Fragen entschieden: eine Zeitleiste aus eigenen Einträgen, denen sich Erkenntnisse zuordnen lassen; XP nur für Erkenntnisse, je 15 KNW; Lesefortschritt in Seiten, wenn die Seitenzahl bekannt ist, sonst in Prozent; Verknüpfungen mit Teilfragen und Erkenntnissen, und jede Teilfrage zeigt, wie viele Erkenntnisse sie stützen. Sie stehen mit den übrigen Festlegungen in ADR 0025, das Hasan am 22. Dezember 2026 als E22 freigegeben hat. Pull Request #9 bringt Teil 2; am 22. Dezember 2026 waren alle sechs CI-Jobs grün, der Emulator-Job im zweiten Versuch, beim Commit mit den Ergebnissen der CI alle im ersten.
+
+### Umgesetzt
+
+| Bereich | Inhalt |
+| --- | --- |
+| Datenmodell | Migration V4: Tags an Erkenntnissen (`notes.tags`) und die Tabelle `note_links` mit genau einem Ziel, Fremdschlüsseln mit Konto, Kaskade, Löschvermerken und Schutz vor Wiederauferstehung; neue Schemas `item.source.v2`, `item.subquestion.v2` und `item.timeline_entry.v1` mit Fixtures; Stream in PowerSync, Publikation und Leserecht |
+| Server | `note_links` mit der Konfliktregel Feld für Feld; sonst nichts Neues, weil Upload, Export und Kontolöschung jede Tabelle eines Kontos von selbst erfassen |
+| Lenses | Lesefortschritt in Seiten oder Prozent, Stepper, Meldungen, Mittel und Meta-Zeile, Jahre auch vor Christus, Sortierung der Zeitleiste, das Ereignis je Erkenntnis; die Schnellerfassung legt bei „Buch … lesen 450 Seiten“ die Quelle mit an |
+| App | Die Wissens-Lens mit Forschungsfrage, Teilfragen, Erkenntnissen, Quellen und Zeitleiste, Tabs auf dem Smartphone und zwei Spalten ab 600 Pixel Breite; Verknüpfungen in beide Richtungen; „liest du gerade“; Liste und Board zeigen „x von y Teilfragen · z % gelesen“; die Vorschau der Schnellerfassung zeigt die Quelle |
+| Tests | Vitest für Regeln, Schemas, Formulare und Schreiben; SQL-Prüfung `v4_knowledge.sql`; JUnit für den Upload gegen PostgreSQL; Browser-Test `e2e/knowledge.mjs`; Wissens-Lens im Android-Ablauf mit Prüfung in PostgreSQL |
+
+### Tests und wo sie gelaufen sind
+
+| Prüfung | Lokal | GitHub-CI |
+| --- | --- | --- |
+| `pnpm verify`: 45 Testdateien mit 815 Tests, darunter 88 für die App, 331 für die Lenses, 36 für `@shinka/srs`, 53 für `@shinka/sync` und 221 für die Verträge; 32 Vertragsdateien; OpenAPI gültig mit der bekannten Warnung; 14 Architekturregeln, 18 Proben | Grün | Grün, 815 Tests |
+| Datenbank: V1 bis V4 in eine leere Datenbank, dann die sechs SQL-Prüfungen | Grün gegen PostgreSQL 16 | Grün gegen PostgreSQL 17 |
+| Backend: Domäne | 93 Testfälle grün mit JUnit 5.9 aus den Paketen des Systems, ohne Maven | Grün, 93 Testfälle |
+| Backend: Datenbankzugriff, darunter der neue Fall für Erkenntnisse, Verknüpfungen und Löschvermerke sowie Export und Kontolöschung mit `note_links` | 33 Testfälle grün, ebenfalls mit JUnit 5.9 ohne Maven, gegen PostgreSQL 16 | Grün, 33 Testfälle |
+| Backend: Spring-Anwendung | Nicht ausgeführt: Hier gibt es kein Maven; gegen nachgebaute Schnittstellen übersetzt sie nicht | Grün, 225 Testfälle, keiner übersprungen. Die 26 neuen sind die Fälle der Schema-Parität für die drei neuen Schemas |
+| Wissens-Lens, 10 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Grün gegen die echte API |
+| Die acht Browser-Tests aus den Schritten 3 bis 6, Teil 1 | Grün gegen die Nachbildung der API | Grün gegen die echte API; der Browser-Job brauchte gut 11 Minuten |
+| Android-Bau und Emulator mit der Wissens-Lens | Nicht ausgeführt: Hier gibt es kein Android SDK. Die Abfrage aus `run.sh` lief von Hand gegen Daten aus dem Browser-Test | Grün im zweiten Versuch: APK 44 MB mit SQLCipher; Recherche aus der Schnellerfassung, Teilfrage, zehn Seiten und eine Erkenntnis; Quelle, Erkenntnis mit Tag, Verknüpfung und Ereignis in PostgreSQL; die bisherigen Prüfungen ebenfalls grün. Der erste Versuch scheiterte vorher in der Sprach-Lens, siehe „Offene Punkte“ |
+| CI-Workflow und Skripte | actionlint und shellcheck ohne Befund | Alle sechs Jobs grün, der Emulator-Job im zweiten Versuch |
+| iOS | Nicht gebaut | Nicht gebaut |
+
+Die Nachbildung der API prüft Nutzlasten nicht gegen die Schemas. In der CI nahm die echte API die neuen Versionen der Quellen und Teilfragen und die Einträge der Zeitleiste an: Im Browser-Test kamen sie auf dem anderen Gerät an, und auf Android lagen Quelle, Erkenntnis und Verknüpfung in PostgreSQL.
+
+### Lücken, die dabei gefunden und geschlossen wurden
+
+- **Zyklus zwischen zwei Dateien.** `research.ts` holte seine Typen aus `index.ts`, das `research.ts` wieder ausgibt; die Architekturprüfung fand den Zyklus. Die Schemas der Zeilen stehen jetzt in `items.ts`, wie bei der Sprach-Lens in `vocab.ts`.
+- **Eingabe weg beim Weiterlesen.** In der ersten Fassung baute sich das Formular „Erkenntnis festhalten“ neu auf, sobald eine andere Quelle „liest du gerade“ trug; ein halb getippter Text wäre verloren gegangen. Gefunden beim Durchsehen; jetzt folgt das Formular dem Vorschlag nur, solange niemand selbst eine Quelle gewählt hat, und behält den Text.
+- **Formulare leerten sich auch bei einem Fehler.** Jetzt meldet jede Änderung, ob sie gelang, und nur dann leert sich das Formular.
+- **Chips zu breit für die Spalte.** Auf dem Desktop ragten lange Chips über den Rand der Karte; gefunden auf einem Bildschirmfoto. Sie sind jetzt höchstens so breit wie ihre Zeile.
+- **Reihenfolge der Erkenntnisse.** Nach `created_at` sortiert, hätten zwei Geräte verschieden sortiert: Lokal steht dort die Zeit des Geräts im ISO-Format, nach dem Abgleich die des Servers in anderer Schreibweise. Die Lens sortiert nach der UUIDv7 der Notiz, die beim Anlegen entsteht.
+- **Prüfung über Kontogrenzen.** Ein eingebauter Fehler im Fremdschlüssel der Erkenntnis fiel zuerst nicht auf, weil der Fall im SQL-Test schon am Ziel scheiterte. Der Test prüft jetzt jede Richtung einzeln.
+- **Spalten erst nach dem Messen.** Die Lens kennt ihre Breite erst nach dem ersten Messen und zeigt bis dahin Tabs, wie die Dev-Lens. Der Browser-Test prüfte die Spalten auf dem Desktop sofort nach dem Öffnen. Im Lauf zum Commit mit der Freigabe (51137613414) war er einmal schneller als das Messen und scheiterte in Schritt 5; in den beiden Läufen davor nicht. Er wartet jetzt bis zu fünf Sekunden auf die Spalten; der eingebaute Fehler „Tabs auf dem Desktop“ fällt weiterhin auf, lokal erneut geprüft.
+- **Nachbildung der API.** Sie setzte bei einer geänderten Nutzlast die Version nicht neu, anders als `JdbcRowStore`; das ist angeglichen. Die App schickt die Version beim Ändern nicht mehr selbst mit, wie die übrigen Lenses.
+
+### Bestehende Tests, die angepasst wurden
+
+Keine Prüfung wurde entfernt oder abgeschwächt.
+
+- `db/tests/v1_sync.sql` erwartet zwölf statt elf Tabellen mit Feldstempeln: dazu `note_links` aus V4.
+- `packages/sync/test/migration.ts` brach bei `ALTER TABLE … ADD COLUMN` ab, damit keine Spalte übersehen wird. V4 ergänzt so `notes.tags`; das Skript liest solche Spalten jetzt ein. Eine andere Änderung mit `ALTER TABLE` als neue oder gelöschte Bedingungen bricht weiter ab.
+- `AccountData.fillEveryTable` füllt auch `note_links`, weil der Test der Kontolöschung in jeder Tabelle eines Kontos Zeilen verlangt.
+- `e2e/android/quest-erfassen-und-abhaken.yaml` hat nach der Sprach-Lens einen Abschnitt für die Wissens-Lens; die Schritte davor sind unverändert. `e2e/android/run.sh` prüft zusätzlich Quelle, Erkenntnis, Verknüpfung und Ereignis in PostgreSQL.
+
+### Aussagekraft
+
+Die Fehler wurden lokal eingebaut, die der App jeweils gegen einen eigenen Bau des Browser-Tests, die der Migration gegen eine eigene Datenbank; danach wurde der Code wiederhergestellt.
+
+Alle sieben Fehler in der App hat der Browser-Test erkannt:
+
+| Eingebauter Fehler | Ergebnis |
+| --- | --- |
+| Erkenntnis ohne Ereignis | Erkannt in Schritt 7: Beim Server fehlten die Ereignisse |
+| Verknüpfung zweier Erkenntnisse nur auf einer Seite sichtbar | Erkannt in Schritt 8 |
+| Eine Quelle mit Erkenntnissen lässt sich entfernen | Erkannt in Schritt 9 |
+| Zeitleiste in der Reihenfolge des Anlegens | Erkannt in Schritt 4: 1933 stand vor 1919 |
+| Tabs auch auf dem Desktop | Erkannt in Schritt 5 |
+| „liest du gerade“ an der ersten statt an der zuletzt geänderten Quelle | Erkannt in Schritt 3 |
+| Beim Ändern verschwinden alle Verknüpfungen und kommen neu angelegt zurück | Erkannt in Schritt 9: Beim Server standen doppelt so viele Löschvermerke |
+
+Alle zehn Fehler in der Migration hat `v4_knowledge.sql` erkannt, zwei davon zusätzlich `v1_sync.sql`: Teilfrage ohne Kaskade, Erkenntnis ohne Kaskade, Verknüpfung ohne Ziel, auf sich selbst, ohne Löschvermerk, gelöschte Verknüpfung kommt zurück, Tags als Objekt und je ein Fremdschlüssel ohne Konto für Erkenntnis, Ziel-Erkenntnis und Teilfrage.
+
+### Offene Punkte
+
+- Fortschritt, Titel und Seitenzahl einer Quelle stehen zusammen in ihrer Nutzlast. Ändern zwei Geräte ohne Netz dieselbe Quelle, gewinnt die spätere Änderung als Ganzes, auch wenn das andere Gerät weiter gelesen hatte (ADR 0025, Folgen).
+- Aus Teil 1 unverändert: Die tägliche Sprach-Quest bleibt an Tagen ohne fällige und neue Karten offen; ob sie dann ohne XP auf den nächsten Tag springen soll, ist eine fachliche Frage. Die Pausenuhr der Fitness-Lens kann für ein Bild eine zu große Restzeit zeigen. Eintippen ist auf Android nicht geprüft.
+- **Ein wackliger Lauf auf Android.** Beim Commit, der ADR 0024 als E21 freigab, scheiterte der Emulator-Job einmal (Lauf 51001971035) an einer Prüfung aus Schritt 5: „2 von 3 Sätzen“ war nicht zu sehen. Der Commit änderte nur Dokumente; derselbe Job lief im zweiten Versuch grün, ebenso alle Läufe davor und danach. Geändert habe ich nichts.
+- **Ein zweiter wackliger Lauf auf Android.** Im ersten Versuch für Pull Request #9 (Lauf 51120530173) blieb die App nach dem Tipp auf „Zurück“ in den Details der Sprach-Quest; der Ablauf fand danach die Zeile in der Liste nicht. Die Schritte dort sind seit Teil 1 unverändert und liefen in allen Läufen davor grün; der zweite Versuch war grün, samt dem neuen Abschnitt der Wissens-Lens. Zwei solche Fälle an verschiedenen Stellen sprechen für ein Zeitproblem des langsamen Emulators: Ein Tipp oder eine Anzeige kommt gelegentlich zu spät an. Geändert habe ich nichts. Wiederholt es sich, sollte der Ablauf nach jedem Wechsel des Screens warten, bis der neue Screen steht, bevor er weitertippt.
+
+### Bewusste Grenzen von Teil 2
+
+- Die Phasen Sammeln, Lesen und Synthese, XP für Teilfragen und fertige Quellen, markierte Stellen einer Primärquelle als eigenes Feld und ein Graph aller Verknüpfungen fehlen (ADR 0025).
+- Eine Serifenschrift des Systems statt Shippori Mincho.
+- Drei Spalten gibt es nicht: Der Detailbereich ist höchstens 720 Pixel breit.
+- Lückentext, Hörverständnis, Multiple Choice, Zuordnen und der Import aus CSV kommen mit Teil 3.
 - iOS wird weiterhin nicht gebaut.
 - Die lokalen Browser-Tests laufen gegen die Nachbildung der API, die in der CI gegen die echte.

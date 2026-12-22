@@ -278,6 +278,52 @@ class PostgresUploadTest {
     }
 
     @Test
+    void speichertErkenntnisseMitTagsUndVerknuepfungenUndLoeschtVerknuepfungenMit() throws SQLException {
+        // Wissens-Lens (V4, ADR 0025): Eine Erkenntnis stützt eine Teilfrage; Verknüpfungen sind eigene Zeilen.
+        UUID quest = newId();
+        UUID subquestion = newId();
+        UUID note = newId();
+        UUID link = newId();
+        UUID dangling = newId();
+        Map<String, Object> research = quest("Weimar");
+        research.put("lens", "knowledge");
+        research.put("payload", Map.of("v", 1, "researchQuestion", "Warum scheiterte Weimar?"));
+        upload(put("quests", quest, research, stamp(-HOUR, 0, PHONE)));
+        Map<String, Object> item = new HashMap<>();
+        item.put("user_id", user.toString());
+        item.put("quest_id", quest.toString());
+        item.put("kind", "subquestion");
+        item.put("payload", Map.of("v", 2, "text", "Welche Rolle spielte Artikel 48?"));
+        assertEquals(UploadStatus.APPLIED, upload(put("quest_items", subquestion, item, stamp(-HOUR, 1, PHONE))).status());
+        Map<String, Object> insight = new HashMap<>();
+        insight.put("user_id", user.toString());
+        insight.put("quest_id", quest.toString());
+        insight.put("body", "Artikel 48 erlaubte Notverordnungen.");
+        insight.put("tags", List.of("Verfassung"));
+        assertEquals(UploadStatus.APPLIED, upload(put("notes", note, insight, stamp(-HOUR, 2, PHONE))).status());
+        assertEquals("[\"Verfassung\"]", text("SELECT tags::text FROM notes WHERE id = ?", note));
+
+        Map<String, Object> supports = new HashMap<>();
+        supports.put("user_id", user.toString());
+        supports.put("note_id", note.toString());
+        supports.put("target_item_id", subquestion.toString());
+        assertEquals(UploadStatus.APPLIED, upload(put("note_links", link, supports, stamp(-HOUR, 3, PHONE))).status());
+        Map<String, Object> nowhere = new HashMap<>();
+        nowhere.put("user_id", user.toString());
+        nowhere.put("note_id", note.toString());
+        nowhere.put("target_note_id", newId().toString());
+        UploadResult rejected = upload(put("note_links", dangling, nowhere, stamp(-HOUR, 4, PHONE)));
+        assertEquals(UploadStatus.REJECTED, rejected.status());
+        assertEquals("Verweis auf eine Zeile, die es nicht gibt: note_links_target_note_id_user_id_fkey", rejected.reason());
+
+        assertEquals(UploadStatus.APPLIED, upload(new UploadOperation(OpType.DELETE, "notes", note, Map.of())).status());
+        assertEquals(0, count("SELECT count(*) FROM note_links WHERE id = ?", link));
+        assertEquals(1, count("SELECT count(*) FROM tombstones WHERE table_name = 'note_links' AND row_id = ?", link),
+                "Die mitgelöschte Verknüpfung hinterlässt einen Löschvermerk");
+        assertEquals(1, count("SELECT count(*) FROM quest_items WHERE id = ?", subquestion), "Die Teilfrage bleibt");
+    }
+
+    @Test
     void kenntNurTabellenUndSpaltenDesSchemas() throws SQLException {
         SchemaCatalog catalog = SchemaCatalog.load(connection);
         assertTrue(catalog.hasTable("quests"));

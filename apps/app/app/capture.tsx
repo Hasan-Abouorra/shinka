@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { captureQuest, LENSES, questDraft, type CaptureResult, type LensId, type QuestDraft } from '@shinka/lenses';
+import { captureQuest, LENSES, questDraft, SOURCE_TYPE_LABELS, type CaptureResult, type LensId, type QuestDraft, type SourceType } from '@shinka/lenses';
 import { useAccount } from '../src/account/account';
 import { todayIn, useProfile } from '../src/account/profile';
 import { messageOf } from '../src/account/text';
@@ -341,6 +341,14 @@ function tokensOf(result: CaptureResult, draft: QuestDraft, today: string, langu
   if (exercise !== undefined) {
     const weight = exercise.weightKg === null ? '' : ` mit ${number(exercise.weightKg)} kg`;
     tokens.push(['Sätze', `${exercise.sets} × ${exercise.reps}${weight}, ${exercise.name}`]);
+  }
+  // Die Quelle, die mit einer Wissens-Quest entsteht (ADR 0025).
+  const source = draft.items.find((item) => item.kind === 'source')?.payload as
+    | { title: string; sourceType: SourceType; pagesTotal?: number }
+    | undefined;
+  if (source !== undefined) {
+    const pages = source.pagesTotal === undefined ? '' : `, ${source.pagesTotal} Seiten`;
+    tokens.push(['Quelle', `${SOURCE_TYPE_LABELS[source.sourceType]} „${source.title}“${pages}`]);
   }
   return tokens;
 }
