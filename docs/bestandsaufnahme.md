@@ -993,7 +993,7 @@ Alle zehn Fehler in der Migration hat `v4_knowledge.sql` erkannt, zwei davon zus
 
 ## 26. Roadmap-Schritt 6, Teil 3: Übungsformen und Import aus CSV
 
-Begonnen am 22. Dezember 2026. Hasan hat vier Fragen entschieden: Die Übungsform wählt man oben in der Lens, und eine Karte, zu der die Form nicht passt, kommt als Karteikarte. Eine Karte, die man per Multiple Choice oder Zuordnen wiedererkennt, ist für heute erledigt und bringt 1 LNG; ihr Plan bleibt. Die Lücke im Lückentext findet die App selbst, eckige Klammern legen sie fest. Der Import liest Spalten wie der Export und überspringt Wörter, die es schon gibt. Die Entscheidungen stehen mit den übrigen Festlegungen in ADR 0026. Pull Request #10 bringt Teil 3; die Läufe der CI stehen noch aus.
+Begonnen am 22. Dezember 2026. Hasan hat vier Fragen entschieden: Die Übungsform wählt man oben in der Lens, und eine Karte, zu der die Form nicht passt, kommt als Karteikarte. Eine Karte, die man per Multiple Choice oder Zuordnen wiedererkennt, ist für heute erledigt und bringt 1 LNG; ihr Plan bleibt. Die Lücke im Lückentext findet die App selbst, eckige Klammern legen sie fest. Der Import liest Spalten wie der Export und überspringt Wörter, die es schon gibt. Die Entscheidungen stehen mit den übrigen Festlegungen in ADR 0026. Pull Request #10 bringt Teil 3. Im ersten Lauf der CI (51175812395) waren fünf von sechs Jobs grün; der Emulator-Job scheiterte nach dem neuen Abschnitt an einer Stelle, an der er schon einmal gescheitert war. Den daraufhin angepassten Ablauf hat die CI noch nicht ausgeführt: Seit dem 22. Dezember 2026, 23:06 Uhr, startet GitHub keine Jobs mehr, mit der Meldung „The job was not started because recent account payments have failed or your spending limit needs to be increased“.
 
 ### Umgesetzt
 
@@ -1008,18 +1008,27 @@ Begonnen am 22. Dezember 2026. Hasan hat vier Fragen entschieden: Die Übungsfor
 
 | Prüfung | Lokal | GitHub-CI |
 | --- | --- | --- |
-| `pnpm verify`: 48 Testdateien mit 856 Tests, darunter 97 für die App, 341 für die Lenses, 49 für `@shinka/srs`, 82 für den Kern und 229 für die Verträge; 33 Vertragsdateien; OpenAPI gültig mit der bekannten Warnung; 14 Architekturregeln, 18 Proben | Grün | Steht aus |
-| Datenbank: V1 bis V4 unverändert in eine leere Datenbank, dann die sechs SQL-Prüfungen | Grün gegen PostgreSQL 16 | Steht aus |
-| Backend: Domäne, darunter der neue Fall für den Schlüssel des Wiedererkennens | 94 Testfälle grün mit JUnit 5.9 aus den Paketen des Systems, ohne Maven | Steht aus |
-| Backend: Datenbankzugriff | 33 Testfälle grün, ebenfalls ohne Maven, gegen PostgreSQL 16 | Steht aus |
-| Backend: Spring-Anwendung | Nicht ausgeführt: Hier gibt es kein Maven; gegen nachgebaute Schnittstellen übersetzt sie nicht | Steht aus |
-| Übungsformen und Import, 10 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Steht aus |
-| Die neun Browser-Tests aus den Schritten 3 bis 6, Teil 2 | Grün gegen die Nachbildung der API, darunter `e2e/language.mjs` unverändert | Steht aus |
-| Android-Bau und Emulator mit Hören | Nicht ausgeführt: Hier gibt es kein Android SDK | Steht aus |
-| CI-Workflow und Skripte | actionlint und shellcheck ohne Befund | Steht aus |
+| `pnpm verify`: 48 Testdateien mit 856 Tests, darunter 97 für die App, 341 für die Lenses, 49 für `@shinka/srs`, 82 für den Kern und 229 für die Verträge; 33 Vertragsdateien; OpenAPI gültig mit der bekannten Warnung; 14 Architekturregeln, 18 Proben | Grün | Grün, 856 Tests |
+| Datenbank: V1 bis V4 unverändert in eine leere Datenbank, dann die sechs SQL-Prüfungen | Grün gegen PostgreSQL 16 | Grün gegen PostgreSQL 17 |
+| Backend: Domäne, darunter der neue Fall für den Schlüssel des Wiedererkennens | 94 Testfälle grün mit JUnit 5.9 aus den Paketen des Systems, ohne Maven | Grün, 94 Testfälle |
+| Backend: Datenbankzugriff | 33 Testfälle grün, ebenfalls ohne Maven, gegen PostgreSQL 16 | Grün, 33 Testfälle |
+| Backend: Spring-Anwendung | Nicht ausgeführt: Hier gibt es kein Maven; gegen nachgebaute Schnittstellen übersetzt sie nicht | Grün, 232 Testfälle, keiner übersprungen. Die 7 neuen sind die Fälle der Schema-Parität für `event.language.card_recognized.v1` |
+| Übungsformen und Import, 10 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Grün gegen die echte API |
+| Die neun Browser-Tests aus den Schritten 3 bis 6, Teil 2 | Grün gegen die Nachbildung der API, darunter `e2e/language.mjs` unverändert | Grün gegen die echte API; der Browser-Job brauchte gut 12 Minuten |
+| Android-Bau | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün: APK 44 MB mit SQLCipher |
+| Emulator mit Hören | Nicht ausgeführt | Rot im ersten Lauf, siehe unten; der angepasste Ablauf ist noch nicht gelaufen |
+| CI-Workflow und Skripte | actionlint und shellcheck ohne Befund | Der neue Browser-Test lief als eigener Schritt |
 | iOS | Nicht gebaut | Nicht gebaut |
 
-Die Nachbildung der API prüft Nutzlasten nicht gegen die Schemas und kennt keine Schlüssel-Vorlagen. Ob die echte API das neue Ereignis samt Schlüssel annimmt, zeigt erst die CI.
+Die Nachbildung der API prüft Nutzlasten nicht gegen die Schemas und kennt keine Schlüssel-Vorlagen. In der CI nahm die echte API das neue Ereignis samt Schlüssel an: Im Browser-Test lagen beim Server vier Ereignisse mit den erwarteten Schlüsseln, und das andere Gerät zeigte 18 XP.
+
+### Der Emulator-Job im ersten Lauf
+
+Der Ablauf bestand alles bis einschließlich des neuen Abschnitts: Leiste, „Anhören“ statt des Worts, „comer“ getippt, „Nicht ganz · zählt als Nochmal“ und „2 Bewertungen heute · +4 XP Languages“. Danach tippte er auf „Zurück“, doch die App blieb in den Details der Sprach-Quest; der nächste Schritt wischte in den Details nach unten und fand die Zeile der Liste nicht. Die Prüfungen von `run.sh` in PostgreSQL liefen deshalb nicht, auch nicht die neue für die Bewertung per Hören.
+
+Genau so scheiterte schon der erste Versuch für Pull Request #9 (Abschnitt 25), damals ohne den neuen Abschnitt. In den übrigen Abschnitten wartet der Ablauf nach „Zurück“, bis die Liste etwas zeigt; nur hier wischt er sofort weiter. Vermutlich brach dieses Wischen den Tipp ab, weil die App ihn noch nicht verarbeitet hatte; die Sprach-Lens rechnet nach jeder Bewertung den Plan aller Karten neu. Belegen kann ich das nicht: Die Bildschirmfotos von Maestro liegen in den Artefakten der CI, und deren Speicher ist aus der Arbeitsumgebung nicht erreichbar.
+
+Der Ablauf wartet jetzt vor dem Tipp, bis nichts mehr scrollt, und danach, bis die Details geschlossen sind, bevor er weiter wischt (Commit 80cb1d7). Bleibt die App wieder in den Details, meldet er das an dieser Stelle. Ob das reicht, zeigt erst der nächste Lauf.
 
 ### Lücken, die dabei gefunden und geschlossen wurden
 
@@ -1032,7 +1041,7 @@ Die Nachbildung der API prüft Nutzlasten nicht gegen die Schemas und kennt kein
 Keine Prüfung wurde entfernt oder abgeschwächt.
 
 - `packages/core/test/xp.test.ts` zählt das neue Ereignis mit; die erwarteten LNG steigen um 1.
-- `e2e/android/quest-erfassen-und-abhaken.yaml` hat nach der bewerteten Karte einen Abschnitt für Hören mit einer falschen Antwort; die Schritte davor und danach sind unverändert, auch die Zeile „1 fällig · 0 neu“ in der Liste, weil „Nochmal“ die Karte heute fällig hält. `e2e/android/run.sh` erwartet zusätzlich die Bewertung per Hören samt Ereignis.
+- `e2e/android/quest-erfassen-und-abhaken.yaml` hat nach der bewerteten Karte einen Abschnitt für Hören mit einer falschen Antwort; die Zeile „1 fällig · 0 neu“ in der Liste bleibt, weil „Nochmal“ die Karte heute fällig hält. Beim Tipp auf „Zurück“ aus der Sprach-Lens wartet der Ablauf jetzt vorher und nachher (siehe oben); sonst sind die Schritte unverändert. `e2e/android/run.sh` erwartet zusätzlich die Bewertung per Hören samt Ereignis.
 - `.github/workflows/ci.yml` führt `e2e/language-exercises.mjs` nach dem Test der Wissens-Lens aus und nimmt sein Protokoll in die Hinweise bei Fehlern auf.
 - `e2e/language.mjs` ist unverändert: Die Kennung `language-typing` trägt jetzt „Eintippen“ in der Leiste.
 
@@ -1060,7 +1069,8 @@ Vitest erkannte sieben weitere eingebaute Fehler: eine wiedererkannte Karte blei
 - **Import auf dem Telefon nicht geprüft.** Die Dateiauswahl von Android und iOS lässt sich im Emulator-Ablauf nicht sicher bedienen; den Import prüfen Vitest und der Browser-Test. Dass `expo-document-picker` und `expo-speech` im Android-Bau stecken, zeigt der Emulator-Ablauf nur indirekt: Ohne sie ließe sich die Sprach-Lens nicht öffnen.
 - **Ob die Stimme hörbar spricht, prüft kein Test.** Der Browser-Test fängt ab, was vorgelesen würde, samt Sprache; im Emulator gibt es keine Prüfung des Tons.
 - Eine getippte Antwort ist auf Android jetzt über Hören geprüft; „Eintippen“ selbst nutzt dasselbe Feld, ist dort aber weiterhin nicht eigens geprüft.
-- Aus den Teilen 1 und 2 unverändert: Die tägliche Sprach-Quest bleibt an Tagen ohne fällige und neue Karten offen. Ändern zwei Geräte ohne Netz dieselbe Quelle, gewinnt die spätere Änderung als Ganzes. Die Pausenuhr der Fitness-Lens kann für ein Bild eine zu große Restzeit zeigen. Der Emulator-Job war zweimal wacklig (Abschnitt 25).
+- **Kein grüner Lauf des Emulator-Jobs für Teil 3.** Der angepasste Ablauf und die neue Prüfung in PostgreSQL sind auf Android noch nicht gelaufen. GitHub startet keine Jobs, bis Zahlung oder Ausgabenlimit für Actions im Konto geklärt sind; das kann nur Hasan unter „Billing & plans“.
+- Aus den Teilen 1 und 2 unverändert: Die tägliche Sprach-Quest bleibt an Tagen ohne fällige und neue Karten offen. Ändern zwei Geräte ohne Netz dieselbe Quelle, gewinnt die spätere Änderung als Ganzes. Die Pausenuhr der Fitness-Lens kann für ein Bild eine zu große Restzeit zeigen. Der wacklige Lauf in Schritt 5 (Abschnitt 25) kam nicht wieder.
 
 ### Bewusste Grenzen von Teil 3
 
