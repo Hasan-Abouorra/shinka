@@ -828,7 +828,7 @@ Alle fünf hat der Test erkannt:
 
 ## 24. Roadmap-Schritt 6, Teil 1: Sprach-Lens mit frei angelegten Sprachen und FSRS
 
-Begonnen am 22. Dezember 2026. Hasan hat vier Fragen entschieden: Schritt 6 in drei Teilen, die Sprache zuerst; eine neue Sprache über ein Formular, zu dem die Schnellerfassung führt; die tägliche Quest hakt sich selbst ab, sobald das Tagespensum geschafft ist, danach ist eine Bonusrunde möglich; ein Stapel je Sprache, Themen als Tags. Sie stehen mit den übrigen Festlegungen in ADR 0024. Pull Request #8 bringt Teil 1; am 22. Dezember 2026 waren im dritten Lauf alle sechs CI-Jobs grün.
+Begonnen am 22. Dezember 2026. Hasan hat vier Fragen entschieden: Schritt 6 in drei Teilen, die Sprache zuerst; eine neue Sprache über ein Formular, zu dem die Schnellerfassung führt; die tägliche Quest hakt sich selbst ab, sobald das Tagespensum geschafft ist, danach ist eine Bonusrunde möglich; ein Stapel je Sprache, Themen als Tags. Sie stehen mit den übrigen Festlegungen in ADR 0024, das Hasan am 22. Dezember 2026 als E21 freigegeben hat. Pull Request #8 bringt Teil 1; am 22. Dezember 2026 waren im dritten Lauf alle sechs CI-Jobs grün.
 
 ### Umgesetzt
 

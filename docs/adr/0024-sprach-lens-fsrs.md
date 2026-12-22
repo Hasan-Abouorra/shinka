@@ -1,6 +1,6 @@
 # 0024 Schritt 6, Teil 1: Sprach-Lens mit frei angelegten Sprachen und FSRS
 
-- Status: festgelegt am 22. Dezember 2026 für Roadmap-Schritt 6, Teil 1, umgesetzt in Pull Request #8. Die Punkte 1 bis 4 hat Hasan am 22. Dezember 2026 entschieden; die übrigen folgen dem Konzept, dem Prototyp, E8 (ADR 0008), E14 (ADR 0017) und E17 bis E20. Punkt 14 ergänzt E19 (ADR 0022, Punkt 15) und E20 (ADR 0023, Punkt 12) für Sprach-Quests; sonst ändert keine Entscheidung hier eine freigegebene.
+- Status: festgelegt am 22. Dezember 2026 für Roadmap-Schritt 6, Teil 1, umgesetzt in Pull Request #8. Die Punkte 1 bis 4 hat Hasan am 22. Dezember 2026 entschieden; die übrigen folgen dem Konzept, dem Prototyp, E8 (ADR 0008), E14 (ADR 0017) und E17 bis E20. Punkt 14 ergänzt E19 (ADR 0022, Punkt 15) und E20 (ADR 0023, Punkt 12) für Sprach-Quests; sonst ändert keine Entscheidung hier eine freigegebene. Am 22. Dezember 2026 hat Hasan dieses ADR als E21 freigegeben.
 - Grundlage: Konzept, Abschnitte „Sprachlernmodul“ (Sprache anlegen, Einträge und Karten, Übungsformen, Wiederholung nach FSRS, Tagesziele, Schriften und Schreibrichtung), Lens-Tabelle (Sprache), Gamification und Datenmodell; Prototyp mit der Lens „Sprache“; E8 (ADR 0008), E5 (ADR 0005), E6 (ADR 0006), E13 (ADR 0015), E14 (ADR 0017), E17 bis E20 (ADR 0020 bis 0023)
 
 ## Kontext

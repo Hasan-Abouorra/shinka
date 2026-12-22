@@ -17,7 +17,7 @@ Schritt 4 der Roadmap heißt „Quest-Liste, Board und Schnellerfassung mit Type
 2. **Zwei Teile.**
    - Teil 1: Quest-Liste, Schnellerfassung mit Typerkennung, Details und Abhaken mit XP.
    - Teil 2: Board und Desktop-Ansicht mit Liste und Details nebeneinander, dazu die Befehlspalette über Strg+K bzw. ⌘K.
-3. **Sprache als „Allgemein“.** Eine Sprach-Quest braucht eine angelegte Sprache (`languageId`, ADR 0008); Sprachen kommen mit Roadmap-Schritt 6. Bis dahin legt die App eine erkannte oder gewählte Sprach-Quest als allgemeine an. Die Schnellerfassung zeigt dazu einen Hinweis.
+3. **Sprache als „Allgemein“.** Eine Sprach-Quest braucht eine angelegte Sprache (`languageId`, ADR 0008); Sprachen kommen mit Roadmap-Schritt 6. Bis dahin legt die App eine erkannte oder gewählte Sprach-Quest als allgemeine an. Die Schnellerfassung zeigt dazu einen Hinweis. Seit E21 (ADR 0024, Punkt 9) gilt das nur noch, wenn keine angelegte Sprache passt; die Schnellerfassung bietet dann das Formular „Sprache anlegen“ an.
 4. **Aufwand für XP aus der geplanten Dauer.** Fitness nimmt `plannedDurationMinutes`, Rituale nehmen `plannedMinutes`. Ohne Angabe ist der Aufwand 0, und die Quest bringt nur die Basis. Die XP-Regel selbst bleibt, wie sie ist.
 
 ### Navigation und Konto

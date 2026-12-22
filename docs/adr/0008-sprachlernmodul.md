@@ -27,4 +27,4 @@
 ## Stand
 
 - Konfliktregeln für die Sprachtabellen stehen im Kern, das Schema der Sprach-Lens und ihres Ereignisses in `packages/lenses/src/lenses/language`.
-- Die Tabellen `languages`, `vocab_templates`, `vocab_entries`, `cards` und `review_logs` kommen mit eigener Migration, wenn das Modul gebaut wird (Roadmap-Schritt 6).
+- Die Tabellen `languages`, `vocab_templates`, `vocab_entries`, `cards` und `review_logs` kommen mit eigener Migration, wenn das Modul gebaut wird (Roadmap-Schritt 6). Umgesetzt mit E21 (ADR 0024) als Migration V3.
