@@ -828,7 +828,7 @@ Alle fünf hat der Test erkannt:
 
 ## 24. Roadmap-Schritt 6, Teil 1: Sprach-Lens mit frei angelegten Sprachen und FSRS
 
-Begonnen am 22. Dezember 2026. Hasan hat vier Fragen entschieden: Schritt 6 in drei Teilen, die Sprache zuerst; eine neue Sprache über ein Formular, zu dem die Schnellerfassung führt; die tägliche Quest hakt sich selbst ab, sobald das Tagespensum geschafft ist, danach ist eine Bonusrunde möglich; ein Stapel je Sprache, Themen als Tags. Sie stehen mit den übrigen Festlegungen in ADR 0024. Pull Request #8 bringt Teil 1.
+Begonnen am 22. Dezember 2026. Hasan hat vier Fragen entschieden: Schritt 6 in drei Teilen, die Sprache zuerst; eine neue Sprache über ein Formular, zu dem die Schnellerfassung führt; die tägliche Quest hakt sich selbst ab, sobald das Tagespensum geschafft ist, danach ist eine Bonusrunde möglich; ein Stapel je Sprache, Themen als Tags. Sie stehen mit den übrigen Festlegungen in ADR 0024. Pull Request #8 bringt Teil 1; am 22. Dezember 2026 waren im dritten Lauf alle sechs CI-Jobs grün.
 
 ### Umgesetzt
 
@@ -844,22 +844,24 @@ Begonnen am 22. Dezember 2026. Hasan hat vier Fragen entschieden: Schritt 6 in d
 
 | Prüfung | Lokal | GitHub-CI |
 | --- | --- | --- |
-| `pnpm verify`: 43 Testdateien mit 759 Tests, darunter 73 für die App, 319 für die Lenses, 36 für `@shinka/srs`, 53 für `@shinka/sync` und 192 für die Verträge; 29 Vertragsdateien; OpenAPI gültig mit der bekannten Warnung; 14 Architekturregeln, 18 Proben | Grün | Ausstehend |
-| Datenbank: V1 bis V3 in eine leere Datenbank, dann die fünf SQL-Prüfungen | Grün gegen PostgreSQL 16 | Ausstehend |
-| Backend: Domäne mit den neuen Fällen für Vorlagen, Einträge und Bewertungen | 93 Testfälle grün mit einem Ersatz für JUnit, ohne Maven | Ausstehend |
-| Backend: Datenbankzugriff und Spring-Anwendung, darunter der CSV-Export gegen PostgreSQL und die API von Upload bis CSV | Nicht ausgeführt: Hier gibt es kein Maven. Der Datenbankzugriff wurde nur übersetzt; die beiden SQL-Abfragen des Exports liefen von Hand gegen PostgreSQL 16 und in der Nachbildung der API im Browser-Test | Ausstehend |
-| Sprach-Lens, 11 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API, die dafür den JSON- und den CSV-Export nachbildet | Ausstehend |
-| Die sieben Browser-Tests aus den Schritten 3 bis 5 | Grün gegen die Nachbildung der API | Ausstehend |
-| Android-Bau und Emulator mit der Sprach-Lens | Nicht ausgeführt: Hier gibt es kein Android SDK | Ausstehend |
+| `pnpm verify`: 43 Testdateien mit 759 Tests, darunter 73 für die App, 319 für die Lenses, 36 für `@shinka/srs`, 53 für `@shinka/sync` und 192 für die Verträge; 29 Vertragsdateien; OpenAPI gültig mit der bekannten Warnung; 14 Architekturregeln, 18 Proben | Grün | Grün, 759 Tests |
+| Datenbank: V1 bis V3 in eine leere Datenbank, dann die fünf SQL-Prüfungen | Grün gegen PostgreSQL 16 | Grün gegen PostgreSQL 17 |
+| Backend: Domäne mit den neuen Fällen für Vorlagen, Einträge und Bewertungen | 93 Testfälle grün mit einem Ersatz für JUnit, ohne Maven | Grün, 93 Testfälle |
+| Backend: Datenbankzugriff und Spring-Anwendung, darunter der CSV-Export gegen PostgreSQL und die API von Upload bis CSV | Nicht ausgeführt: Hier gibt es kein Maven. Der Datenbankzugriff wurde nur übersetzt; die beiden SQL-Abfragen des Exports liefen von Hand gegen PostgreSQL 16 und in der Nachbildung der API im Browser-Test | Grün im zweiten Lauf: Datenbankzugriff 32, Spring-Anwendung 199 Testfälle, keiner übersprungen. Der erste Lauf fand die Lücke bei den bestehenden Tests unten |
+| Sprach-Lens, 11 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API, die dafür den JSON- und den CSV-Export nachbildet | Grün gegen die echte API, auch der CSV-Export |
+| Die sieben Browser-Tests aus den Schritten 3 bis 5 | Grün gegen die Nachbildung der API | Grün gegen die echte API |
+| Android-Bau und Emulator mit der Sprach-Lens | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün im dritten Lauf: APK 44 MB mit SQLCipher; Sprache aus der Schnellerfassung, ein Eintrag und eine bewertete Karte; Sprache, tägliche Quest, Karten, Bewertung und Ereignis in PostgreSQL; die bisherigen Prüfungen ebenfalls grün. Der zweite Lauf fand die Lücke mit der Tastatur unten |
+| CI-Workflow und Skripte | actionlint und shellcheck ohne Befund | Alle sechs Jobs grün im dritten Lauf; der Browser-Job brauchte gut 10 Minuten |
 | iOS | Nicht gebaut | Nicht gebaut |
 
-Die Nachbildung der API prüft Nutzlasten nicht gegen die Schemas, und ihren CSV-Export habe ich der Java-Klasse nachgebaut. Ob die echte API Vorlagen, Einträge und Bewertungen annimmt und die CSV so liefert, zeigt erst die CI.
+Die Nachbildung der API prüft Nutzlasten nicht gegen die Schemas, und ihren CSV-Export habe ich der Java-Klasse nachgebaut. In der CI nahm die echte API Sprache, Vorlage, Einträge, Karten und Bewertungen an: Im Browser-Test kamen sie auf dem anderen Gerät an, die CSV stimmte Zeichen für Zeichen, und auf Android lagen Sprache, Quest, Karten und Bewertung in PostgreSQL.
 
 ### Lücken, die dabei gefunden und geschlossen wurden
 
 - **Zeitpunkte von PowerSync.** FSRS verlangt ISO 8601 mit „T“ und Zone. PowerSync liefert Zeitpunkte vom Server je nach Spalte mit Leerzeichen, sechs Nachkommastellen oder „+00“; das Board normalisierte sie deshalb schon. Die Sprach-Lens tut das jetzt auch, bevor sie plant, und übergeht unlesbare Bewertungen, statt abzustürzen. Gefunden bei der Durchsicht; Chrome liest die Formate auch ohne, deshalb prüft das ein Vitest-Fall.
 - **Lint der React-Regeln.** `Date.now()` beim Zeichnen und ein `setState` in einem Effekt fielen im ersten `pnpm verify` auf. Die Zeit liest die Lens jetzt erst beim Tippen; die lokale Liste neuer Bewertungen wird beim nächsten Speichern bereinigt.
 - **Bestätigung beim Hinzufügen.** „Gespeichert“ erschien nur bei geschlossenem Formular, obwohl es für den nächsten Eintrag offen bleibt. Gefunden beim Schreiben des Android-Ablaufs; die Bestätigung steht jetzt auch über dem offenen Formular.
+- **Tastatur nach dem Speichern.** Im zweiten CI-Lauf fand der Android-Ablauf die Bestätigung nicht: Nach dem Speichern sprang der Fokus ins erste Feld, auf dem Telefon ging die Tastatur wieder auf und verdeckte die Hälfte der Lens. Den Fokus setzt die Lens jetzt nur im Browser, wo man mit der Tastatur gleich weitertippt. Außerdem scrollt der Ablauf in der Liste zur täglichen Quest, die unter „Wiederkehrend“ unterhalb des Bildschirms stehen kann.
 - **CSV im Browser-Test.** `Response.text()` entfernt das Byte Order Mark; der Test liest die Datei deshalb als Bytes, sonst hätte er ein fehlendes BOM nicht bemerkt.
 
 ### Bestehende Tests, die angepasst wurden
@@ -869,7 +871,7 @@ Keine Prüfung wurde entfernt oder abgeschwächt.
 - `db/tests/v1_sync.sql` erwartet elf statt sieben Tabellen mit Feldstempeln: sieben aus V1, vier aus V3.
 - `packages/sync/test/migration.ts` liest alle Migrationen in der Reihenfolge ihrer Version statt nur V1. Es liest nur `CREATE TABLE` und bricht deshalb ab, sobald eine Migration `ALTER TABLE … ADD COLUMN` nutzt, statt eine Spalte zu übersehen.
 - `AccountData.fillEveryTable` füllt auch die neuen Tabellen, weil der Test der Kontolöschung in jeder Tabelle eines Kontos Zeilen verlangt.
-- `PostgresUploadTest.kenntNurTabellenUndSpaltenDesSchemas` erwartete „Sprachtabellen kommen mit einem späteren Schritt“, also keine Tabelle `languages`. Mit V3 gibt es sie; der Fall prüft jetzt, dass `languages` bekannt ist, dass `review_logs.reviewed_at` den Typ `timestamptz` hat und dass eine Tabelle, die es nicht gibt, unbekannt bleibt. Gefunden im ersten CI-Lauf.
+- `PostgresUploadTest.kenntNurTabellenUndSpaltenDesSchemas` erwartete „Sprachtabellen kommen mit einem späteren Schritt“, also keine Tabelle `languages`. Mit V3 gibt es sie; der Fall prüft jetzt, dass `languages` bekannt ist, dass `review_logs.reviewed_at` den Typ `timestamptz` hat und dass eine Tabelle, die es nicht gibt, unbekannt bleibt. Gefunden im ersten CI-Lauf; die übrigen 31 Fälle des Datenbankzugriffs waren darin schon grün, darunter der neue CSV-Export gegen PostgreSQL.
 - `e2e/quests.mjs` wartet bei „20 Kanji wiederholen“ auf den neuen Hinweis `capture-language-needed` statt auf `capture-pending-lens` und prüft zusätzlich seinen Text. Die Quest entsteht weiterhin als allgemeine.
 - `e2e/android/quest-erfassen-und-abhaken.yaml` hat nach der Dev-Lens einen Abschnitt für die Sprach-Lens; die Schritte davor sind unverändert. `e2e/android/run.sh` prüft zusätzlich Sprache, tägliche Quest, Karten, Bewertung und Ereignis in PostgreSQL.
 

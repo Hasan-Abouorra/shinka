@@ -70,7 +70,7 @@ Das Konzept beschreibt Sprachen als Daten: Jede Sprache legt der Nutzer selbst a
     - Nach dem Ziel ein Systemfenster „Tagesziel erreicht“ mit „Bonusrunde starten“.
     - „Fällig in den nächsten 7 Tagen“ als Balken.
     - Der Wortschatz mit Suche, Filter nach Tags und der Stufe je Eintrag: Neu, Im Lernen, Vertraut, Gefestigt ab 21 Tagen Stabilität; ein Eintrag hat die niedrigste Stufe seiner Karten. Antippen öffnet Bearbeiten und Löschen; Löschen fragt nach, die Bewertungen bleiben.
-    - „Eintrag hinzufügen“ mit den Feldern der Vorlage und Tags; das Formular bleibt für den nächsten Eintrag offen.
+    - „Eintrag hinzufügen“ mit den Feldern der Vorlage und Tags; das Formular bleibt für den nächsten Eintrag offen. Im Browser springt der Fokus dann ins erste Feld, auf dem Telefon nicht, damit die Tastatur die Bestätigung nicht verdeckt.
     - „Sprache bearbeiten“.
     - Auf dem Desktop dreht die Leertaste um, 1 bis 4 bewerten.
     - Liste und Board: Die Meta-Zeile einer Sprach-Quest zeigt „x fällig · y neu“, „Tagesziel erreicht“, „Heute nichts fällig“ oder „Noch keine Karten“, jede Minute neu berechnet. Das ergänzt E19, Punkt 15, und E20, Punkt 12.
