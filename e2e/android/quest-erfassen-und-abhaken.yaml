@@ -481,9 +481,13 @@ name: Quest erfassen und abhaken
     timeout: 15000
 - tapOn:
     id: detail-back
-- extendedWaitUntil:
-    visible: ".*Sprachen · täglich · 1 fällig · 0 neu.*"
-    timeout: 15000
+# Die tägliche Quest steht unter „Wiederkehrend“, unterhalb der Quests ohne Termin.
+- scrollUntilVisible:
+    element:
+      text: ".*Sprachen · täglich · 1 fällig · 0 neu.*"
+    direction: DOWN
+    centerElement: true
+    timeout: 20000
 - openLink: shinka://sync
 - extendedWaitUntil:
     visible:

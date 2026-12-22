@@ -1,6 +1,6 @@
 import { router, useIsFocused } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance, type TextStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance, type TextStyle } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import type { RecallMethod, ReviewRating } from '@shinka/core';
 import { entryProblem, type VocabTemplate } from '@shinka/lenses';
@@ -781,7 +781,11 @@ function EntryForm({
       if (keepOpen) {
         setValues(Object.fromEntries(template.fields.map((field) => [field.key, ''])));
         setProblem(null);
-        first.current?.focus();
+        // Im Browser geht es mit der Tastatur gleich im ersten Feld weiter. Auf dem Telefon öffnete das die
+        // Tastatur erneut und schöbe die Bestätigung aus dem Blick.
+        if (Platform.OS === 'web') {
+          first.current?.focus();
+        }
       }
     } catch (thrown) {
       setProblem(`Das ging nicht: ${messageOf(thrown)}`);
