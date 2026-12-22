@@ -945,6 +945,7 @@ Die Nachbildung der API prüft Nutzlasten nicht gegen die Schemas. In der CI nah
 - **Chips zu breit für die Spalte.** Auf dem Desktop ragten lange Chips über den Rand der Karte; gefunden auf einem Bildschirmfoto. Sie sind jetzt höchstens so breit wie ihre Zeile.
 - **Reihenfolge der Erkenntnisse.** Nach `created_at` sortiert, hätten zwei Geräte verschieden sortiert: Lokal steht dort die Zeit des Geräts im ISO-Format, nach dem Abgleich die des Servers in anderer Schreibweise. Die Lens sortiert nach der UUIDv7 der Notiz, die beim Anlegen entsteht.
 - **Prüfung über Kontogrenzen.** Ein eingebauter Fehler im Fremdschlüssel der Erkenntnis fiel zuerst nicht auf, weil der Fall im SQL-Test schon am Ziel scheiterte. Der Test prüft jetzt jede Richtung einzeln.
+- **Spalten erst nach dem Messen.** Die Lens kennt ihre Breite erst nach dem ersten Messen und zeigt bis dahin Tabs, wie die Dev-Lens. Der Browser-Test prüfte die Spalten auf dem Desktop sofort nach dem Öffnen. Im Lauf zum Commit mit der Freigabe (51137613414) war er einmal schneller als das Messen und scheiterte in Schritt 5; in den beiden Läufen davor nicht. Er wartet jetzt bis zu fünf Sekunden auf die Spalten; der eingebaute Fehler „Tabs auf dem Desktop“ fällt weiterhin auf, lokal erneut geprüft.
 - **Nachbildung der API.** Sie setzte bei einer geänderten Nutzlast die Version nicht neu, anders als `JdbcRowStore`; das ist angeglichen. Die App schickt die Version beim Ändern nicht mehr selbst mit, wie die übrigen Lenses.
 
 ### Bestehende Tests, die angepasst wurden

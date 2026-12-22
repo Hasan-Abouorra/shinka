@@ -225,9 +225,12 @@ const passed = await runScenario(
       await eventually('B zeigt die Zeile der Recherche', async () => /Wissen · 1 von 2 Teilfragen · 22 % gelesen/.test((await row(b, TASK).textContent({ timeout: 2_000 }).catch(() => '')) ?? ''));
       await open(b, TASK);
       await expectText(b, 'knowledge-question', exact(QUESTION), 'Forschungsfrage auf B');
-      if (await visible(b, 'knowledge-tab-insights')) {
-        throw new Error('Auf dem Desktop stehen die Bereiche in Spalten, nicht in Tabs');
-      }
+      // Die Lens kennt ihre Breite erst nach dem ersten Messen; bis dahin zeigt sie Tabs.
+      await eventually(
+        'Auf dem Desktop stehen die Bereiche in Spalten, nicht in Tabs',
+        async () => !(await visible(b, 'knowledge-tab-insights')) && (await visible(b, 'knowledge-sources')),
+        5_000,
+      );
       for (const box of ['knowledge-insights', 'knowledge-sources', 'knowledge-timeline']) {
         if (!(await visible(b, box))) {
           throw new Error(`Auf dem Desktop ist ${box} zugleich zu sehen`);
