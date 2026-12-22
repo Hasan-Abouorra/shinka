@@ -39,3 +39,6 @@ export const languageLens = {
 } as const satisfies LensModule;
 
 export * from './capture';
+export * from './vocab';
+export * from './templates';
+export * from './languages';

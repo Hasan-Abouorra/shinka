@@ -26,6 +26,8 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="capture" options={{ presentation: 'modal' }} />
           <Stack.Screen name="quest/[id]" />
+          <Stack.Screen name="languages/new" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="languages/[id]" />
           <Stack.Screen name="sign-in" />
           <Stack.Screen name="sync" />
         </Stack>

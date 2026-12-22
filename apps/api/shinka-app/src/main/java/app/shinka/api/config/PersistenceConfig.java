@@ -2,6 +2,7 @@ package app.shinka.api.config;
 
 import app.shinka.domain.account.AccountExportReader;
 import app.shinka.domain.account.AccountStore;
+import app.shinka.domain.account.VocabularyCsvReader;
 import app.shinka.domain.sync.AccountGate;
 import app.shinka.domain.sync.DeviceRegistry;
 import app.shinka.domain.sync.EventStore;
@@ -20,6 +21,7 @@ import app.shinka.persistence.JdbcRowStore;
 import app.shinka.persistence.JdbcStampCorrections;
 import app.shinka.persistence.JdbcTombstoneStore;
 import app.shinka.persistence.JdbcUploadErrorLog;
+import app.shinka.persistence.JdbcVocabularyCsv;
 import app.shinka.persistence.SavepointBoundary;
 import app.shinka.persistence.SchemaCatalog;
 import java.security.SecureRandom;
@@ -119,5 +121,10 @@ public class PersistenceConfig {
     @Bean
     AccountExportReader accountExportReader(ConnectionSource connections, SchemaCatalog catalog) {
         return new JdbcAccountExport(connections, catalog);
+    }
+
+    @Bean
+    VocabularyCsvReader vocabularyCsvReader(ConnectionSource connections) {
+        return new JdbcVocabularyCsv(connections);
     }
 }

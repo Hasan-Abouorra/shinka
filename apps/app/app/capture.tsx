@@ -5,6 +5,8 @@ import { captureQuest, LENSES, questDraft, type CaptureResult, type LensId, type
 import { useAccount } from '../src/account/account';
 import { todayIn, useProfile } from '../src/account/profile';
 import { messageOf } from '../src/account/text';
+import { languageIdFor, type Language } from '../src/languages/data';
+import { useLanguages } from '../src/languages/hooks';
 import { LENS_VIEWS, lensViewOf } from '../src/lens-views';
 import { createQuest } from '../src/quests/actions';
 import { learnCorrection } from '../src/quests/learn';
@@ -50,6 +52,7 @@ function close() {
 function Capture({ client }: { client: SyncClient }) {
   const profile = useProfile(client);
   const today = todayIn(profile.timeZone);
+  const languages = useLanguages(client);
   const [text, setText] = useState('');
   const [chosen, setChosen] = useState<LensId | null>(null);
   const [busy, setBusy] = useState(false);
@@ -64,7 +67,10 @@ function Capture({ client }: { client: SyncClient }) {
         : null,
     [hasText, text, today, profile.vocabulary, chosen],
   );
-  const draft = useMemo(() => (result === null ? null : questDraft(result)), [result]);
+  const draft = useMemo(
+    () => (result === null ? null : questDraft(result, result.title, { languageIdFor: (name) => languageIdFor(languages, name) })),
+    [result, languages],
+  );
 
   const create = async () => {
     if (result === null || draft === null || !draft.valid || busy) {
@@ -146,7 +152,7 @@ function Capture({ client }: { client: SyncClient }) {
         )}
 
         {result !== null && draft !== null && (
-          <Detection result={result} draft={draft} chosen={chosen} today={today} onChoose={setChosen} />
+          <Detection result={result} draft={draft} chosen={chosen} today={today} languages={languages} onChoose={setChosen} />
         )}
 
         {error !== null && (
@@ -177,12 +183,14 @@ function Detection({
   draft,
   chosen,
   today,
+  languages,
   onChoose,
 }: {
   result: CaptureResult;
   draft: QuestDraft;
   chosen: LensId | null;
   today: string;
+  languages: readonly Language[];
   onChoose: (lens: LensId) => void;
 }) {
   const view = LENS_VIEWS[result.lens];
@@ -199,7 +207,9 @@ function Detection({
     .filter((signal) => signal.lens === result.lens)
     .map((signal) => signal.signal)
     .slice(0, 4);
-  const tokens = tokensOf(result, draft, today);
+  const language = languages.find((candidate) => candidate.id === draft.payload.languageId);
+  const tokens = tokensOf(result, draft, today, language?.name ?? null);
+  const needed = draft.languageNeeded;
 
   return (
     <View style={styles.card} testID="capture-detection">
@@ -252,10 +262,18 @@ function Detection({
         })}
       </View>
 
-      {draft.pendingLens !== null && (
-        <Text style={styles.notice} testID="capture-pending-lens">
-          Die Lens {LENS_VIEWS[draft.pendingLens].label} kommt mit Roadmap-Schritt 6. Bis dahin legt die App diese Quest als allgemeine an.
-        </Text>
+      {needed !== null && (
+        <View style={styles.noticeBox} testID="capture-language-needed">
+          <Text style={styles.noticeText}>{languageNotice(needed.name, languages.length)}</Text>
+          <Pressable
+            role="button"
+            testID="capture-language-new"
+            style={styles.secondary}
+            onPress={() => router.replace({ pathname: '/languages/new', params: languageParams(needed) })}
+          >
+            <Text style={styles.secondaryText}>{needed.name === null ? 'Sprache anlegen' : `${needed.name} anlegen`}</Text>
+          </Pressable>
+        </View>
       )}
 
       <View style={styles.tokens}>
@@ -278,8 +296,31 @@ function number(value: number): string {
   return value.toLocaleString('de-DE', { maximumFractionDigits: 1 });
 }
 
-function tokensOf(result: CaptureResult, draft: QuestDraft, today: string): [string, string][] {
+/**
+ * Hinweis, wenn eine Sprach-Quest keine angelegte Sprache findet (ADR 0024): Das Formular legt sie samt
+ * täglicher Quest an; „Quest anlegen“ bleibt als allgemeine Quest möglich.
+ */
+function languageNotice(name: string | null, count: number): string {
+  if (name !== null) {
+    return `${name} ist noch nicht angelegt. Lege die Sprache an; ihre tägliche Quest entsteht dabei. Sonst wird dies eine allgemeine Quest.`;
+  }
+  return count === 0
+    ? 'Noch ist keine Sprache angelegt. Lege eine an; ihre tägliche Quest entsteht dabei. Sonst wird dies eine allgemeine Quest.'
+    : 'Welche Sprache? Nenne sie im Satz, etwa „Spanisch Vokabeln“, oder lege eine neue an.';
+}
+
+function languageParams(needed: NonNullable<QuestDraft['languageNeeded']>): Record<string, string> {
+  return {
+    ...(needed.name === null ? {} : { name: needed.name }),
+    ...(needed.cardsPerDay === null ? {} : { cards: String(needed.cardsPerDay) }),
+  };
+}
+
+function tokensOf(result: CaptureResult, draft: QuestDraft, today: string, languageName: string | null): [string, string][] {
   const tokens: [string, string][] = [];
+  if (languageName !== null) {
+    tokens.push(['Sprache', languageName]);
+  }
   if (result.due !== null) {
     tokens.push(['Termin', result.due.time === null ? dayLabel(result.due.day, today) : `${dayLabel(result.due.day, today)}, ${result.due.time}`]);
   }
@@ -482,14 +523,18 @@ const styles = StyleSheet.create({
     fontFamily: fonts.medium,
     fontSize: 12,
   },
-  notice: {
+  noticeBox: {
+    gap: 10,
+    padding: 10,
+    borderRadius: 12,
+    backgroundColor: tint(colors.lng, 0.12),
+    alignItems: 'flex-start',
+  },
+  noticeText: {
     color: colors.ink,
     fontFamily: fonts.regular,
     fontSize: 13,
     lineHeight: 19,
-    padding: 10,
-    borderRadius: 12,
-    backgroundColor: tint(colors.lng, 0.12),
   },
   tokens: {
     flexDirection: 'row',

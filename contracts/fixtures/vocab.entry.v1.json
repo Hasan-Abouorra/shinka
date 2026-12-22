@@ -1,0 +1,67 @@
+{
+  "$comment": "Beispiel-Nutzlasten für vocab.entry.v1. Zod, Ajv und der Java-Validator müssen gleich urteilen.",
+  "valid": [
+    {
+      "v": 1,
+      "fields": [
+        { "key": "word", "value": "飲む" },
+        { "key": "reading", "value": "のむ" },
+        { "key": "meaning", "value": "trinken" },
+        { "key": "example", "value": "水を飲む。\nIch trinke Wasser." }
+      ]
+    },
+    {
+      "v": 1,
+      "fields": [
+        { "key": "word", "value": "كتاب" },
+        { "key": "vocalized", "value": "كِتَاب" },
+        { "key": "meaning", "value": "Buch" }
+      ]
+    }
+  ],
+  "invalid": [
+    {
+      "why": "Leerer Wert; leere Felder lässt die App weg",
+      "payload": {
+        "v": 1,
+        "fields": [{ "key": "word", "value": "" }]
+      }
+    },
+    {
+      "why": "Keine Felder",
+      "payload": {
+        "v": 1,
+        "fields": []
+      }
+    },
+    {
+      "why": "Felder als Objekt statt als Liste",
+      "payload": {
+        "v": 1,
+        "fields": { "word": "beber" }
+      }
+    },
+    {
+      "why": "Feldschlüssel mit Leerzeichen",
+      "payload": {
+        "v": 1,
+        "fields": [{ "key": "my word", "value": "beber" }]
+      }
+    },
+    {
+      "why": "Tags gehören in die Spalte tags, nicht in die Nutzlast",
+      "payload": {
+        "v": 1,
+        "fields": [{ "key": "word", "value": "beber" }],
+        "tags": ["Essen"]
+      }
+    },
+    {
+      "why": "Falsche Version",
+      "payload": {
+        "v": 2,
+        "fields": [{ "key": "word", "value": "beber" }]
+      }
+    }
+  ]
+}

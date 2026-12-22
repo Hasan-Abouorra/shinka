@@ -5,11 +5,15 @@
 -- Die Publikation nennt jede Tabelle, die PowerSync lesen muss: die Tabellen der Sync Streams und
 -- users, weil die Streams nur Daten aktiver Konten ausliefern. Ein Test hält sie mit
 -- sync/sync-config.yaml gleich. Wer eine Tabelle zu den Streams hinzufügt, ergänzt sie hier mit
--- ALTER PUBLICATION powersync ADD TABLE ... und in den Rechten unten.
+-- ALTER PUBLICATION powersync ADD TABLE ... und in den Rechten unten. Eine Umgebung, die vor V3 eingerichtet
+-- wurde, nimmt die fünf Tabellen des Sprachmoduls (languages, vocab_templates, vocab_entries, cards,
+-- review_logs) mit ALTER PUBLICATION in die Publikation auf und gibt der Rolle das Leserecht darauf.
 CREATE PUBLICATION powersync FOR TABLE
-    users, profiles, devices, campaigns, missions, quests, quest_items, notes, events;
+    users, profiles, devices, campaigns, missions, quests, quest_items, notes, events,
+    languages, vocab_templates, vocab_entries, cards, review_logs;
 
 GRANT USAGE ON SCHEMA public TO :"replication_role";
 GRANT SELECT ON TABLE
-    users, profiles, devices, campaigns, missions, quests, quest_items, notes, events
+    users, profiles, devices, campaigns, missions, quests, quest_items, notes, events,
+    languages, vocab_templates, vocab_entries, cards, review_logs
     TO :"replication_role";

@@ -40,6 +40,8 @@ export interface ItemCount {
   readonly total: number;
   readonly done: number;
   readonly bugs?: number;
+  /** Fertige Zeile einer Sprach-Quest, etwa „18 fällig · 5 neu“; Sprach-Quests haben keine Elemente (ADR 0024). */
+  readonly label?: string;
 }
 
 /** Übungen und Sätze zählt {@link FITNESS_PROGRESS}, Schritte und Bugs von Dev-Quests {@link DEV_PROGRESS}. */
@@ -75,6 +77,9 @@ GROUP BY q.id`;
  * Bug“; `null`, wenn es nichts zu sagen gibt.
  */
 export function itemsLabel(lens: string, items: ItemCount): string | null {
+  if (lens === 'language') {
+    return items.label ?? null;
+  }
   if (lens === 'fitness') {
     return `${items.done} von ${items.total} Sätzen`;
   }

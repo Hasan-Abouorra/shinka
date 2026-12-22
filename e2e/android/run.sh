@@ -4,6 +4,7 @@
 # SQLite lesbar ist und die Quest beim Server ankommt. Danach erfasst die App eine Quest über die
 # Schnellerfassung und hakt sie ab (ADR 0020); Quest und XP-Ereignis müssen beim Server ankommen.
 # Auf dem Board setzt sie eine Quest in den Details auf Aktiv; der Server muss den Status aus V2 haben.
+# Fitness-, Dev- und Sprach-Lens müssen ihre Zeilen und Ereignisse ebenfalls beim Server abliefern.
 # Ein zweites Gerät lädt über die API eine Quest hoch, die auf dem Android-Gerät erscheint. Nach dem Abmelden liegt keine Datenbankdatei und kein
 # Wert der App mehr auf dem Gerät. Erwartet APK, LOGS und das Maestro-Programm im PATH.
 set -Eeuo pipefail
@@ -116,6 +117,19 @@ if [ "$dev" != "1 1 0" ]; then
   exit 1
 fi
 report "Dev-Lens auf Android: abgehakter Schritt mit Ereignis und Bug mit P1 liegen in PostgreSQL; die kurze Fokus-Session hielt nichts fest"
+# Sprach-Lens (ADR 0024): Spanisch mit zwei neuen Karten am Tag und der täglichen Quest, die auf die
+# Sprache verweist, samt Vorlage; ein Eintrag mit seinen zwei Karten; eine Bewertung „Gut“ mit Ereignis.
+language=""
+for _ in $(seq 1 30); do
+  language=$(docker exec postgres psql -U shinka -d shinka -tAc "SELECT (SELECT count(*) FROM languages l JOIN quests q ON q.id = l.daily_quest_id WHERE l.name = 'Spanisch' AND l.code = 'es' AND l.new_cards_per_day = 2 AND q.lens = 'language' AND q.recurrence_rule = 'FREQ=DAILY' AND q.payload->>'languageId' = l.id::text AND EXISTS (SELECT 1 FROM vocab_templates t WHERE t.language_id = l.id)) || ' ' || (SELECT count(*) FROM cards c JOIN vocab_entries e ON e.id = c.entry_id WHERE e.payload->'fields' @> '[{\"key\":\"word\",\"value\":\"beber\"}]') || ' ' || (SELECT count(*) FROM review_logs r JOIN events ev ON ev.type = 'language.card_reviewed' AND ev.payload->>'cardId' = r.card_id::text AND ev.payload->>'rating' = r.rating::text WHERE r.rating = 3 AND r.method = 'flashcard')")
+  [ "$language" = "1 2 1" ] && break
+  sleep 2
+done
+if [ "$language" != "1 2 1" ]; then
+  echo "::error::Sprache, tägliche Quest, Karten oder Bewertung aus der Sprach-Lens auf Android fehlen beim Server (Sprachen, Karten, Bewertungen: $language)"
+  exit 1
+fi
+report "Sprach-Lens auf Android: Spanisch mit täglicher Quest, zwei Karten und einer Bewertung samt Ereignis liegen in PostgreSQL"
 
 before=$(adb shell "cat $DATA/shared_prefs/*.xml 2>/dev/null" | tr -d '\r' | grep -c 'shinka\.' || true)
 if [ "$before" = "0" ]; then

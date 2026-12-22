@@ -1,9 +1,11 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputKeyPressEvent } from 'react-native';
-import { captureQuest, questDraft, type LensId } from '@shinka/lenses';
+import { captureQuest, questDraft, type DraftContext, type LensId } from '@shinka/lenses';
 import { useProfile } from '../account/profile';
 import { messageOf } from '../account/text';
+import { languageIdFor } from '../languages/data';
+import { useLanguages } from '../languages/hooks';
 import { LENS_VIEWS, lensViewOf } from '../lens-views';
 import type { SyncClient } from '../sync/sync-client';
 import { useRows } from '../sync/hooks';
@@ -27,6 +29,8 @@ export function CommandPalette({ client }: { client: SyncClient }) {
   const profile = useProfile(client);
   const today = useToday(profile.timeZone);
   const quests = useRows<QuestRow>(client.database, VISIBLE_QUESTS);
+  const languages = useLanguages(client);
+  const context = useMemo<DraftContext>(() => ({ languageIdFor: (name) => languageIdFor(languages, name) }), [languages]);
   const [text, setText] = useState('');
   const [highlight, setHighlight] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
@@ -34,10 +38,13 @@ export function CommandPalette({ client }: { client: SyncClient }) {
 
   const entries = useMemo(
     () =>
-      paletteEntries(text, quests, (input, lens) =>
-        captureQuest(input, { today, vocabulary: profile.vocabulary, ...(lens === undefined ? {} : { lens }) }),
+      paletteEntries(
+        text,
+        quests,
+        (input, lens) => captureQuest(input, { today, vocabulary: profile.vocabulary, ...(lens === undefined ? {} : { lens }) }),
+        context,
       ),
-    [text, quests, today, profile.vocabulary],
+    [text, quests, today, profile.vocabulary, context],
   );
   const active = Math.min(highlight, Math.max(entries.length - 1, 0));
 
@@ -70,7 +77,11 @@ export function CommandPalette({ client }: { client: SyncClient }) {
     try {
       const input = text;
       const chosen: LensId | null = entry.chosen;
-      const draft = questDraft(captureQuest(input, { today, vocabulary: profile.vocabulary, ...(chosen === null ? {} : { lens: chosen }) }));
+      const draft = questDraft(
+        captureQuest(input, { today, vocabulary: profile.vocabulary, ...(chosen === null ? {} : { lens: chosen }) }),
+        undefined,
+        context,
+      );
       await createQuest(client.writer, draft, profile.timeZone);
       if (chosen !== null) {
         await learnCorrection(client, profile, input, today, chosen);
@@ -151,7 +162,9 @@ function Entry({ entry, highlighted, onPress }: { entry: PaletteEntry; highlight
             <Text style={styles.bold}>Als {LENS_VIEWS[entry.lens].label}-Quest anlegen: </Text>
             {entry.title}
           </Text>
-          {entry.pendingLens === 'language' && <Text style={styles.muted}>Sprache erkannt; Sprachen kommen mit Roadmap-Schritt 6.</Text>}
+          {entry.pendingLens === 'language' && (
+            <Text style={styles.muted}>Sprache erkannt, aber nicht angelegt; Sprachen legst du in der Schnellerfassung an.</Text>
+          )}
         </View>
         {highlighted && <Text style={styles.key}>Enter</Text>}
       </>

@@ -6,9 +6,11 @@ import { todayIn, useProfile } from '../account/profile';
 import { messageOf } from '../account/text';
 import { lensViewOf } from '../lens-views';
 import { FocusPanel } from '../focus/focus-panel';
+import { DAILY_LANGUAGE_OF_QUEST } from '../languages/data';
 import { DevLens } from '../lenses/dev/dev-lens';
 import { FitnessLens } from '../lenses/fitness/fitness-lens';
 import { RestBar } from '../lenses/fitness/rest-bar';
+import { LanguageLens } from '../lenses/language/language-lens';
 import { useRows, useRowsState } from '../sync/hooks';
 import type { SyncClient } from '../sync/sync-client';
 import { Icon } from '../ui/icons';
@@ -47,6 +49,8 @@ export function QuestDetails({
   const today = todayIn(profile.timeZone);
   const { rows, loaded } = useRowsState<QuestRow>(client.database, `SELECT ${QUEST_COLUMNS} FROM quests WHERE id = ?`, [id]);
   const items = useRows<ItemRow>(client.database, 'SELECT id, kind, done, payload FROM quest_items WHERE quest_id = ? ORDER BY position', [id]);
+  // Die tägliche Quest einer Sprache hakt sich selbst ab, sobald das Tagespensum geschafft ist (ADR 0024).
+  const dailyOf = useRows<{ id: string }>(client.database, DAILY_LANGUAGE_OF_QUEST, [id]);
   const quest = rows[0];
   const [message, setMessage] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -81,6 +85,7 @@ export function QuestDetails({
   const archived = quest.status === 'archived';
   const fitness = quest.lens === 'fitness';
   const dev = quest.lens === 'dev';
+  const language = quest.lens === 'language';
   const focusPanel = <FocusPanel client={client} quest={quest} timeZone={profile.timeZone} color={colors[view.color]} />;
 
   return (
@@ -105,12 +110,17 @@ export function QuestDetails({
         <TitleField client={client} quest={quest} />
 
         {fitness && <FitnessLens client={client} quest={quest} timeZone={profile.timeZone} />}
+        {language && <LanguageLens client={client} quest={quest} timeZone={profile.timeZone} />}
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Status</Text>
           {archived ? (
             <Text style={styles.status} testID="detail-status">
               Archiviert
+            </Text>
+          ) : isRecurring(quest) && dailyOf.length > 0 ? (
+            <Text style={styles.status} testID="detail-status">
+              Täglich · hakt sich ab, sobald das Tagespensum geschafft ist
             </Text>
           ) : isRecurring(quest) ? (
             <View style={styles.statusRow}>

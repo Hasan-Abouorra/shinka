@@ -19,6 +19,7 @@
     "@powersync/web": "2.7.2",
     "@shinka/core": "workspace:*",
     "@shinka/lenses": "workspace:*",
+    "@shinka/srs": "workspace:*",
     "@shinka/sync": "workspace:*",
     "@shinka/ui": "workspace:*",
     "@supabase/auth-js": "2.120.1",

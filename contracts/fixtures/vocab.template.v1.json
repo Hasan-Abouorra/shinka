@@ -1,0 +1,118 @@
+{
+  "$comment": "Beispiel-Nutzlasten für vocab.template.v1. Zod, Ajv und der Java-Validator müssen gleich urteilen.",
+  "valid": [
+    {
+      "v": 1,
+      "fields": [
+        { "key": "word", "label": "Wort", "required": true, "script": "target" },
+        { "key": "reading", "label": "Lesung in Kana", "required": false, "script": "target" },
+        { "key": "meaning", "label": "Bedeutung", "required": true, "script": "base" },
+        { "key": "example", "label": "Beispielsatz", "required": false, "script": "target" }
+      ],
+      "forward": { "front": ["word"], "back": ["reading", "meaning", "example"] },
+      "reverse": { "front": ["meaning"], "back": ["word", "reading", "example"] },
+      "answers": ["word", "reading"]
+    },
+    {
+      "v": 1,
+      "fields": [
+        { "key": "word", "label": "Wort", "required": true, "script": "target" },
+        { "key": "meaning", "label": "Bedeutung", "required": true, "script": "base" }
+      ],
+      "forward": { "front": ["word"], "back": [] },
+      "reverse": { "front": ["meaning"], "back": ["word"] },
+      "answers": ["word"]
+    }
+  ],
+  "invalid": [
+    {
+      "why": "Nur ein Feld; eine Vorlage braucht Wort und Bedeutung",
+      "payload": {
+        "v": 1,
+        "fields": [{ "key": "word", "label": "Wort", "required": true, "script": "target" }],
+        "forward": { "front": ["word"], "back": [] },
+        "reverse": { "front": ["word"], "back": [] },
+        "answers": ["word"]
+      }
+    },
+    {
+      "why": "Feldschlüssel mit Großbuchstaben",
+      "payload": {
+        "v": 1,
+        "fields": [
+          { "key": "Word", "label": "Wort", "required": true, "script": "target" },
+          { "key": "meaning", "label": "Bedeutung", "required": true, "script": "base" }
+        ],
+        "forward": { "front": ["Word"], "back": [] },
+        "reverse": { "front": ["meaning"], "back": [] },
+        "answers": ["Word"]
+      }
+    },
+    {
+      "why": "Unbekannte Schreibrichtung des Feldes",
+      "payload": {
+        "v": 1,
+        "fields": [
+          { "key": "word", "label": "Wort", "required": true, "script": "rtl" },
+          { "key": "meaning", "label": "Bedeutung", "required": true, "script": "base" }
+        ],
+        "forward": { "front": ["word"], "back": [] },
+        "reverse": { "front": ["meaning"], "back": [] },
+        "answers": ["word"]
+      }
+    },
+    {
+      "why": "Vorderseite ohne Feld",
+      "payload": {
+        "v": 1,
+        "fields": [
+          { "key": "word", "label": "Wort", "required": true, "script": "target" },
+          { "key": "meaning", "label": "Bedeutung", "required": true, "script": "base" }
+        ],
+        "forward": { "front": [], "back": ["meaning"] },
+        "reverse": { "front": ["meaning"], "back": [] },
+        "answers": ["word"]
+      }
+    },
+    {
+      "why": "Keine Antwortfelder zum Eintippen",
+      "payload": {
+        "v": 1,
+        "fields": [
+          { "key": "word", "label": "Wort", "required": true, "script": "target" },
+          { "key": "meaning", "label": "Bedeutung", "required": true, "script": "base" }
+        ],
+        "forward": { "front": ["word"], "back": [] },
+        "reverse": { "front": ["meaning"], "back": [] },
+        "answers": []
+      }
+    },
+    {
+      "why": "Leere Bezeichnung eines Feldes",
+      "payload": {
+        "v": 1,
+        "fields": [
+          { "key": "word", "label": "", "required": true, "script": "target" },
+          { "key": "meaning", "label": "Bedeutung", "required": true, "script": "base" }
+        ],
+        "forward": { "front": ["word"], "back": [] },
+        "reverse": { "front": ["meaning"], "back": [] },
+        "answers": ["word"]
+      }
+    },
+    {
+      "why": "Unbekannte Angabe in der Vorlage",
+      "payload": {
+        "v": 1,
+        "fields": [
+          { "key": "word", "label": "Wort", "required": true, "script": "target" },
+          { "key": "meaning", "label": "Bedeutung", "required": true, "script": "base" }
+        ],
+        "forward": { "front": ["word"], "back": [] },
+        "reverse": { "front": ["meaning"], "back": [] },
+        "answers": ["word"],
+        "font": "Noto Naskh Arabic"
+      }
+    }
+  ]
+}

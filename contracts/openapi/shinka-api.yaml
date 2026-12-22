@@ -189,6 +189,33 @@ paths:
           $ref: '#/components/responses/AccountLocked'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /v1/account/export/vocabulary:
+    get:
+      operationId: exportVocabulary
+      summary: Vokabeln als CSV exportieren
+      description: |
+        Vokabeln zusätzlich als CSV für andere Programme (E14, ADR 0017 und 0024): UTF-8 mit Byte Order Mark,
+        Zeilen nach RFC 4180. Die erste Zeile nennt die Spalten `language`, `code`, je Feld der Vorlagen eine
+        Spalte und `tags`; danach eine Zeile je Eintrag, Tags durch Semikolon getrennt. Nur Einträge des
+        eigenen Kontos; ohne Einträge nur die Kopfzeile.
+      responses:
+        '200':
+          description: Alle Einträge des Kontos.
+          headers:
+            Content-Disposition:
+              description: '`attachment; filename="shinka-vokabeln-<Datum>.csv"`'
+              schema:
+                type: string
+          content:
+            text/csv:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/AccountLocked'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /v1/devices:
     get:
       operationId: listDevices

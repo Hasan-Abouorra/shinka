@@ -108,17 +108,8 @@ function toSchedule(cardId: string, card: Card, reviewCount: number): CardSchedu
   };
 }
 
-/**
- * Berechnet den Zustand einer Karte aus allen ihren Bewertungen.
- * Bewertungen anderer Karten und doppelt eingetroffene Zeilen werden übergangen.
- */
-export function scheduleCard(
-  cardId: string,
-  createdAt: string,
-  reviews: readonly ReviewLogEntry[],
-  options: SchedulerOptions = DEFAULT_SCHEDULER_OPTIONS,
-): CardSchedule {
-  const f = scheduler(options);
+/** Spielt die Bewertungen einer Karte in fester Reihenfolge ab; doppelte und fremde Zeilen fallen weg. */
+function replay(f: FSRS, cardId: string, createdAt: string, reviews: readonly ReviewLogEntry[]): { card: Card; count: number } {
   const byId = new Map<string, ReviewLogEntry>();
   for (const review of reviews) {
     if (review.cardId !== cardId || byId.has(review.id)) {
@@ -135,7 +126,36 @@ export function scheduleCard(
   for (const review of ordered) {
     card = f.next(card, new Date(review.reviewedAt), review.rating as Grade).card;
   }
-  return toSchedule(cardId, card, ordered.length);
+  return { card, count: ordered.length };
+}
+
+/**
+ * Berechnet den Zustand einer Karte aus allen ihren Bewertungen.
+ * Bewertungen anderer Karten und doppelt eingetroffene Zeilen werden übergangen.
+ */
+export function scheduleCard(
+  cardId: string,
+  createdAt: string,
+  reviews: readonly ReviewLogEntry[],
+  options: SchedulerOptions = DEFAULT_SCHEDULER_OPTIONS,
+): CardSchedule {
+  const { card, count } = replay(scheduler(options), cardId, createdAt, reviews);
+  return toSchedule(cardId, card, count);
+}
+
+/** Nächster Termin je Bewertung, wenn die Karte jetzt bewertet würde; für die Knöpfe der Karteikarte. */
+export function previewRatings(
+  cardId: string,
+  createdAt: string,
+  reviews: readonly ReviewLogEntry[],
+  now: string,
+  options: SchedulerOptions = DEFAULT_SCHEDULER_OPTIONS,
+): Readonly<Record<ReviewRating, string>> {
+  const f = scheduler(options);
+  const { card } = replay(f, cardId, createdAt, reviews);
+  const preview = f.repeat(card, instant(now, 'now'));
+  const dueOf = (grade: Grade) => preview[grade].card.due.toISOString();
+  return { 1: dueOf(1 as Grade), 2: dueOf(2 as Grade), 3: dueOf(3 as Grade), 4: dueOf(4 as Grade) };
 }
 
 export function isDue(schedule: CardSchedule, now: string): boolean {

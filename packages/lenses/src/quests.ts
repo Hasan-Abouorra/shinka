@@ -16,6 +16,7 @@ import {
 } from '@shinka/core';
 import { itemPayloads, LENSES, questPayloads, type ItemKind, type LensId } from './catalog';
 import type { CaptureResult } from './capture';
+import type { LanguageCaptureDetails } from './lenses/language';
 
 /** Höchstlänge eines Titels, wie in `quests.title`. */
 export const MAX_TITLE_LENGTH = 200;
@@ -23,10 +24,10 @@ export const MAX_TITLE_LENGTH = 200;
 export const MAX_CAPTURED_SETS = 20;
 
 /**
- * Lenses, für die die App schon Quests anlegt. Eine Sprach-Quest braucht eine angelegte Sprache;
- * Sprachen kommen erst mit Roadmap-Schritt 6. Bis dahin wird sie eine allgemeine Quest (ADR 0020).
+ * Lenses, für die die App Quests anlegt. Eine Sprach-Quest braucht eine angelegte Sprache (ADR 0024);
+ * fehlt sie, führt die Schnellerfassung zum Formular „Sprache anlegen“ ({@link QuestDraft.languageNeeded}).
  */
-export const CREATABLE_LENSES = ['dev', 'fitness', 'knowledge', 'ritual', 'general'] as const satisfies readonly LensId[];
+export const CREATABLE_LENSES = ['dev', 'fitness', 'language', 'knowledge', 'ritual', 'general'] as const satisfies readonly LensId[];
 export type CreatableLens = (typeof CREATABLE_LENSES)[number];
 
 export function isCreatableLens(lens: LensId): lens is CreatableLens {
@@ -44,6 +45,11 @@ export interface QuestDraft {
   readonly lens: CreatableLens;
   /** Die erkannte oder gewählte Lens, wenn sie noch keine Quests anlegen kann. */
   readonly pendingLens: LensId | null;
+  /**
+   * Bei einer Sprach-Quest ohne passende angelegte Sprache: der erkannte Name und das Tagespensum aus
+   * dem Text, mit denen die App das Formular „Sprache anlegen“ vorausfüllt (ADR 0024).
+   */
+  readonly languageNeeded: { readonly name: string | null; readonly cardsPerDay: number | null } | null;
   readonly priority: 0 | 1 | 2 | 3;
   /** Tag und Uhrzeit; die App macht daraus mit der Zone des Profils Spalten (ADR 0014). */
   readonly due: { readonly day: string; readonly time: string | null } | null;
@@ -71,7 +77,7 @@ function withoutUndefined(values: Record<string, unknown>): Record<string, unkno
   return Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined));
 }
 
-function payloadFor(lens: CreatableLens, result: CaptureResult, title: string): Record<string, unknown> {
+function payloadFor(lens: CreatableLens, result: CaptureResult, title: string, languageId: string | null): Record<string, unknown> {
   const details = result.details as unknown as Record<string, unknown>;
   const text = (key: string): string | undefined => {
     const value = details[key];
@@ -82,6 +88,8 @@ function payloadFor(lens: CreatableLens, result: CaptureResult, title: string): 
       return withoutUndefined({ v: 1, branch: text('branch'), pullRequestUrl: text('pullRequestUrl') });
     case 'fitness':
       return withoutUndefined({ v: 1, plannedDurationMinutes: clamp(result.durationMinutes, 1, 600) });
+    case 'language':
+      return { v: 1, languageId };
     case 'knowledge':
       return { v: 1, researchQuestion: truncate(title, 300) };
     case 'ritual':
@@ -126,14 +134,25 @@ function itemsFor(lens: CreatableLens, result: CaptureResult, title: string): Dr
   ];
 }
 
+/** Angelegte Sprachen, unter denen die Schnellerfassung eine Sprach-Quest einordnet. */
+export interface DraftContext {
+  /**
+   * ID der angelegten Sprache zu einem erkannten Namen; bei `null` (kein Name im Text) die einzige
+   * angelegte Sprache. `null`, wenn es keine passende gibt oder die Wahl nicht eindeutig ist.
+   */
+  readonly languageIdFor?: (name: string | null) => string | null;
+}
+
 /**
  * Macht aus dem Ergebnis der Typerkennung eine neue Quest. `title` ersetzt den erkannten Titel,
  * wenn der Nutzer ihn geändert hat. Nutzlast und Elemente prüft sie gegen die Schemas der Lens.
  */
-export function questDraft(result: CaptureResult, title: string = result.title): QuestDraft {
+export function questDraft(result: CaptureResult, title: string = result.title, context: DraftContext = {}): QuestDraft {
   const finalTitle = truncate(title, MAX_TITLE_LENGTH);
-  const lens = isCreatableLens(result.lens) ? result.lens : 'general';
-  const payload = payloadFor(lens, result, finalTitle);
+  const language = result.lens === 'language' ? (result.details as unknown as LanguageCaptureDetails) : null;
+  const languageId = language === null ? null : (context.languageIdFor?.(language.language) ?? null);
+  const lens = isCreatableLens(result.lens) && (result.lens !== 'language' || languageId !== null) ? result.lens : 'general';
+  const payload = payloadFor(lens, result, finalTitle, languageId);
   const items = itemsFor(lens, result, finalTitle);
   // Was die Schemas ablehnen, legt auch der Server nicht an. Optionale Angaben fallen dann weg.
   const checked = questPayloads[lens].current.safeParse(payload).success ? payload : { v: 1 };
@@ -142,6 +161,8 @@ export function questDraft(result: CaptureResult, title: string = result.title):
     title: finalTitle,
     lens,
     pendingLens: lens === result.lens ? null : result.lens,
+    languageNeeded:
+      language !== null && languageId === null ? { name: language.language, cardsPerDay: language.cards } : null,
     priority: result.priority,
     due: result.due,
     recurrence: result.recurrence,

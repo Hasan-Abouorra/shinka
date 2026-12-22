@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const REPO_ROOT = join(import.meta.dirname, '..', '..', '..');
@@ -7,9 +7,25 @@ export function readRepoFile(path: string): string {
   return readFileSync(join(REPO_ROOT, path), 'utf8');
 }
 
-/** Tabellen der Migration V1 mit ihren Spalten und Postgres-Typen, ohne Bedingungen und Schlüssel. */
+/** Migrationen in der Reihenfolge, in der Flyway sie anwendet. */
+function migrations(): string {
+  const directory = join(REPO_ROOT, 'db', 'migrations');
+  return readdirSync(directory)
+    .filter((name) => /^V\d+__.+\.sql$/.test(name))
+    .sort((a, b) => Number(/^V(\d+)/.exec(a)![1]) - Number(/^V(\d+)/.exec(b)![1]))
+    .map((name) => readFileSync(join(directory, name), 'utf8'))
+    .join('\n');
+}
+
+/**
+ * Tabellen aller Migrationen mit ihren Spalten und Postgres-Typen, ohne Bedingungen und Schlüssel.
+ * Liest nur `CREATE TABLE`; eine Migration, die Spalten mit `ALTER TABLE` ergänzt, braucht hier eine Erweiterung.
+ */
 export function migrationTables(): Map<string, Map<string, string>> {
-  const sql = readRepoFile('db/migrations/V1__initial_schema.sql');
+  const sql = migrations();
+  if (/ALTER TABLE \w+ ADD COLUMN/i.test(sql)) {
+    throw new Error('Eine Migration ergänzt Spalten mit ALTER TABLE; migrationTables() liest nur CREATE TABLE');
+  }
   const tables = new Map<string, Map<string, string>>();
   for (const match of sql.matchAll(/CREATE TABLE (\w+) \(\n([\s\S]*?)\n\);/g)) {
     const columns = new Map<string, string>();
