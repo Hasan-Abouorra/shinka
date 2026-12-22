@@ -8,25 +8,22 @@ import type { LensModule } from '../../lens';
 import { knowledgeCapture } from './capture';
 import { definePayloadFamily } from '../../payload';
 import { singleLineText, uuidV7 } from '../../primitives';
+import {
+  sourceItemV1,
+  sourceItemV2,
+  subquestionItemV1,
+  subquestionItemV2,
+  timelineEntryItemV1,
+  upgradeSourceV1,
+  upgradeSubquestionV1,
+  type SourcePayload,
+  type SubquestionPayload,
+  type TimelineEntryPayload,
+} from './items';
 
 export const knowledgeQuestV1 = z.strictObject({
   v: z.literal(1),
   researchQuestion: singleLineText(300),
-});
-
-export const sourceItemV1 = z.strictObject({
-  v: z.literal(1),
-  title: singleLineText(300),
-  author: singleLineText(200).optional(),
-  sourceType: z.enum(['book', 'article', 'paper', 'video', 'web']),
-  pagesTotal: z.int().min(1).max(100_000).optional(),
-  pagesRead: z.int().min(0).max(100_000).optional(),
-});
-
-export const subquestionItemV1 = z.strictObject({
-  v: z.literal(1),
-  text: singleLineText(300),
-  answered: z.boolean(),
 });
 
 export const insightCapturedV1 = z.strictObject({
@@ -43,10 +40,15 @@ export const knowledgeLens = {
   ]),
   sharedItems: [],
   items: {
-    source: definePayloadFamily<z.infer<typeof sourceItemV1>>('item.source', [{ version: 1, schema: sourceItemV1 }]),
-    subquestion: definePayloadFamily<z.infer<typeof subquestionItemV1>>('item.subquestion', [
-      { version: 1, schema: subquestionItemV1 },
+    source: definePayloadFamily<SourcePayload>('item.source', [
+      { version: 1, schema: sourceItemV1, upgrade: upgradeSourceV1 },
+      { version: 2, schema: sourceItemV2 },
     ]),
+    subquestion: definePayloadFamily<SubquestionPayload>('item.subquestion', [
+      { version: 1, schema: subquestionItemV1, upgrade: upgradeSubquestionV1 },
+      { version: 2, schema: subquestionItemV2 },
+    ]),
+    timeline_entry: definePayloadFamily<TimelineEntryPayload>('item.timeline_entry', [{ version: 1, schema: timelineEntryItemV1 }]),
   },
   events: {
     'knowledge.insight_captured': definePayloadFamily('event.knowledge.insight_captured', [
@@ -57,3 +59,5 @@ export const knowledgeLens = {
 } as const satisfies LensModule;
 
 export * from './capture';
+export * from './items';
+export * from './research';

@@ -19,13 +19,12 @@ function migrations(): string {
 
 /**
  * Tabellen aller Migrationen mit ihren Spalten und Postgres-Typen, ohne Bedingungen und Schlüssel.
- * Liest nur `CREATE TABLE`; eine Migration, die Spalten mit `ALTER TABLE` ergänzt, braucht hier eine Erweiterung.
+ * Liest `CREATE TABLE` und danach `ALTER TABLE … ADD COLUMN` (seit V4); neue oder geänderte Bedingungen mit
+ * `ADD CONSTRAINT` und `DROP CONSTRAINT` ändern keine Spalte. Jede andere Änderung bricht ab, damit sie hier
+ * nachgetragen wird, statt still zu fehlen.
  */
 export function migrationTables(): Map<string, Map<string, string>> {
   const sql = migrations();
-  if (/ALTER TABLE \w+ ADD COLUMN/i.test(sql)) {
-    throw new Error('Eine Migration ergänzt Spalten mit ALTER TABLE; migrationTables() liest nur CREATE TABLE');
-  }
   const tables = new Map<string, Map<string, string>>();
   for (const match of sql.matchAll(/CREATE TABLE (\w+) \(\n([\s\S]*?)\n\);/g)) {
     const columns = new Map<string, string>();
@@ -40,6 +39,20 @@ export function migrationTables(): Map<string, Map<string, string>> {
       depth += (line.match(/\(/g) ?? []).length - (line.match(/\)/g) ?? []).length;
     }
     tables.set(match[1]!, columns);
+  }
+  for (const match of sql.matchAll(/ALTER TABLE (\w+) ([^;]*);/gi)) {
+    const table = match[1]!;
+    const change = match[2]!.trim();
+    const columns = tables.get(table);
+    if (!columns) {
+      throw new Error(`ALTER TABLE auf eine Tabelle, die keine Migration anlegt: ${table}`);
+    }
+    const added = /^ADD COLUMN (\w+) (\w+)/i.exec(change);
+    if (added) {
+      columns.set(added[1]!, added[2]!);
+    } else if (!/^(ADD|DROP) CONSTRAINT\b/i.test(change)) {
+      throw new Error(`migrationTables() kennt diese Änderung nicht: ALTER TABLE ${table} ${change}`);
+    }
   }
   return tables;
 }

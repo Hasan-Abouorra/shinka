@@ -1,0 +1,73 @@
+{
+  "$comment": "Beispiel-Nutzlasten für item.timeline_entry.v1. Zod, Ajv und der Java-Validator müssen gleich urteilen.",
+  "valid": [
+    {
+      "v": 1,
+      "year": 1919,
+      "text": "Die Weimarer Reichsverfassung tritt im August in Kraft."
+    },
+    {
+      "v": 1,
+      "year": 1933,
+      "dateLabel": "24. März 1933",
+      "text": "Der Reichstag beschließt das Ermächtigungsgesetz."
+    },
+    {
+      "v": 1,
+      "year": -508,
+      "dateLabel": "um 508 v. Chr.",
+      "text": "Reformen des Kleisthenes in Athen"
+    }
+  ],
+  "invalid": [
+    {
+      "why": "Jahr mit Nachkommastelle",
+      "payload": {
+        "v": 1,
+        "year": 1919.5,
+        "text": "Halbes Jahr"
+      }
+    },
+    {
+      "why": "Jahr zu groß",
+      "payload": {
+        "v": 1,
+        "year": 10000,
+        "text": "Ferne Zukunft"
+      }
+    },
+    {
+      "why": "Jahr als Text",
+      "payload": {
+        "v": 1,
+        "year": "1919",
+        "text": "Verfassung"
+      }
+    },
+    {
+      "why": "Text fehlt",
+      "payload": {
+        "v": 1,
+        "year": 1919
+      }
+    },
+    {
+      "why": "Datum zu lang",
+      "payload": {
+        "v": 1,
+        "year": 1919,
+        "dateLabel": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "text": "Verfassung"
+      }
+    },
+    {
+      "why": "Unbekanntes Feld",
+      "payload": {
+        "v": 1,
+        "year": 1919,
+        "text": "Verfassung",
+        "noteIds": []
+      }
+    }
+  ]
+}

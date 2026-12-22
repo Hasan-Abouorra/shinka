@@ -9,6 +9,7 @@ import { messageOf } from '../../src/account/text';
 import { languageIdOfQuest } from '../../src/languages/data';
 import { useLanguageProgress } from '../../src/languages/hooks';
 import { LENS_VIEWS } from '../../src/lens-views';
+import { KNOWLEDGE_PROGRESS, knowledgeCountsOf } from '../../src/lenses/knowledge/data';
 import { completeQuestRow, moveQuestRow, reopenQuest } from '../../src/quests/actions';
 import { BOARD_TITLES, boardColumns } from '../../src/quests/board';
 import { BoardView } from '../../src/quests/board-view';
@@ -56,6 +57,8 @@ function Quests({ client }: { client: SyncClient }) {
   const counts = useRows<ItemCount>(client.database, ITEM_COUNTS);
   const fitness = useRows<ItemCount>(client.database, FITNESS_PROGRESS, [today]);
   const dev = useRows<ItemCount>(client.database, DEV_PROGRESS);
+  const knowledgeRows = useRows<{ quest_id: string; kind: string; done: number | null; payload: string | null }>(client.database, KNOWLEDGE_PROGRESS);
+  const knowledge = useMemo(() => knowledgeCountsOf(knowledgeRows), [knowledgeRows]);
   const languages = useLanguageProgress(client, profile.timeZone);
   const [filter, setFilter] = useState<LensFilter>('all');
   const { view } = workspace;
@@ -64,7 +67,7 @@ function Quests({ client }: { client: SyncClient }) {
   const groups = useMemo(() => groupQuests(quests, today, filter), [quests, today, filter]);
   const columns = useMemo(() => boardColumns(quests, today, profile.timeZone, filter), [quests, today, profile.timeZone, filter]);
   const itemsByQuest = useMemo(() => {
-    const byQuest = new Map([...counts, ...fitness, ...dev].map((count) => [count.quest_id, count]));
+    const byQuest = new Map([...counts, ...fitness, ...dev, ...knowledge].map((count) => [count.quest_id, count]));
     for (const quest of quests) {
       const languageId = languageIdOfQuest(quest);
       const label = languageId === null ? undefined : languages.labels.get(languageId);
@@ -73,7 +76,7 @@ function Quests({ client }: { client: SyncClient }) {
       }
     }
     return byQuest;
-  }, [counts, fitness, dev, quests, languages.labels]);
+  }, [counts, fitness, dev, knowledge, quests, languages.labels]);
   const draggable = useMemo(() => split && hasFinePointer(), [split]);
 
   const [toast, setToast] = useState<string | null>(null);

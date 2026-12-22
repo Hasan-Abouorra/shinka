@@ -82,6 +82,18 @@ export const SYNCED_TABLES = {
     source_item_id: 'text',
     body: 'text',
     page: 'text',
+    // Wissens-Lens (V4, ADR 0025)
+    tags: 'json',
+    field_versions: 'json',
+    created_at: 'text',
+    updated_at: 'text',
+  },
+  // Verknüpfung einer Erkenntnis mit einer anderen Erkenntnis oder einer Zeile in quest_items (V4, ADR 0025).
+  note_links: {
+    user_id: 'text',
+    note_id: 'text',
+    target_note_id: 'text',
+    target_item_id: 'text',
     field_versions: 'json',
     created_at: 'text',
     updated_at: 'text',

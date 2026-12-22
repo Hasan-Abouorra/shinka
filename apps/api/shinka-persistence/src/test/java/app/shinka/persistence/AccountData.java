@@ -43,6 +43,23 @@ final class AccountData {
         execute(connection, "INSERT INTO stamp_corrections (user_id, original_stamp, table_name, row_id, device_id, "
                 + "corrected_stamp) VALUES (?, 'vorher', 'quests', ?, ?, 'nachher')", user, quest, device);
         fillLanguageTables(connection, user, ids);
+        fillKnowledgeTables(connection, user, ids);
+    }
+
+    /** Wissens-Lens (V4): Erkenntnis mit Tags, verknüpft mit einer Teilfrage. */
+    static void fillKnowledgeTables(Connection connection, UUID user, Supplier<UUID> ids) throws SQLException {
+        UUID quest = ids.get();
+        UUID subquestion = ids.get();
+        UUID note = ids.get();
+        execute(connection, "INSERT INTO quests (id, user_id, title, lens, payload, payload_version) "
+                + "VALUES (?, ?, 'Weimar', 'knowledge', '{\"v\": 1}', 1)", quest, user);
+        execute(connection, "INSERT INTO quest_items (id, user_id, quest_id, kind, payload, payload_version) "
+                + "VALUES (?, ?, ?, 'subquestion', '{\"v\": 2, \"text\": \"Welche Rolle spielte Artikel 48?\"}', 2)",
+                subquestion, user, quest);
+        execute(connection, "INSERT INTO notes (id, user_id, quest_id, body, tags) "
+                + "VALUES (?, ?, ?, 'Artikel 48 erlaubte Notverordnungen.', '[\"Verfassung\"]')", note, user, quest);
+        execute(connection, "INSERT INTO note_links (id, user_id, note_id, target_item_id) VALUES (?, ?, ?, ?)",
+                ids.get(), user, note, subquestion);
     }
 
     /** Sprachmodul (V3): Sprache mit Vorlage, Eintrag, Karte und Bewertung. */

@@ -4,7 +4,7 @@
 # SQLite lesbar ist und die Quest beim Server ankommt. Danach erfasst die App eine Quest über die
 # Schnellerfassung und hakt sie ab (ADR 0020); Quest und XP-Ereignis müssen beim Server ankommen.
 # Auf dem Board setzt sie eine Quest in den Details auf Aktiv; der Server muss den Status aus V2 haben.
-# Fitness-, Dev- und Sprach-Lens müssen ihre Zeilen und Ereignisse ebenfalls beim Server abliefern.
+# Fitness-, Dev-, Sprach- und Wissens-Lens müssen ihre Zeilen und Ereignisse ebenfalls beim Server abliefern.
 # Ein zweites Gerät lädt über die API eine Quest hoch, die auf dem Android-Gerät erscheint. Nach dem Abmelden liegt keine Datenbankdatei und kein
 # Wert der App mehr auf dem Gerät. Erwartet APK, LOGS und das Maestro-Programm im PATH.
 set -Eeuo pipefail
@@ -130,6 +130,19 @@ if [ "$language" != "1 2 1" ]; then
   exit 1
 fi
 report "Sprach-Lens auf Android: Spanisch mit täglicher Quest, zwei Karten und einer Bewertung samt Ereignis liegen in PostgreSQL"
+# Wissens-Lens (ADR 0025): die Quelle aus der Schnellerfassung, zehn Seiten weiter; eine Teilfrage; eine
+# Erkenntnis aus dieser Quelle mit Tag, verknüpft mit der Teilfrage, und ihr Ereignis mit 15 KNW.
+knowledge=""
+for _ in $(seq 1 30); do
+  knowledge=$(docker exec postgres psql -U shinka -d shinka -tAc "SELECT (SELECT count(*) FROM quest_items i JOIN quests q ON q.id = i.quest_id WHERE q.title = 'Buch Clean Code lesen 300 Seiten' AND q.lens = 'knowledge' AND i.kind = 'source' AND i.payload_version = 2 AND i.payload->>'title' = 'Clean Code' AND (i.payload->>'pagesTotal')::int = 300 AND (i.payload->>'pagesRead')::int = 10) || ' ' || (SELECT count(*) FROM notes n JOIN quest_items s ON s.id = n.source_item_id JOIN note_links l ON l.note_id = n.id JOIN quest_items t ON t.id = l.target_item_id JOIN events e ON e.type = 'knowledge.insight_captured' AND e.dedup_key = 'knowledge.insight_captured:' || n.id::text WHERE n.tags = '[\"Namen\"]'::jsonb AND s.kind = 'source' AND t.kind = 'subquestion' AND t.payload->>'text' = 'Was macht Code lesbar?')")
+  [ "$knowledge" = "1 1" ] && break
+  sleep 2
+done
+if [ "$knowledge" != "1 1" ]; then
+  echo "::error::Quelle, Erkenntnis, Verknüpfung oder Ereignis aus der Wissens-Lens auf Android fehlen beim Server (Quellen, Erkenntnisse: $knowledge)"
+  exit 1
+fi
+report "Wissens-Lens auf Android: Quelle mit zehn gelesenen Seiten und eine Erkenntnis mit Tag, Verknüpfung zur Teilfrage und Ereignis liegen in PostgreSQL"
 
 before=$(adb shell "cat $DATA/shared_prefs/*.xml 2>/dev/null" | tr -d '\r' | grep -c 'shinka\.' || true)
 if [ "$before" = "0" ]; then

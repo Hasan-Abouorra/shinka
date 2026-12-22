@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:shinka:schema:item.subquestion.v2",
+  "title": "item.subquestion.v2",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "number",
+      "const": 2
+    },
+    "text": {
+      "type": "string",
+      "pattern": "^[^\\r\\n]{1,300}(?![\\s\\S])"
+    }
+  },
+  "required": [
+    "v",
+    "text"
+  ],
+  "additionalProperties": false
+}

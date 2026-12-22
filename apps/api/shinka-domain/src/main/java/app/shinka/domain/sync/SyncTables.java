@@ -22,6 +22,7 @@ public final class SyncTables {
             entry("quests", FIELDS_LWW),
             entry("quest_items", FIELDS_LWW),
             entry("notes", FIELDS_LWW),
+            entry("note_links", FIELDS_LWW),
             entry("languages", FIELDS_LWW),
             entry("vocab_templates", FIELDS_LWW),
             entry("vocab_entries", FIELDS_LWW),

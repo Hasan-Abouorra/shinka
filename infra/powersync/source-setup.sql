@@ -7,13 +7,14 @@
 -- sync/sync-config.yaml gleich. Wer eine Tabelle zu den Streams hinzufügt, ergänzt sie hier mit
 -- ALTER PUBLICATION powersync ADD TABLE ... und in den Rechten unten. Eine Umgebung, die vor V3 eingerichtet
 -- wurde, nimmt die fünf Tabellen des Sprachmoduls (languages, vocab_templates, vocab_entries, cards,
--- review_logs) mit ALTER PUBLICATION in die Publikation auf und gibt der Rolle das Leserecht darauf.
+-- review_logs) mit ALTER PUBLICATION in die Publikation auf und gibt der Rolle das Leserecht darauf. Eine
+-- Umgebung, die vor V4 eingerichtet wurde, macht dasselbe für note_links (Wissens-Lens, ADR 0025).
 CREATE PUBLICATION powersync FOR TABLE
     users, profiles, devices, campaigns, missions, quests, quest_items, notes, events,
-    languages, vocab_templates, vocab_entries, cards, review_logs;
+    languages, vocab_templates, vocab_entries, cards, review_logs, note_links;
 
 GRANT USAGE ON SCHEMA public TO :"replication_role";
 GRANT SELECT ON TABLE
     users, profiles, devices, campaigns, missions, quests, quest_items, notes, events,
-    languages, vocab_templates, vocab_entries, cards, review_logs
+    languages, vocab_templates, vocab_entries, cards, review_logs, note_links
     TO :"replication_role";

@@ -2,7 +2,8 @@
 # auf dem Gerät, mit den nativen Paketen für Schrift und Symbole; dann das Board und der Status in den
 # Details. Schritt 5 (ADR 0022): die Fitness-Lens mit Stepper, Satz abschließen, Pausentimer und
 # Trainingsmodus; ADR 0023: die Dev-Lens. Schritt 6 (ADR 0024): eine Sprache aus der Schnellerfassung
-# und eine bewertete Karte. Danach zurück zur Sync-Testansicht, auf der Teil 2 weiterläuft. Eingaben
+# und eine bewertete Karte; ADR 0025: eine Recherche mit Quelle, Teilfrage und Erkenntnis. Danach zurück
+# zur Sync-Testansicht, auf der Teil 2 weiterläuft. Eingaben
 # bleiben ohne Umlaute, weil Maestro sie unter Android nicht sicher tippt.
 appId: app.shinka
 name: Quest erfassen und abhaken
@@ -488,6 +489,155 @@ name: Quest erfassen und abhaken
     direction: DOWN
     centerElement: true
     timeout: 20000
+# Wissens-Lens (ADR 0025): „Buch … lesen 300 Seiten“ legt Quest und Quelle an; dann eine Teilfrage,
+# zehn Seiten weiter und eine Erkenntnis mit Tag, die die Teilfrage stützt. Auf dem Telefon sind
+# Erkenntnisse, Quellen und Zeitleiste Tabs. Ob Quelle, Notiz mit Tag, Verknüpfung und Ereignis
+# ankamen, prüft run.sh in PostgreSQL.
+- tapOn:
+    id: capture-open
+- extendedWaitUntil:
+    visible:
+      id: capture-input
+    timeout: 30000
+- tapOn:
+    id: capture-input
+- inputText: Buch Clean Code lesen 300 Seiten
+- extendedWaitUntil:
+    visible:
+      id: capture-lens
+      text: Wissen
+    timeout: 15000
+- hideKeyboard
+- tapOn:
+    id: capture-submit
+- extendedWaitUntil:
+    visible:
+      id: capture-created
+    timeout: 15000
+- tapOn:
+    id: capture-done
+- scrollUntilVisible:
+    element:
+      text: "Buch Clean Code lesen 300 Seiten"
+    direction: DOWN
+    centerElement: true
+    timeout: 20000
+- tapOn:
+    text: "Buch Clean Code lesen 300 Seiten"
+- extendedWaitUntil:
+    visible:
+      id: knowledge-lens
+    timeout: 15000
+- assertVisible:
+    id: knowledge-question
+    text: "Buch Clean Code lesen 300 Seiten"
+- scrollUntilVisible:
+    element:
+      id: knowledge-sub-input
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    id: knowledge-sub-input
+- inputText: Was macht Code lesbar?
+- hideKeyboard
+- tapOn:
+    id: knowledge-sub-add
+- extendedWaitUntil:
+    visible:
+      id: knowledge-sub-0-support
+      text: "Noch keine Erkenntnis stützt sie"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: knowledge-tab-sources
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    id: knowledge-tab-sources
+- scrollUntilVisible:
+    element:
+      id: knowledge-source-0-more
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    id: knowledge-source-0-more
+- extendedWaitUntil:
+    visible:
+      id: knowledge-source-0-progress
+      text: "10 von 300 Seiten · 3 %"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: knowledge-tab-insights
+    direction: UP
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    id: knowledge-tab-insights
+- scrollUntilVisible:
+    element:
+      id: knowledge-insight-body
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    id: knowledge-insight-body
+- inputText: Namen sollen sagen, wofuer etwas da ist.
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: knowledge-insight-tags
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    id: knowledge-insight-tags
+- inputText: Namen
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: knowledge-insight-sub-0
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    id: knowledge-insight-sub-0
+- scrollUntilVisible:
+    element:
+      id: knowledge-insight-save
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    id: knowledge-insight-save
+- scrollUntilVisible:
+    element:
+      id: knowledge-insight-0-source
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- assertVisible:
+    id: knowledge-insight-0-source
+    text: "Clean Code"
+- scrollUntilVisible:
+    element:
+      id: knowledge-sub-0-support
+    direction: UP
+    centerElement: true
+    timeout: 15000
+- assertVisible:
+    id: knowledge-sub-0-support
+    text: "1 Erkenntnis stützt sie"
+- scrollUntilVisible:
+    element:
+      id: detail-back
+    direction: UP
+    timeout: 15000
+- tapOn:
+    id: detail-back
 - openLink: shinka://sync
 - extendedWaitUntil:
     visible:

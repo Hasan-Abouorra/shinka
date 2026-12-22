@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:shinka:schema:item.source.v2",
+  "title": "item.source.v2",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "number",
+      "const": 2
+    },
+    "title": {
+      "type": "string",
+      "pattern": "^[^\\r\\n]{1,300}(?![\\s\\S])"
+    },
+    "author": {
+      "type": "string",
+      "pattern": "^[^\\r\\n]{1,200}(?![\\s\\S])"
+    },
+    "sourceType": {
+      "type": "string",
+      "enum": [
+        "book",
+        "article",
+        "paper",
+        "video",
+        "web",
+        "primary"
+      ]
+    },
+    "pagesTotal": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100000
+    },
+    "pagesRead": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100000
+    },
+    "percentRead": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    }
+  },
+  "required": [
+    "v",
+    "title",
+    "sourceType"
+  ],
+  "additionalProperties": false
+}
