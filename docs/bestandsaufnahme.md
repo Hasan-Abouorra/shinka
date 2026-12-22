@@ -1,6 +1,6 @@
 # Technische Bestandsaufnahme
 
-- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20. und 22. Dezember 2026 (Abschnitte 13 bis 25). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1` und Abschnitt 25 auf `schritt-6-teil-2`
+- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20. und 22. Dezember 2026 (Abschnitte 13 bis 26). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2` und Abschnitt 26 auf `schritt-6-teil-3`
 - Grundlage: der Code in diesem Repository und die tatsächlich ausgeführten Prüfungen, nicht die Beschreibungen im Konzept
 
 ## 1. Was es gibt
@@ -988,5 +988,84 @@ Alle zehn Fehler in der Migration hat `v4_knowledge.sql` erkannt, zwei davon zus
 - Eine Serifenschrift des Systems statt Shippori Mincho.
 - Drei Spalten gibt es nicht: Der Detailbereich ist höchstens 720 Pixel breit.
 - Lückentext, Hörverständnis, Multiple Choice, Zuordnen und der Import aus CSV kommen mit Teil 3.
+- iOS wird weiterhin nicht gebaut.
+- Die lokalen Browser-Tests laufen gegen die Nachbildung der API, die in der CI gegen die echte.
+
+## 26. Roadmap-Schritt 6, Teil 3: Übungsformen und Import aus CSV
+
+Begonnen am 22. Dezember 2026. Hasan hat vier Fragen entschieden: Die Übungsform wählt man oben in der Lens, und eine Karte, zu der die Form nicht passt, kommt als Karteikarte. Eine Karte, die man per Multiple Choice oder Zuordnen wiedererkennt, ist für heute erledigt und bringt 1 LNG; ihr Plan bleibt. Die Lücke im Lückentext findet die App selbst, eckige Klammern legen sie fest. Der Import liest Spalten wie der Export und überspringt Wörter, die es schon gibt. Die Entscheidungen stehen mit den übrigen Festlegungen in ADR 0026. Pull Request #10 bringt Teil 3; die Läufe der CI stehen noch aus.
+
+### Umgesetzt
+
+| Bereich | Inhalt |
+| --- | --- |
+| Domäne | Ereignis `language.card_recognized` mit Schlüssel je Karte und Tag und 1 LNG; der Tagesplan nimmt heute wiedererkannte, schon gelernte Karten heraus; Lücke, Antworten für Multiple Choice und Runde fürs Zuordnen in `@shinka/srs`; Import aus CSV in `@shinka/lenses`; Schema mit Fixtures |
+| Server | Die Vorlage des neuen Schlüssels in `DedupKeys`; das Schema lädt der Server von selbst. Keine Migration |
+| App | Leiste der Übungsformen; Lückentext; Hören mit `expo-speech`; Multiple Choice; Zuordnen; Ring und XP-Zeile zählen Wiedererkennen; „Aus CSV importieren“ mit `expo-document-picker`, Vorschau und Fortschritt; im Formular ein Hinweis zu den Klammern |
+| Tests | Vitest für Lücke, Antworten, Runde, Plan, Import, Ereignis, XP und die Formen je Karte; JUnit `DedupKeysTest`; Browser-Test `e2e/language-exercises.mjs`; Hören im Android-Ablauf mit Prüfung in PostgreSQL |
+
+### Tests und wo sie gelaufen sind
+
+| Prüfung | Lokal | GitHub-CI |
+| --- | --- | --- |
+| `pnpm verify`: 48 Testdateien mit 856 Tests, darunter 97 für die App, 341 für die Lenses, 49 für `@shinka/srs`, 82 für den Kern und 229 für die Verträge; 33 Vertragsdateien; OpenAPI gültig mit der bekannten Warnung; 14 Architekturregeln, 18 Proben | Grün | Steht aus |
+| Datenbank: V1 bis V4 unverändert in eine leere Datenbank, dann die sechs SQL-Prüfungen | Grün gegen PostgreSQL 16 | Steht aus |
+| Backend: Domäne, darunter der neue Fall für den Schlüssel des Wiedererkennens | 94 Testfälle grün mit JUnit 5.9 aus den Paketen des Systems, ohne Maven | Steht aus |
+| Backend: Datenbankzugriff | 33 Testfälle grün, ebenfalls ohne Maven, gegen PostgreSQL 16 | Steht aus |
+| Backend: Spring-Anwendung | Nicht ausgeführt: Hier gibt es kein Maven; gegen nachgebaute Schnittstellen übersetzt sie nicht | Steht aus |
+| Übungsformen und Import, 10 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Steht aus |
+| Die neun Browser-Tests aus den Schritten 3 bis 6, Teil 2 | Grün gegen die Nachbildung der API, darunter `e2e/language.mjs` unverändert | Steht aus |
+| Android-Bau und Emulator mit Hören | Nicht ausgeführt: Hier gibt es kein Android SDK | Steht aus |
+| CI-Workflow und Skripte | actionlint und shellcheck ohne Befund | Steht aus |
+| iOS | Nicht gebaut | Nicht gebaut |
+
+Die Nachbildung der API prüft Nutzlasten nicht gegen die Schemas und kennt keine Schlüssel-Vorlagen. Ob die echte API das neue Ereignis samt Schlüssel annimmt, zeigt erst die CI.
+
+### Lücken, die dabei gefunden und geschlossen wurden
+
+- **„Anhören“ ließ sich nicht antippen.** In der ersten Fassung lag der Knopf in der Karte, die selbst ein Knopf zum Umdrehen ist und bei jeder anderen Form als der Karteikarte gesperrt war; damit galt auch „Anhören“ als gesperrt. Gefunden durch den Browser-Test. Jetzt ist die Karte nur bei der Karteikarte ein Knopf.
+- **Antwortfeld breiter als das Telefon.** Auf einem Bildschirmfoto in Smartphone-Größe ragte das Feld für die Antwort über den Rand, „Prüfen“ war nicht zu sehen. Im Browser hat ein Eingabefeld eine Mindestbreite aus seinem Inhalt; das galt schon für „Eintippen“ aus Teil 1. Die Browser-Tests merkten es nicht, weil Playwright auch einen Knopf außerhalb des Bildes klickt. Behoben: Das Feld darf schmaler werden.
+- **Formatierung.** Ich hatte die geänderten Dateien einmal mit Prettier in dessen Standard formatiert, der nicht der des Repositorys ist; dabei wurde auch eine unveränderte Datei umgebrochen. Das ist zurückgenommen: Unveränderter Code steht wie vorher, die unveränderte Datei ist unberührt.
+
+### Bestehende Tests, die angepasst wurden
+
+Keine Prüfung wurde entfernt oder abgeschwächt.
+
+- `packages/core/test/xp.test.ts` zählt das neue Ereignis mit; die erwarteten LNG steigen um 1.
+- `e2e/android/quest-erfassen-und-abhaken.yaml` hat nach der bewerteten Karte einen Abschnitt für Hören mit einer falschen Antwort; die Schritte davor und danach sind unverändert, auch die Zeile „1 fällig · 0 neu“ in der Liste, weil „Nochmal“ die Karte heute fällig hält. `e2e/android/run.sh` erwartet zusätzlich die Bewertung per Hören samt Ereignis.
+- `.github/workflows/ci.yml` führt `e2e/language-exercises.mjs` nach dem Test der Wissens-Lens aus und nimmt sein Protokoll in die Hinweise bei Fehlern auf.
+- `e2e/language.mjs` ist unverändert: Die Kennung `language-typing` trägt jetzt „Eintippen“ in der Leiste.
+
+### Aussagekraft
+
+Die Fehler wurden lokal eingebaut, die der App jeweils gegen einen eigenen Bau des Browser-Tests; danach wurde der Code wiederhergestellt.
+
+Alle acht Fehler in der App hat der Browser-Test erkannt:
+
+| Eingebauter Fehler | Ergebnis |
+| --- | --- |
+| Eine falsche Wahl stellt die Karte nicht zurück | Erkannt in Schritt 7: Statt „casa“ kam wieder „árbol“ |
+| Ein falsches Paar zählt als Wiedererkennen | Erkannt in Schritt 8: „Passt nicht“ fehlte |
+| Die Stimme liest ohne Sprache vor | Erkannt in Schritt 6 |
+| Der Import überspringt keine Wörter, die es schon gibt | Erkannt in Schritt 3: Der zweite Import zeigte „6 neu“ |
+| Wiedererkennen ohne fachlichen Schlüssel | Erkannt in Schritt 10: Beim Server fehlten die Schlüssel |
+| Lückentext findet keine Lücke | Erkannt in Schritt 5 |
+| Eine wiedererkannte Karte bleibt heute im Plan | Erkannt in Schritt 8: „casa“ stand in der Runde |
+| Wiedererkennen bringt kein LNG | Erkannt in Schritt 10: Das andere Gerät zeigte nicht 18 XP |
+
+Vitest erkannte sieben weitere eingebaute Fehler: eine wiedererkannte Karte bleibt fällig, Wiedererkennen neuer Karten zählt, Doppelte und andere Sprachen werden importiert, Multiple Choice auch für neue Karten, 2 statt 1 LNG und Wiedererkennen ohne Prüfung auf ein früheres. JUnit erkannte eine falsche Vorlage des Schlüssels in `DedupKeys`.
+
+### Offene Punkte
+
+- **Import auf dem Telefon nicht geprüft.** Die Dateiauswahl von Android und iOS lässt sich im Emulator-Ablauf nicht sicher bedienen; den Import prüfen Vitest und der Browser-Test. Dass `expo-document-picker` und `expo-speech` im Android-Bau stecken, zeigt der Emulator-Ablauf nur indirekt: Ohne sie ließe sich die Sprach-Lens nicht öffnen.
+- **Ob die Stimme hörbar spricht, prüft kein Test.** Der Browser-Test fängt ab, was vorgelesen würde, samt Sprache; im Emulator gibt es keine Prüfung des Tons.
+- Eine getippte Antwort ist auf Android jetzt über Hören geprüft; „Eintippen“ selbst nutzt dasselbe Feld, ist dort aber weiterhin nicht eigens geprüft.
+- Aus den Teilen 1 und 2 unverändert: Die tägliche Sprach-Quest bleibt an Tagen ohne fällige und neue Karten offen. Ändern zwei Geräte ohne Netz dieselbe Quelle, gewinnt die spätere Änderung als Ganzes. Die Pausenuhr der Fitness-Lens kann für ein Bild eine zu große Restzeit zeigen. Der Emulator-Job war zweimal wacklig (Abschnitt 25).
+
+### Bewusste Grenzen von Teil 3
+
+- Vorlesen auf der Karteikarte, die Wahl einer Stimme, Ziel, Lerntage und Serie je Sprache, das Gesamtbild aller Sprachen und eigene Schriften fehlen (ADR 0026).
+- Multiple Choice und Zuordnen gibt es nur für Karten, die schon gelernt sind.
+- Der Import ändert keine bestehenden Einträge und liest keine Anki-Pakete.
 - iOS wird weiterhin nicht gebaut.
 - Die lokalen Browser-Tests laufen gegen die Nachbildung der API, die in der CI gegen die echte.

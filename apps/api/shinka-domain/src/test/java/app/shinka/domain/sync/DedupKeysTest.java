@@ -24,6 +24,19 @@ class DedupKeysTest {
     }
 
     @Test
+    void zaehltEineWiedererkannteKarteJeTagEinmal() {
+        // ADR 0026: Multiple Choice und Zuordnen am selben Tag ergeben denselben Schlüssel.
+        Map<String, Object> choice = Map.of("cardId", "0193a5b0-7c00-7000-8000-000000000001", "day", "2026-12-23",
+                "method", "multiple_choice");
+        Map<String, Object> matching = Map.of("cardId", "0193a5b0-7c00-7000-8000-000000000001", "day", "2026-12-23",
+                "method", "matching");
+        assertEquals(Optional.of("language.card_recognized:0193a5b0-7c00-7000-8000-000000000001:2026-12-23"),
+                DedupKeys.compute("language.card_recognized", choice));
+        assertEquals(DedupKeys.compute("language.card_recognized", choice),
+                DedupKeys.compute("language.card_recognized", matching));
+    }
+
+    @Test
     void lehntUnbekannteTypenUndFehlendeFelderAb() {
         assertThrows(IllegalArgumentException.class, () -> DedupKeys.compute("quest.deleted", Map.of()));
         assertThrows(IllegalArgumentException.class,

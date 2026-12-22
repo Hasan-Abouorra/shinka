@@ -17,6 +17,9 @@ export type ReviewRating = 1 | 2 | 3 | 4;
 /** Abruf-Übungen verändern den Wiederholungsplan; Wiedererkennen zählt nur fürs Tagesziel. */
 export type RecallMethod = 'flashcard' | 'typing' | 'cloze' | 'listening';
 
+/** Wiedererkennen: Multiple Choice und Zuordnen ändern keine Abstände (Konzept, „Übungsformen“). */
+export type RecognitionMethod = 'multiple_choice' | 'matching';
+
 export interface EventPayloads {
   /** `occurrence` ist `once` oder bei Wiederholungen der Termin im Format JJJJ-MM-TT. */
   'quest.completed': {
@@ -40,6 +43,16 @@ export interface EventPayloads {
     readonly rating: ReviewRating;
     readonly method: RecallMethod;
   };
+  /**
+   * Eine Karte richtig wiedererkannt (ADR 0026): Sie zählt für heute als erledigt, ihr Plan bleibt.
+   * `day` ist der lokale Tag JJJJ-MM-TT; je Karte und Tag zählt ein Ereignis.
+   */
+  'language.card_recognized': {
+    readonly v: 1;
+    readonly cardId: EntityId;
+    readonly day: string;
+    readonly method: RecognitionMethod;
+  };
   'knowledge.insight_captured': { readonly v: 1; readonly questId: EntityId; readonly noteId: EntityId };
   'focus.session_completed': { readonly v: 1; readonly questId: EntityId | null; readonly minutes: number };
 }
@@ -51,6 +64,7 @@ export const EVENT_TYPES = [
   'dev.step_completed',
   'fitness.set_logged',
   'language.card_reviewed',
+  'language.card_recognized',
   'knowledge.insight_captured',
   'focus.session_completed',
 ] as const satisfies readonly EventType[];
@@ -83,6 +97,8 @@ export const DEDUP_KEY_TEMPLATES: { readonly [K in EventType]: string | null } =
   'fitness.set_logged': 'fitness.set_logged:{itemId}',
   // Zwei Bewertungen derselben Karte sind zwei echte Wiederholungen.
   'language.card_reviewed': null,
+  // Wiedererkennen zählt je Karte einmal am Tag, auch wenn zwei Geräte es melden.
+  'language.card_recognized': 'language.card_recognized:{cardId}:{day}',
   'knowledge.insight_captured': 'knowledge.insight_captured:{noteId}',
   'focus.session_completed': null,
 };

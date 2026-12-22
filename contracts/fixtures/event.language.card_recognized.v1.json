@@ -1,0 +1,64 @@
+{
+  "$comment": "Beispiel-Nutzlasten für event.language.card_recognized.v1 (ADR 0026). Zod, Ajv und der Java-Validator müssen gleich urteilen.",
+  "valid": [
+    {
+      "v": 1,
+      "cardId": "0193a5b0-7c00-7000-8000-000000000001",
+      "day": "2026-12-23",
+      "method": "multiple_choice"
+    },
+    {
+      "v": 1,
+      "cardId": "0193a5b0-7c00-7000-8000-000000000001",
+      "day": "2027-02-28",
+      "method": "matching"
+    }
+  ],
+  "invalid": [
+    {
+      "why": "Eintippen ist Abruf und gehört ins Lernprotokoll",
+      "payload": {
+        "v": 1,
+        "cardId": "0193a5b0-7c00-7000-8000-000000000001",
+        "day": "2026-12-23",
+        "method": "typing"
+      }
+    },
+    {
+      "why": "Tag fehlt",
+      "payload": {
+        "v": 1,
+        "cardId": "0193a5b0-7c00-7000-8000-000000000001",
+        "method": "matching"
+      }
+    },
+    {
+      "why": "Tag nicht im Format JJJJ-MM-TT",
+      "payload": {
+        "v": 1,
+        "cardId": "0193a5b0-7c00-7000-8000-000000000001",
+        "day": "23.12.2026",
+        "method": "matching"
+      }
+    },
+    {
+      "why": "Wiedererkennen hat keine Bewertung",
+      "payload": {
+        "v": 1,
+        "cardId": "0193a5b0-7c00-7000-8000-000000000001",
+        "day": "2026-12-23",
+        "method": "multiple_choice",
+        "rating": 3
+      }
+    },
+    {
+      "why": "Karte ohne UUIDv7",
+      "payload": {
+        "v": 1,
+        "cardId": "karte-1",
+        "day": "2026-12-23",
+        "method": "multiple_choice"
+      }
+    }
+  ]
+}

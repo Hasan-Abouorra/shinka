@@ -15,7 +15,7 @@ import {
   type VocabEntry,
   type VocabTemplate,
 } from '@shinka/lenses';
-import type { RecallMethod, ReviewRating } from '@shinka/core';
+import { dedupKeyFor, type EntityId, type RecallMethod, type RecognitionMethod, type ReviewRating } from '@shinka/core';
 import type { LocalWriter } from '@shinka/sync';
 
 export interface LanguageRow {
@@ -62,6 +62,22 @@ export const CARDS_OF_LANGUAGES = `SELECT c.id, c.entry_id, c.direction, c.creat
 FROM cards c JOIN vocab_entries e ON e.id = c.entry_id`;
 export const REVIEWS_OF_LANGUAGES = `SELECT r.id, r.card_id, r.rating, r.method, r.reviewed_at, e.language_id
 FROM review_logs r JOIN cards c ON c.id = r.card_id JOIN vocab_entries e ON e.id = c.entry_id`;
+
+/**
+ * Heute wiedererkannte Karten (ADR 0026), für alle Sprachen; welche zu einer Sprache gehören, sieht der
+ * Plan an ihren Karten. Je Karte und Tag gibt es ein Ereignis, doppelte zählt der Plan einmal.
+ */
+export const RECOGNITIONS_OF_DAY = `SELECT id, json_extract(payload, '$.cardId') AS card_id, json_extract(payload, '$.day') AS day
+FROM events WHERE type = 'language.card_recognized' AND local_day = ?`;
+
+/** Ob es das Wiedererkennen einer Karte an diesem Tag schon gibt. */
+export const RECOGNITION_BY_KEY = "SELECT id FROM events WHERE type = 'language.card_recognized' AND dedup_key = ? LIMIT 1";
+
+export interface RecognitionRow {
+  readonly id: string;
+  readonly card_id: string | null;
+  readonly day: string | null;
+}
 
 export function languageOf(row: LanguageRow): Language {
   return {
@@ -171,17 +187,8 @@ export function entryPayloadOf(template: VocabTemplate, values: Readonly<Record<
   return { v: 1, fields };
 }
 
-/** Tags aus einer Eingabe wie „Essen, Verben“: einzeln getrimmt, ohne doppelte, höchstens zehn zu je 40 Zeichen. */
-export function tagsOf(text: string): string[] {
-  const tags: string[] = [];
-  for (const part of text.split(/[,;]/u)) {
-    const tag = Array.from(part.trim().replace(/\s+/gu, ' ')).slice(0, 40).join('');
-    if (tag !== '' && !tags.some((known) => known.toLocaleLowerCase('de') === tag.toLocaleLowerCase('de'))) {
-      tags.push(tag);
-    }
-  }
-  return tags.slice(0, 10);
-}
+/** Seit ADR 0026 in der Lens, damit Formular und CSV-Import dieselbe Regel nutzen. */
+export { tagsOf } from '@shinka/lenses';
 
 /**
  * Legt eine Sprache an, mit Vorlage und täglicher Quest (ADR 0024). Die Quest entsteht zuerst, weil die
@@ -300,6 +307,33 @@ export async function recordReview(
     payload: { v: 1, cardId: review.cardId, rating: review.rating, method: review.method },
   });
   return id;
+}
+
+/**
+ * Eine Karte richtig wiedererkannt, per Multiple Choice oder Zuordnen (ADR 0026): ein Ereignis mit
+ * 1 LNG, je Karte und Tag einmal. Der Plan der Karte bleibt, sie zählt nur für heute als erledigt.
+ * Liefert, ob das Ereignis neu ist.
+ */
+export async function recordRecognition(
+  store: { readonly writer: LocalWriter; readonly database: { getAll<T>(sql: string, parameters?: unknown[]): Promise<T[]> } },
+  recognition: { readonly cardId: string; readonly method: RecognitionMethod },
+  context: { readonly now: string; readonly timeZone: string },
+): Promise<boolean> {
+  const day = localDayOf(context.now, context.timeZone);
+  const payload = { v: 1 as const, cardId: recognition.cardId as EntityId, day, method: recognition.method };
+  const dedupKey = dedupKeyFor('language.card_recognized', payload)!;
+  const earlier = await store.database.getAll<{ id: string }>(RECOGNITION_BY_KEY, [dedupKey]);
+  if (earlier.length > 0) {
+    return false;
+  }
+  await store.writer.insert('events', {
+    type: 'language.card_recognized',
+    occurred_at: context.now,
+    local_day: day,
+    dedup_key: dedupKey,
+    payload,
+  });
+  return true;
 }
 
 /** Ist die tägliche Quest heute noch offen? Erst dann hakt das geschaffte Tagespensum sie ab (ADR 0024). */

@@ -2,7 +2,8 @@
 # auf dem Gerät, mit den nativen Paketen für Schrift und Symbole; dann das Board und der Status in den
 # Details. Schritt 5 (ADR 0022): die Fitness-Lens mit Stepper, Satz abschließen, Pausentimer und
 # Trainingsmodus; ADR 0023: die Dev-Lens. Schritt 6 (ADR 0024): eine Sprache aus der Schnellerfassung
-# und eine bewertete Karte; ADR 0025: eine Recherche mit Quelle, Teilfrage und Erkenntnis. Danach zurück
+# und eine bewertete Karte, ADR 0026: dazu die Übungsform Hören; ADR 0025: eine Recherche mit Quelle,
+# Teilfrage und Erkenntnis. Danach zurück
 # zur Sync-Testansicht, auf der Teil 2 weiterläuft. Eingaben
 # bleiben ohne Umlaute, weil Maestro sie unter Android nicht sicher tippt.
 appId: app.shinka
@@ -475,6 +476,48 @@ name: Quest erfassen und abhaken
 - assertVisible:
     id: language-xp
     text: "1 Bewertung heute · \\+2 XP Languages"
+# Übungsformen (ADR 0026): „Hören“ zeigt statt des Worts „Anhören“; auf dem Gerät liest die Stimme von
+# selbst. Eine falsche Antwort zählt als „Nochmal“, die Karte bleibt heute fällig. Ob die Bewertung mit
+# der Methode „listening“ ankam, prüft run.sh in PostgreSQL.
+- tapOn:
+    id: language-mode-listening
+- extendedWaitUntil:
+    visible:
+      id: language-listen
+    timeout: 10000
+- assertNotVisible:
+    id: card-front-word
+- scrollUntilVisible:
+    element:
+      id: language-answer
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    id: language-answer
+- inputText: comer
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: language-check
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    id: language-check
+- extendedWaitUntil:
+    visible:
+      text: "Nicht ganz · zählt als Nochmal"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: language-xp
+    direction: UP
+    centerElement: true
+    timeout: 15000
+- assertVisible:
+    id: language-xp
+    text: "2 Bewertungen heute · \\+4 XP Languages"
 - scrollUntilVisible:
     element:
       id: detail-back

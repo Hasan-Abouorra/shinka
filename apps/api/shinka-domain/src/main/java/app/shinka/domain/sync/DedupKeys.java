@@ -20,6 +20,7 @@ public final class DedupKeys {
             entry("dev.step_completed", "dev.step_completed:{itemId}"),
             entry("fitness.set_logged", "fitness.set_logged:{itemId}"),
             entry("language.card_reviewed", ""),
+            entry("language.card_recognized", "language.card_recognized:{cardId}:{day}"),
             entry("knowledge.insight_captured", "knowledge.insight_captured:{noteId}"),
             entry("focus.session_completed", ""));
 

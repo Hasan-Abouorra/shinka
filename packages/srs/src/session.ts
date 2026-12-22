@@ -33,6 +33,12 @@ export interface DayPlanInput {
   readonly newCardsPerDay: number;
   /** Zusätzliche neue Karten nach erreichtem Tagesziel, die Bonusrunde. */
   readonly bonusNew?: number;
+  /**
+   * Wiedererkannte Karten mit ihrem lokalen Tag, per Multiple Choice oder Zuordnen (ADR 0026). Eine heute
+   * wiedererkannte Karte, die schon gelernt ist, zählt für heute als erledigt; ihr Plan bleibt. Für neue
+   * Karten zählt Wiedererkennen nicht: Sie lernt man zuerst mit einer Abruf-Übung.
+   */
+  readonly recognized?: readonly { readonly cardId: string; readonly day: string }[];
   readonly options?: SchedulerOptions;
 }
 
@@ -45,11 +51,13 @@ export interface DayPlan {
   /** Neue Karten, die heute noch drankommen. */
   readonly newCount: number;
   readonly reviewedToday: number;
+  /** Heute wiedererkannte Karten, die schon gelernt waren; jede einmal. */
+  readonly recognizedToday: number;
   /** Heute zum ersten Mal gelernte Karten. */
   readonly introducedToday: number;
   /**
-   * Ob das Tagespensum geschafft ist: heute wurde gelernt, nichts ist mehr fällig, und die neuen Karten
-   * des Tages sind durch oder es gibt keine mehr.
+   * Ob das Tagespensum geschafft ist: heute wurde gelernt oder wiedererkannt, nichts ist mehr fällig, und
+   * die neuen Karten des Tages sind durch oder es gibt keine mehr.
    */
   readonly goalReached: boolean;
   readonly schedules: ReadonlyMap<string, CardSchedule>;
@@ -123,10 +131,16 @@ export function planDay(input: DayPlanInput): DayPlan {
     }
   }
 
+  const recognizedToday = new Set(
+    (input.recognized ?? [])
+      .filter((entry) => entry.day === today && known.has(entry.cardId) && schedules.get(entry.cardId)!.phase !== 'new')
+      .map((entry) => entry.cardId),
+  );
+
   const nowMs = Date.parse(input.now);
   const learned = input.cards
     .map((card) => schedules.get(card.id)!)
-    .filter((schedule) => schedule.phase !== 'new' && localDayOf(schedule.due, input.timeZone) <= today)
+    .filter((schedule) => schedule.phase !== 'new' && !recognizedToday.has(schedule.cardId) && localDayOf(schedule.due, input.timeZone) <= today)
     .sort((a, b) => Date.parse(a.due) - Date.parse(b.due) || (a.cardId < b.cardId ? -1 : 1));
   const dueNow = learned.filter((schedule) => Date.parse(schedule.due) <= nowMs).map((schedule) => schedule.cardId);
   const dueLater = learned.filter((schedule) => Date.parse(schedule.due) > nowMs).map((schedule) => schedule.cardId);
@@ -152,8 +166,9 @@ export function planDay(input: DayPlanInput): DayPlan {
     dueCount,
     newCount: fresh.length,
     reviewedToday: reviewedTodayIds.size,
+    recognizedToday: recognizedToday.size,
     introducedToday,
-    goalReached: reviewedTodayIds.size > 0 && dueCount === 0 && fresh.length === 0,
+    goalReached: reviewedTodayIds.size + recognizedToday.size > 0 && dueCount === 0 && fresh.length === 0,
     schedules,
   };
 }

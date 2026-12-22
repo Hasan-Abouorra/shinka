@@ -4,6 +4,7 @@
  * also in der gelernten Sprache.
  */
 import { frontKeys, type CardDirection, type VocabTemplate } from '@shinka/lenses';
+import { withoutGapMarks } from '@shinka/srs';
 
 export interface CardFace {
   readonly key: string;
@@ -22,7 +23,9 @@ export interface CardView {
 
 function faceOf(template: VocabTemplate, fields: ReadonlyMap<string, string>, key: string): CardFace | null {
   const field = template.fields.find((candidate) => candidate.key === key);
-  const value = fields.get(key);
+  const raw = fields.get(key);
+  // Eckige Klammern markieren im Beispielsatz die Lücke für den Lückentext (ADR 0026); die Karte zeigt sie nicht.
+  const value = raw === undefined || key !== 'example' ? raw : withoutGapMarks(raw);
   return field === undefined || value === undefined ? null : { key, label: field.label, value, script: field.script };
 }
 

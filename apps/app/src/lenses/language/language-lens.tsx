@@ -2,7 +2,7 @@ import { router, useIsFocused } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance, type TextStyle } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import type { RecallMethod, ReviewRating } from '@shinka/core';
+import type { RecallMethod, RecognitionMethod, ReviewRating } from '@shinka/core';
 import { entryProblem, type VocabTemplate } from '@shinka/lenses';
 import {
   checkTypedAnswer,
@@ -12,6 +12,7 @@ import {
   ratingForTypedAnswer,
   type AnswerResult,
   type CardSchedule,
+  type MatchCard,
   type Mastery,
   type ReviewLogEntry,
 } from '@shinka/srs';
@@ -22,6 +23,7 @@ import {
   dailyQuestOpen,
   entryPayloadOf,
   languageIdOfQuest,
+  recordRecognition,
   recordReview,
   removeEntry,
   tagsOf,
@@ -29,17 +31,22 @@ import {
   type CardRow,
   type Entry,
   type Language,
+  type RecognitionRow,
   type ReviewRow,
 } from '../../languages/data';
 import { intervalLabel, planOf, reviewOf, sessionCardOf } from '../../languages/day';
+import { doneLine, EXAMPLE_KEY, matchingRoundOf, presentationOf, xpLine, type ExerciseMode, type Presentation } from '../../languages/exercises';
 import { useLanguageData } from '../../languages/hooks';
 import { completeQuestRow } from '../../quests/actions';
 import { QUEST_COLUMNS, type QuestRow } from '../../quests/rows';
+import { useToday } from '../../quests/today';
 import { useRows } from '../../sync/hooks';
 import type { SyncClient } from '../../sync/sync-client';
 import { useNow } from '../../ui/now';
 import { useShortcuts } from '../../ui/shortcuts';
 import { colors, fonts, tint } from '../../ui/theme';
+import { ChoiceOptions, ClozeSentence, ListenButton, MatchingBoard, ModeBar, speak } from './exercises';
+import { ImportEntries } from './import';
 
 /** Farben der vier Stufen aus dem Prototyp, Welt Yoru; mit Asa und Sumi kommen sie in die Tokens. */
 const RATINGS: readonly { readonly rating: ReviewRating; readonly label: string; readonly color: string }[] = [
@@ -83,11 +90,13 @@ function isPresent<T>(value: T | null | undefined): value is T {
 /**
  * Lens „Sprache“ (Roadmap-Schritt 6, Teil 1; ADR 0024): Karteikarten der Sprache, auf die die Quest
  * verweist, mit Selbstbewertung in vier Stufen oder Eintippen; dazu Tagesziel, Prognose, Wortschatz
- * und neue Einträge. Alles läuft auf dem Gerät, auch ohne Netz.
+ * und neue Einträge. Seit Teil 3 (ADR 0026) wählt eine Leiste die Übungsform: Lückentext, Hören,
+ * Multiple Choice und Zuordnen; dazu der Import aus CSV. Alles läuft auf dem Gerät, auch ohne Netz.
  */
 export function LanguageLens({ client, quest, timeZone }: { client: SyncClient; quest: QuestRow; timeZone: string }) {
   const languageId = languageIdOfQuest(quest);
-  const data = useLanguageData(client, languageId);
+  const today = useToday(timeZone);
+  const data = useLanguageData(client, languageId, today);
   if (!data.loaded) {
     return null;
   }
@@ -109,6 +118,7 @@ export function LanguageLens({ client, quest, timeZone }: { client: SyncClient; 
       entries={data.entries}
       cards={data.cards}
       reviews={data.reviews}
+      recognitions={data.recognitions}
     />
   );
 }
@@ -122,6 +132,7 @@ function Practice({
   entries,
   cards,
   reviews,
+  recognitions,
 }: {
   client: SyncClient;
   timeZone: string;
@@ -131,16 +142,36 @@ function Practice({
   entries: readonly Entry[];
   cards: readonly CardRow[];
   reviews: readonly ReviewRow[];
+  recognitions: readonly RecognitionRow[];
 }) {
   const dailyRows = useRows<QuestRow>(client.database, `SELECT ${QUEST_COLUMNS} FROM quests WHERE id = ?`, [language.dailyQuestId ?? '']);
   const dailyQuest = dailyRows[0];
   /** Gerade gespeicherte Bewertungen, bis die Abfrage sie liefert; so springt keine Karte zurück. */
   const [localReviews, setLocalReviews] = useState<readonly ReviewRow[]>([]);
+  /** Ebenso gerade wiedererkannte Karten (ADR 0026). */
+  const [localRecognitions, setLocalRecognitions] = useState<readonly RecognitionRow[]>([]);
   const [bonusNew, setBonusNew] = useState(0);
   const [flipped, setFlipped] = useState(false);
-  const [typing, setTyping] = useState(false);
+  const [mode, setMode] = useState<ExerciseMode>('flashcard');
   const [typed, setTyped] = useState('');
-  const [answered, setAnswered] = useState<{ readonly cardId: string; readonly result: AnswerResult; readonly typed: string } | null>(null);
+  const [answered, setAnswered] = useState<{
+    readonly cardId: string;
+    readonly result: AnswerResult;
+    readonly typed: string;
+  } | null>(null);
+  /** Antwort bei Multiple Choice, bis „Weiter“. */
+  const [chosen, setChosen] = useState<{
+    readonly cardId: string;
+    readonly option: string;
+    readonly correct: boolean;
+  } | null>(null);
+  /** Nach einer falschen Wahl zurückgestellte Karten; sie kommen nach den übrigen wieder. */
+  const [deferred, setDeferred] = useState<readonly string[]>([]);
+  /** Die Runde Zuordnen bleibt stehen, bis alle Paare verbunden sind. */
+  const [round, setRound] = useState<{
+    readonly words: MatchCard[];
+    readonly meanings: MatchCard[];
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [lastAction, setLastAction] = useState(0);
@@ -159,30 +190,100 @@ function Practice({
   }, [message]);
 
   const merged = useMemo(() => mergeReviews(reviews, localReviews), [reviews, localReviews]);
-  const plan = useMemo(() => planOf(language, cards, merged, { now, timeZone, bonusNew }), [language, cards, merged, now, timeZone, bonusNew]);
+  const recognized = useMemo(() => mergeRecognitions(recognitions, localRecognitions), [recognitions, localRecognitions]);
+  const plan = useMemo(
+    () =>
+      planOf(language, cards, merged, {
+        now,
+        timeZone,
+        bonusNew,
+        recognitions: recognized,
+      }),
+    [language, cards, merged, now, timeZone, bonusNew, recognized],
+  );
   const cardsById = useMemo(() => new Map(cards.map((card) => [card.id, card])), [cards]);
   const entriesById = useMemo(() => new Map(entries.map((entry) => [entry.id, entry])), [entries]);
+  const learned = (cardId: string) => plan.schedules.get(cardId)?.phase !== 'new';
 
-  const currentId = answered?.cardId ?? plan.queue[0] ?? null;
+  const pending = plan.queue.filter((id) => !deferred.includes(id));
+  const currentId = answered?.cardId ?? chosen?.cardId ?? pending[0] ?? plan.queue[0] ?? null;
   const card = currentId === null ? undefined : cardsById.get(currentId);
   const entry = card === undefined ? undefined : entriesById.get(card.entry_id);
   const direction = card?.direction === 'reverse' ? 'reverse' : 'forward';
   const view = entry === undefined ? null : cardViewOf(template, entry.fields, direction);
-  const typingCard = typing && view !== null && view.answers.length > 0;
-  const showBack = answered !== null || flipped;
+  const previews = useMemo(() => {
+    if (card === undefined) {
+      return null;
+    }
+    const own: ReviewLogEntry[] = merged
+      .filter((review) => review.card_id === card.id)
+      .map(reviewOf)
+      .filter(isPresent);
+    const session = sessionCardOf(card);
+    return session === null
+      ? null
+      : previewRatings(card.id, session.createdAt, own, now, {
+          desiredRetention: language.desiredRetention,
+        });
+  }, [card, merged, now, language.desiredRetention]);
+
+  const presentation: Presentation =
+    entry === undefined || card === undefined
+      ? { kind: 'flashcard' }
+      : presentationOf({
+          mode,
+          direction,
+          template,
+          entry,
+          learned: learned(card.id),
+          entries,
+          languageCode: language.code,
+          seed: `${card.id}|${plan.today}`,
+        });
+  /** Formen mit Eingabefeld; bewertet wird wie beim Eintippen (ADR 0008 und 0026). */
+  const inputKind = presentation.kind === 'typing' || presentation.kind === 'cloze' || presentation.kind === 'listening';
+  const showBack = answered !== null || flipped || chosen !== null;
+  const matching =
+    mode === 'matching'
+      ? (round ??
+        matchingRoundOf({
+          queue: pending,
+          learned,
+          cards: cardsById,
+          entries: entriesById,
+          template,
+          seed: `${plan.today}|${pending.join(',')}`,
+        }))
+      : null;
 
   useEffect(() => {
     shownAt.current = Date.now();
   }, [currentId]);
 
-  const previews = useMemo(() => {
-    if (card === undefined) {
-      return null;
+  // Auf dem Gerät liest die Stimme gleich vor; der Browser verlangt dafür einen Tipp auf „Anhören“.
+  const spoken = presentation.kind === 'listening' ? presentation.spoken : null;
+  const speechFailed = `Vorlesen ging nicht. Prüfe, ob dein Gerät eine Stimme für ${language.name} hat.`;
+  useEffect(() => {
+    if (spoken !== null && Platform.OS !== 'web') {
+      speak(spoken, language.code, () => setMessage(speechFailed));
     }
-    const own: ReviewLogEntry[] = merged.filter((review) => review.card_id === card.id).map(reviewOf).filter(isPresent);
-    const session = sessionCardOf(card);
-    return session === null ? null : previewRatings(card.id, session.createdAt, own, now, { desiredRetention: language.desiredRetention });
-  }, [card, merged, now, language.desiredRetention]);
+  }, [currentId, spoken, language.code, speechFailed]);
+
+  /** Hakt die tägliche Quest ab, sobald eine Bewertung oder ein Wiedererkennen das Tagesziel erreicht. */
+  const completeIfGoal = async (nextReviews: readonly ReviewRow[], nextRecognitions: readonly RecognitionRow[], at: string) => {
+    const after = planOf(language, cards, nextReviews, {
+      now: at,
+      timeZone,
+      bonusNew,
+      recognitions: nextRecognitions,
+    });
+    const occurrence = dailyQuest === undefined ? null : `${dailyQuest.id}:${dailyQuest.due_on}`;
+    if (after.goalReached && dailyQuest !== undefined && dailyQuestOpen(dailyQuest, after.today) && completed.current !== occurrence) {
+      completed.current = occurrence;
+      await completeQuestRow(client, dailyQuest, { now: at, timeZone });
+      setMessage('Tagesziel erreicht. Die tägliche Quest ist erledigt.');
+    }
+  };
 
   const rate = async (rating: ReviewRating, method: RecallMethod): Promise<boolean> => {
     if (busy || card === undefined) {
@@ -205,13 +306,35 @@ function Practice({
       setLocalReviews(nextLocal);
       setFlipped(false);
       setLastAction(moment.getTime());
-      const after = planOf(language, cards, mergeReviews(reviews, nextLocal), { now: at, timeZone, bonusNew });
-      const occurrence = dailyQuest === undefined ? null : `${dailyQuest.id}:${dailyQuest.due_on}`;
-      if (after.goalReached && dailyQuest !== undefined && dailyQuestOpen(dailyQuest, after.today) && completed.current !== occurrence) {
-        completed.current = occurrence;
-        await completeQuestRow(client, dailyQuest, { now: at, timeZone });
-        setMessage('Tagesziel erreicht. Die tägliche Quest ist erledigt.');
-      }
+      await completeIfGoal(mergeReviews(reviews, nextLocal), recognized, at);
+      return true;
+    } catch (thrown) {
+      setMessage(`Das ging nicht: ${messageOf(thrown)}`);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Wiedererkannt: für heute erledigt, 1 LNG, der Plan der Karte bleibt (ADR 0026). */
+  const recognize = async (cardId: string, method: RecognitionMethod): Promise<boolean> => {
+    if (busy) {
+      return false;
+    }
+    setBusy(true);
+    try {
+      const moment = new Date();
+      const at = moment.toISOString();
+      await recordRecognition(client, { cardId, method }, { now: at, timeZone });
+      const row: RecognitionRow = {
+        id: `lokal-${cardId}`,
+        card_id: cardId,
+        day: plan.today,
+      };
+      const nextLocal = [...localRecognitions, row];
+      setLocalRecognitions(nextLocal);
+      setLastAction(moment.getTime());
+      await completeIfGoal(merged, mergeRecognitions(recognitions, nextLocal), at);
       return true;
     } catch (thrown) {
       setMessage(`Das ging nicht: ${messageOf(thrown)}`);
@@ -222,50 +345,140 @@ function Practice({
   };
 
   const check = async () => {
-    if (card === undefined || view === null || busy) {
+    if (card === undefined || busy || !inputKind) {
       return;
     }
-    const result = checkTypedAnswer(typed, view.answers, { locale: language.code, ignoreMarks: language.ignoreMarks });
+    const expected = presentation.kind === 'cloze' ? [presentation.cloze.answer] : presentation.kind === 'typing' || presentation.kind === 'listening' ? presentation.answers : [];
+    const result = checkTypedAnswer(typed, expected, {
+      locale: language.code,
+      ignoreMarks: language.ignoreMarks,
+    });
     setAnswered({ cardId: card.id, result, typed });
-    const saved = await rate(ratingForTypedAnswer(result), 'typing');
+    const saved = await rate(ratingForTypedAnswer(result), presentation.kind);
     if (!saved) {
       setAnswered(null);
     }
   };
 
+  const choose = async (option: string) => {
+    if (card === undefined || presentation.kind !== 'choice' || busy) {
+      return;
+    }
+    const correct = option === presentation.correct;
+    setChosen({ cardId: card.id, option, correct });
+    if (correct && !(await recognize(card.id, 'multiple_choice'))) {
+      setChosen(null);
+    }
+  };
+
   const next = () => {
+    if (chosen !== null && !chosen.correct) {
+      setDeferred((current) => [...current.filter((id) => id !== chosen.cardId), chosen.cardId]);
+    }
     setAnswered(null);
+    setChosen(null);
     setTyped('');
     setFlipped(false);
+  };
+
+  const changeMode = (value: ExerciseMode) => {
+    setMode(value);
+    setTyped('');
+    setAnswered(null);
+    setChosen(null);
+    setFlipped(false);
+    setRound(null);
+  };
+
+  const match = async (pair: MatchCard): Promise<boolean> => {
+    if (matching === null) {
+      return false;
+    }
+    // Ab dem ersten Paar bleibt die Runde stehen, auch wenn die Karte aus dem Plan des Tages fällt.
+    setRound(matching);
+    const saved = await recognize(pair.cardId, 'matching');
+    if (saved) {
+      const done = new Set([...matchedOf(matching, recognized), pair.cardId]);
+      if (matching.words.every((word) => done.has(word.cardId))) {
+        setRound(null);
+        setMessage('Alle Paare verbunden.');
+      }
+    }
+    return saved;
   };
 
   const focused = useIsFocused();
   useShortcuts(
     [
-      { key: ' ', run: () => (answered !== null ? next() : typingCard ? undefined : setFlipped(true)) },
+      { key: ' ', run: () => (answered !== null || chosen !== null ? next() : presentation.kind === 'flashcard' ? setFlipped(true) : undefined) },
       ...RATINGS.map(({ rating }) => ({
         key: String(rating),
         run: () => {
-          if (flipped && answered === null && !typingCard) {
+          if (flipped && answered === null && presentation.kind === 'flashcard') {
             void rate(rating, 'flashcard');
           }
         },
       })),
     ],
-    focused && card !== undefined,
+    focused && card !== undefined && matching === null,
   );
 
+  const done = plan.reviewedToday + plan.recognizedToday;
   const remaining = plan.dueCount + plan.newCount;
-  const goal = plan.reviewedToday + remaining;
+  const goal = done + remaining;
   const bonusAvailable = useMemo(
-    () => plan.goalReached && planOf(language, cards, merged, { now, timeZone, bonusNew: bonusNew + BONUS_CARDS }).newCount > 0,
-    [plan.goalReached, language, cards, merged, now, timeZone, bonusNew],
+    () =>
+      plan.goalReached &&
+      planOf(language, cards, merged, {
+        now,
+        timeZone,
+        bonusNew: bonusNew + BONUS_CARDS,
+        recognitions: recognized,
+      }).newCount > 0,
+    [plan.goalReached, language, cards, merged, now, timeZone, bonusNew, recognized],
   );
+  const rtl = language.direction === 'rtl';
+
+  /** Vorder- und Rückseite der Karte; je nach Form mit Lücke oder mit „Anhören“ statt des Worts. */
+  const faces =
+    view === null ? null : (
+      <View style={styles.cardFaces}>
+        {presentation.kind === 'cloze' ? (
+          <>
+            <ClozeSentence cloze={presentation.cloze} revealed={showBack} rtl={rtl} />
+            <Text style={styles.small} testID="language-cloze-hint">
+              {presentation.hint}
+            </Text>
+          </>
+        ) : presentation.kind === 'listening' && !showBack ? (
+          <>
+            <ListenButton onPress={() => speak(presentation.spoken, language.code, () => setMessage(speechFailed))} />
+            <Text style={styles.small}>Hör zu und schreib, was du hörst.</Text>
+          </>
+        ) : (
+          view.front.map((face, index) => (
+            <FaceText key={face.key} face={face} language={language} size={showBack ? 'small' : index === 0 ? 'large' : 'medium'} testID={`card-front-${face.key}`} />
+          ))
+        )}
+        {showBack ? (
+          <View style={styles.back} testID="language-card-back">
+            {view.back.map((face, index) => (
+              <View key={face.key} style={styles.backField}>
+                {index > 0 && <Text style={styles.fieldLabel}>{face.label}</Text>}
+                <FaceText face={face} language={language} size={index === 0 ? 'medium' : 'body'} testID={`card-back-${face.key}`} />
+              </View>
+            ))}
+          </View>
+        ) : (
+          presentation.kind === 'flashcard' && <Text style={styles.small}>Tippen zum Umdrehen</Text>
+        )}
+      </View>
+    );
 
   return (
     <View style={styles.lens} testID="language-lens">
       <View style={styles.headRow}>
-        <Ring done={plan.reviewedToday} goal={goal} />
+        <Ring done={done} goal={goal} />
         <View style={styles.headText}>
           <Text style={styles.goalText} testID="language-goal">
             {cards.length === 0
@@ -279,9 +492,9 @@ function Practice({
           <Text style={styles.muted}>
             {language.name} · {entries.length} {entries.length === 1 ? 'Eintrag' : 'Einträge'} · {language.newCardsPerDay} neue am Tag
           </Text>
-          {plan.reviewedToday > 0 && (
+          {done > 0 && (
             <Text style={styles.xp} testID="language-xp">
-              {plan.reviewedToday} {plan.reviewedToday === 1 ? 'Bewertung' : 'Bewertungen'} heute · +{plan.reviewedToday * 2} XP Languages
+              {xpLine(plan.reviewedToday, plan.recognizedToday)}
             </Text>
           )}
         </View>
@@ -293,52 +506,38 @@ function Practice({
         </Text>
       )}
 
-      {view !== null && card !== undefined && (
+      {cards.length > 0 && <ModeBar mode={mode} onChange={changeMode} />}
+
+      {matching !== null && (
+        <MatchingBoard key={matching.words.map((word) => word.cardId).join(',')} words={matching.words} meanings={matching.meanings} rtl={rtl} busy={busy} onMatch={match} />
+      )}
+
+      {matching === null && view !== null && card !== undefined && (
         <View style={styles.practice}>
           <View style={styles.modeRow}>
             <Text style={styles.small}>{direction === 'forward' ? `${language.name} → ${baseName(language)}` : `${baseName(language)} → ${language.name}`}</Text>
-            <Pressable
-              role="switch"
-              aria-checked={typing}
-              testID="language-typing"
-              onPress={() => {
-                setTyping((current) => !current);
-                setTyped('');
-              }}
-              style={[styles.toggle, typing && styles.toggleOn]}
-            >
-              <Text style={styles.toggleText}>Eintippen</Text>
-            </Pressable>
+            {presentation.kind !== 'flashcard' && <Text style={styles.small}>{PRESENTATION_LABELS[presentation.kind]}</Text>}
           </View>
 
-          <Pressable
-            role="button"
-            testID="language-card"
-            accessibilityLabel={showBack ? 'Rückseite der Karte' : 'Karte umdrehen'}
-            disabled={showBack || typingCard}
-            onPress={() => setFlipped(true)}
-            style={styles.card}
-          >
-            <View style={styles.cardFaces}>
-              {view.front.map((face, index) => (
-                <FaceText key={face.key} face={face} language={language} size={showBack ? 'small' : index === 0 ? 'large' : 'medium'} testID={`card-front-${face.key}`} />
-              ))}
-              {showBack ? (
-                <View style={styles.back} testID="language-card-back">
-                  {view.back.map((face, index) => (
-                    <View key={face.key} style={styles.backField}>
-                      {index > 0 && <Text style={styles.fieldLabel}>{face.label}</Text>}
-                      <FaceText face={face} language={language} size={index === 0 ? 'medium' : 'body'} testID={`card-back-${face.key}`} />
-                    </View>
-                  ))}
-                </View>
-              ) : (
-                !typingCard && <Text style={styles.small}>Tippen zum Umdrehen</Text>
-              )}
+          {presentation.kind === 'flashcard' ? (
+            <Pressable
+              role="button"
+              testID="language-card"
+              accessibilityLabel={showBack ? 'Rückseite der Karte' : 'Karte umdrehen'}
+              disabled={showBack}
+              onPress={() => setFlipped(true)}
+              style={styles.card}
+            >
+              {faces}
+            </Pressable>
+          ) : (
+            // Kein Knopf: Die Karte dreht sich hier über die Antwort um, und „Anhören“ liegt darin.
+            <View testID="language-card" style={styles.card}>
+              {faces}
             </View>
-          </Pressable>
+          )}
 
-          {typingCard && answered === null && (
+          {inputKind && answered === null && (
             <View style={styles.typeRow}>
               <TextInput
                 testID="language-answer"
@@ -350,13 +549,23 @@ function Practice({
                 placeholderTextColor={colors.muted}
                 autoCapitalize="none"
                 autoCorrect={false}
-                style={[styles.input, styles.typeInput, language.direction === 'rtl' && styles.rtlInput]}
+                style={[styles.input, styles.typeInput, rtl && styles.rtlInput]}
                 returnKeyType="done"
               />
               <Pressable role="button" testID="language-check" disabled={busy} style={[styles.primarySmall, busy && styles.disabled]} onPress={() => void check()}>
                 <Text style={styles.primaryText}>Prüfen</Text>
               </Pressable>
             </View>
+          )}
+          {presentation.kind === 'choice' && (
+            <ChoiceOptions
+              options={presentation.options}
+              correct={presentation.correct}
+              chosen={chosen?.option ?? null}
+              disabled={busy}
+              rtl={rtl && direction === 'reverse'}
+              onChoose={(option) => void choose(option)}
+            />
           )}
           {answered !== null && (
             <View style={styles.verdict} testID="language-verdict">
@@ -369,11 +578,23 @@ function Practice({
               </Pressable>
             </View>
           )}
-          {typing && !typingCard && answered === null && (
-            <Text style={styles.small}>Diese Richtung drehst du um; eingetippt wird in der gelernten Sprache.</Text>
+          {chosen !== null && (
+            <View style={styles.verdict} testID="language-verdict">
+              <Text style={[styles.verdictText, { color: chosen.correct ? colors.positive : colors.critical }]}>
+                {chosen.correct ? 'Richtig · für heute erledigt, der Plan bleibt' : 'Nicht ganz · die Karte kommt später noch einmal'}
+              </Text>
+              <Pressable role="button" testID="language-next" style={styles.primarySmall} onPress={next}>
+                <Text style={styles.primaryText}>Weiter</Text>
+              </Pressable>
+            </View>
+          )}
+          {mode !== 'flashcard' && presentation.kind === 'flashcard' && answered === null && (
+            <Text style={styles.small} testID="language-fallback">
+              {FALLBACK_HINTS[mode]}
+            </Text>
           )}
 
-          {!typingCard && answered === null && (
+          {presentation.kind === 'flashcard' && answered === null && (
             <View style={[styles.ratings, !showBack && styles.ratingsHidden]} role="group" aria-label="Wie gut wusstest du es?">
               {RATINGS.map(({ rating, label, color }) => (
                 <Pressable
@@ -393,13 +614,11 @@ function Practice({
         </View>
       )}
 
-      {view === null && plan.goalReached && (
+      {matching === null && view === null && plan.goalReached && (
         <View style={styles.system} testID="language-done">
           <Text style={styles.systemLabel}>System</Text>
           <Text style={styles.systemTitle}>Tagesziel erreicht</Text>
-          <Text style={styles.muted}>
-            {plan.reviewedToday} {plan.reviewedToday === 1 ? 'Bewertung' : 'Bewertungen'} heute. Morgen geht es mit den fälligen Karten weiter.
-          </Text>
+          <Text style={styles.muted}>{doneLine(plan.reviewedToday, plan.recognizedToday)} Morgen geht es mit den fälligen Karten weiter.</Text>
           {bonusAvailable ? (
             <Pressable role="button" testID="language-bonus" style={styles.secondary} onPress={() => setBonusNew((current) => current + BONUS_CARDS)}>
               <Text style={styles.secondaryText}>Bonusrunde starten</Text>
@@ -409,7 +628,7 @@ function Practice({
           )}
         </View>
       )}
-      {view === null && !plan.goalReached && (
+      {matching === null && view === null && !plan.goalReached && (
         <Text style={styles.notice} testID="language-empty">
           {cards.length === 0
             ? 'Noch keine Karten. Leg unten den ersten Eintrag an; aus jedem entstehen zwei Karten.'
@@ -423,6 +642,8 @@ function Practice({
 
       <AddEntry client={client} language={language} template={template} templateId={templateId} />
 
+      <ImportEntries client={client} language={language} template={template} templateId={templateId} entries={entries} />
+
       <Pressable
         role="link"
         testID="language-edit"
@@ -433,6 +654,37 @@ function Practice({
       </Pressable>
     </View>
   );
+}
+
+/** Überschrift über der Karte, wenn sie nicht als Karteikarte kommt. */
+const PRESENTATION_LABELS: Readonly<Record<Exclude<Presentation['kind'], 'flashcard'>, string>> = {
+  typing: 'Eintippen',
+  cloze: 'Lückentext',
+  listening: 'Hören',
+  choice: 'Multiple Choice',
+};
+
+/** Warum eine Karte trotz gewählter Form als Karteikarte kommt. */
+const FALLBACK_HINTS: Readonly<Record<Exclude<ExerciseMode, 'flashcard'>, string>> = {
+  typing: 'Diese Richtung drehst du um; eingetippt wird in der gelernten Sprache.',
+  cloze: 'Diese Karte hat keinen Beispielsatz mit Lücke; sie kommt als Karteikarte.',
+  listening: 'Gehört werden Karten vom Wort zur Bedeutung; diese kommt als Karteikarte.',
+  choice: 'Multiple Choice gibt es für gelernte Karten mit drei anderen Antworten; diese kommt als Karteikarte.',
+  matching: 'Zum Zuordnen fehlen zwei gelernte Karten; diese kommt als Karteikarte.',
+};
+
+function mergeRecognitions(stored: readonly RecognitionRow[], local: readonly RecognitionRow[]): readonly RecognitionRow[] {
+  if (local.length === 0) {
+    return stored;
+  }
+  const known = new Set(stored.map((row) => `${row.card_id}|${row.day}`));
+  return [...stored, ...local.filter((row) => !known.has(`${row.card_id}|${row.day}`))];
+}
+
+/** Karten einer Runde, die heute schon wiedererkannt sind. */
+function matchedOf(round: { readonly words: readonly MatchCard[] }, recognized: readonly RecognitionRow[]): string[] {
+  const ids = new Set(recognized.map((row) => row.card_id));
+  return round.words.map((word) => word.cardId).filter((id) => ids.has(id));
 }
 
 function baseName(language: Language): string {
@@ -814,6 +1066,11 @@ function EntryForm({
               autoCapitalize="none"
               style={[styles.input, field.key === 'example' && styles.multiline, rtl && styles.rtlInput]}
             />
+            {field.key === EXAMPLE_KEY && (
+              <Text style={styles.small} testID={`${testPrefix}-example-hint`}>
+                Für den Lückentext findet die App das Wort im Satz selbst. Steht es dort in anderer Form, setze es in eckige Klammern, etwa „Gestern [trank] ich Wasser.“
+              </Text>
+            )}
           </View>
         );
       })}
@@ -898,23 +1155,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  toggle: {
-    minHeight: 36,
-    paddingHorizontal: 12,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.line,
-    justifyContent: 'center',
-  },
-  toggleOn: {
-    borderColor: colors.lng,
-    backgroundColor: tint(colors.lng, 0.16),
-  },
-  toggleText: {
-    color: colors.ink,
-    fontFamily: fonts.medium,
-    fontSize: 13,
-  },
   card: {
     minHeight: 220,
     padding: 22,
@@ -952,6 +1192,8 @@ const styles = StyleSheet.create({
   },
   typeInput: {
     flex: 1,
+    // Im Browser hat ein Eingabefeld eine Mindestbreite aus seinem Inhalt; ohne 0 ragte es auf dem Telefon über den Rand.
+    minWidth: 0,
   },
   verdict: {
     gap: 8,
