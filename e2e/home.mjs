@@ -174,9 +174,11 @@ const passed = await runScenario(
       if (phone.some((item) => Math.abs(item.x - phone[0].x) > 2) || !(phone[0].y < phone[1].y && phone[1].y < phone[2].y)) {
         throw new Error(`Auf dem Smartphone stehen die Widgets in einer Spalte untereinander: ${JSON.stringify(phone)}`);
       }
-      const desktop = await Promise.all(['home-main-empty', 'home-rhythm', 'home-upcoming'].map((id) => box(b, id)));
-      if (!(desktop[0].x + desktop[0].width <= desktop[1].x && desktop[1].x + desktop[1].width <= desktop[2].x) || desktop[1].y > desktop[0].y + desktop[0].height) {
-        throw new Error(`Auf dem Desktop stehen Hauptquest, Rhythmus und Termine in drei Spalten nebeneinander: ${JSON.stringify(desktop)}`);
+      // Seit ADR 0028 ein Raster aus drei Spalten: Hauptquest (M) und Rhythmus (S) nebeneinander, die Termine (S) darunter.
+      const [main, rhythm, upcoming] = await Promise.all(['home-widget-main', 'home-widget-rhythm', 'home-widget-upcoming'].map((id) => box(b, id)));
+      const near = (x, y) => Math.abs(x - y) <= 2;
+      if (!near(main.y, rhythm.y) || !near(main.width, 2 * rhythm.width + 18) || !near(upcoming.width, rhythm.width) || upcoming.y <= rhythm.y) {
+        throw new Error(`Auf dem Desktop stehen die Widgets in einem Raster aus drei Spalten: ${JSON.stringify({ main, rhythm, upcoming })}`);
       }
       if (await b.page.getByTestId('home-capture').isVisible()) {
         throw new Error('Auf dem Desktop erstellt die Seitenleiste Quests, Home braucht kein Plus');

@@ -75,14 +75,17 @@ function dueText(quest: QuestRow, today: string): string | null {
   return quest.due_on < today ? `überfällig seit ${dayLabel(quest.due_on, today)}` : `fällig ${due}`;
 }
 
-/** Die Hauptquest des Tages; ein Tippen öffnet sie wie in der Liste. */
+/** Die Hauptquest des Tages; ein Tippen öffnet sie wie in der Liste, „Abhaken“ erledigt sie (ADR 0028). */
 export function MainQuest({
   quest,
   items,
   today,
   doneToday,
   undated,
+  selected,
+  busy,
   onOpen,
+  onToggle,
   onShowQuests,
 }: {
   quest: QuestRow | null;
@@ -90,7 +93,10 @@ export function MainQuest({
   today: string;
   doneToday: number;
   undated: number;
+  selected: boolean;
+  busy: boolean;
   onOpen: (quest: QuestRow) => void;
+  onToggle: (quest: QuestRow) => void;
   onShowQuests: () => void;
 }) {
   if (quest === null) {
@@ -127,53 +133,68 @@ export function MainQuest({
   return (
     <View style={styles.section}>
       <SectionLabel>Hauptquest</SectionLabel>
-      <Pressable
-        role="button"
-        accessibilityLabel={`Hauptquest öffnen: ${quest.title}`}
-        style={({ pressed }) => [styles.card, styles.mainCard, pressed && styles.pressed]}
-        onPress={() => onOpen(quest)}
-        testID="home-main-quest"
-      >
+      <View style={[styles.card, styles.mainCard, selected && styles.cardSelected]} testID="home-main-card">
         <Text style={[styles.mainSigil, { color: tint(color, 0.14) }]} aria-hidden>
           {view.sigil}
         </Text>
-        <View style={styles.mainTop}>
-          <View style={styles.area}>
-            <View style={[styles.diamond, { backgroundColor: color }]} />
-            <Text style={styles.small}>{[view.label, priority].filter((part) => part !== null).join(' · ')}</Text>
+        <Pressable
+          role="button"
+          aria-current={selected ? 'true' : undefined}
+          accessibilityLabel={`Hauptquest öffnen: ${quest.title}`}
+          style={({ pressed }) => [styles.mainOpen, pressed && styles.pressed]}
+          onPress={() => onOpen(quest)}
+          testID="home-main-quest"
+        >
+          <View style={styles.mainTop}>
+            <View style={styles.area}>
+              <View style={[styles.diamond, { backgroundColor: color }]} />
+              <Text style={styles.small}>{[view.label, priority].filter((part) => part !== null).join(' · ')}</Text>
+            </View>
+            {due !== null && <Text style={styles.smallMuted}>{due}</Text>}
           </View>
-          {due !== null && <Text style={styles.smallMuted}>{due}</Text>}
-        </View>
-        <Text style={styles.mainTitle} testID="home-main-title">
-          {quest.title}
-        </Text>
-        {!recurring && stage >= 0 && (
-          <View style={styles.stages} accessible accessibilityLabel={`Status: ${BOARD_TITLES[BOARD_STATUSES[stage]!]}`} testID="home-main-stage">
-            {BOARD_STATUSES.map((status, index) => (
-              <View key={status} style={styles.stage}>
-                <View
-                  style={[
-                    styles.stageBar,
-                    index < stage && { backgroundColor: tint(color, 0.5) },
-                    index === stage && { backgroundColor: color },
-                  ]}
-                />
-                <Text style={index === stage ? styles.stageCurrent : styles.stageLabel}>{BOARD_TITLES[status]}</Text>
-              </View>
-            ))}
-          </View>
-        )}
-        {progress !== null && (
-          <View style={styles.track}>
-            <View style={[styles.fill, { width: `${Math.round(progress * 100)}%`, backgroundColor: color }]} />
-          </View>
-        )}
-        {summary !== '' && (
-          <Text style={styles.small} testID="home-main-summary">
-            {summary}
+          <Text style={styles.mainTitle} testID="home-main-title">
+            {quest.title}
           </Text>
-        )}
-      </Pressable>
+          {!recurring && stage >= 0 && (
+            <View style={styles.stages} accessible accessibilityLabel={`Status: ${BOARD_TITLES[BOARD_STATUSES[stage]!]}`} testID="home-main-stage">
+              {BOARD_STATUSES.map((status, index) => (
+                <View key={status} style={styles.stage}>
+                  <View
+                    style={[
+                      styles.stageBar,
+                      index < stage && { backgroundColor: tint(color, 0.5) },
+                      index === stage && { backgroundColor: color },
+                    ]}
+                  />
+                  <Text style={index === stage ? styles.stageCurrent : styles.stageLabel}>{BOARD_TITLES[status]}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+          {progress !== null && (
+            <View style={styles.track}>
+              <View style={[styles.fill, { width: `${Math.round(progress * 100)}%`, backgroundColor: color }]} />
+            </View>
+          )}
+          {summary !== '' && (
+            <Text style={styles.small} testID="home-main-summary">
+              {summary}
+            </Text>
+          )}
+        </Pressable>
+        <Pressable
+          role="checkbox"
+          aria-checked={false}
+          disabled={busy}
+          accessibilityLabel={`Erledigt: ${quest.title}`}
+          style={({ pressed }) => [styles.doneButton, pressed && styles.pressed, busy && styles.busy]}
+          onPress={() => onToggle(quest)}
+          testID={`home-check-${quest.id}`}
+        >
+          <View style={[styles.checkBox, { borderColor: color }]} />
+          <Text style={styles.buttonText}>Abhaken</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -183,54 +204,144 @@ export function SideQuests({
   quests,
   more,
   itemsByQuest,
+  selectedId,
+  busy,
   onOpen,
+  onToggle,
   onShowQuests,
 }: {
   quests: readonly QuestRow[];
   more: number;
   itemsByQuest: ReadonlyMap<string, ItemCount>;
+  selectedId: string | null;
+  busy: boolean;
   onOpen: (quest: QuestRow) => void;
+  onToggle: (quest: QuestRow) => void;
   onShowQuests: () => void;
 }) {
   return (
     <View style={styles.section}>
       <SectionLabel>Nebenquests</SectionLabel>
       <View style={[styles.card, styles.listCard]} testID="home-side-quests">
+        {quests.length === 0 && <Text style={[styles.smallMuted, styles.placeholder]}>Heute keine weiteren Quests.</Text>}
         {quests.map((quest, index) => {
           const view = lensViewOf(quest.lens);
           const color = colors[view.color];
+          const selected = quest.id === selectedId;
           return (
-            <Pressable
-              key={quest.id}
-              role="button"
-              accessibilityLabel={`Quest öffnen: ${quest.title}`}
-              style={({ pressed }) => [styles.sideRow, index > 0 && styles.rowBorder, pressed && styles.pressed]}
-              onPress={() => onOpen(quest)}
-              testID={`home-side-row-${quest.id}`}
-            >
-              <View style={[styles.sigilBox, { backgroundColor: tint(color, 0.18) }]}>
-                <Text style={[styles.sigil, { color }]} aria-hidden>
-                  {view.sigil}
-                </Text>
-              </View>
-              <View style={styles.sideText}>
-                <Text style={styles.rowTitle} numberOfLines={2}>
-                  {quest.title}
-                </Text>
-                <Text style={styles.smallMuted} numberOfLines={1}>
-                  {metaOf(quest, itemsByQuest.get(quest.id))}
-                </Text>
-              </View>
-              <Icon name="chevron" color={colors.muted} size={18} />
-            </Pressable>
+            <View key={quest.id} style={[styles.sideRow, index > 0 && styles.rowBorder, selected && styles.rowSelected]}>
+              {selected && <View style={[styles.marker, { backgroundColor: tint(color, 0.9) }]} />}
+              <Pressable
+                role="checkbox"
+                aria-checked={false}
+                disabled={busy}
+                accessibilityLabel={`Erledigt: ${quest.title}`}
+                style={[styles.check, busy && styles.busy]}
+                onPress={() => onToggle(quest)}
+                testID={`home-check-${quest.id}`}
+              >
+                <View style={[styles.checkBox, { borderColor: color }]} />
+              </Pressable>
+              <Pressable
+                role="button"
+                aria-current={selected ? 'true' : undefined}
+                accessibilityLabel={`Quest öffnen: ${quest.title}`}
+                style={({ pressed }) => [styles.sideOpen, pressed && styles.pressed]}
+                onPress={() => onOpen(quest)}
+                testID={`home-side-row-${quest.id}`}
+              >
+                <View style={[styles.sigilBox, { backgroundColor: tint(color, 0.18) }]}>
+                  <Text style={[styles.sigil, { color }]} aria-hidden>
+                    {view.sigil}
+                  </Text>
+                </View>
+                <View style={styles.sideText}>
+                  <Text style={styles.rowTitle} numberOfLines={2}>
+                    {quest.title}
+                  </Text>
+                  <Text style={styles.smallMuted} numberOfLines={1}>
+                    {metaOf(quest, itemsByQuest.get(quest.id))}
+                  </Text>
+                </View>
+                <Icon name="chevron" color={colors.muted} size={18} />
+              </Pressable>
+            </View>
           );
         })}
         {more > 0 && (
-          <Pressable role="link" style={[styles.sideRow, styles.rowBorder]} onPress={onShowQuests} testID="home-side-more">
+          <Pressable role="link" style={[styles.moreRow, styles.rowBorder]} onPress={onShowQuests} testID="home-side-more">
             <Text style={styles.linkText}>{more === 1 ? '1 weitere Quest für heute' : `${more} weitere Quests für heute`}</Text>
           </Pressable>
         )}
       </View>
+    </View>
+  );
+}
+
+/** Knöpfe unter einem Widget, während man das Raster anpasst (Prototyp „Layout anpassen“, ADR 0028). */
+export function WidgetEditBar({
+  widget,
+  name,
+  size,
+  first,
+  last,
+  onMove,
+  onSize,
+  onHide,
+}: {
+  widget: string;
+  name: string;
+  size: string;
+  first: boolean;
+  last: boolean;
+  onMove: (step: -1 | 1) => void;
+  onSize: () => void;
+  onHide: () => void;
+}) {
+  const buttons: readonly { key: string; label: string; hint: string; disabled: boolean; run: () => void }[] = [
+    { key: 'up', label: 'Nach vorn', hint: `${name} nach vorn`, disabled: first, run: () => onMove(-1) },
+    { key: 'down', label: 'Nach hinten', hint: `${name} nach hinten`, disabled: last, run: () => onMove(1) },
+    { key: 'size', label: `Größe ${size}`, hint: `Größe von ${name}: ${size}`, disabled: false, run: onSize },
+    { key: 'hide', label: 'Ausblenden', hint: `${name} ausblenden`, disabled: false, run: onHide },
+  ];
+  return (
+    <View style={styles.editBar} testID={`home-edit-${widget}`}>
+      {buttons.map((button) => (
+        <Pressable
+          key={button.key}
+          role="button"
+          disabled={button.disabled}
+          accessibilityLabel={button.hint}
+          style={({ pressed }) => [styles.editButton, pressed && styles.pressed, button.disabled && styles.disabled]}
+          onPress={button.run}
+          testID={`home-edit-${widget}-${button.key}`}
+        >
+          <Text style={styles.editText}>{button.label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/** Ausgeblendete Widgets, je mit „einblenden“; steht auf allen Geräten, auch ohne Anpassen. */
+export function HiddenBar({ widgets, onShow }: { widgets: readonly { key: string; name: string }[]; onShow: (key: string) => void }) {
+  if (widgets.length === 0) {
+    return null;
+  }
+  return (
+    <View style={styles.hiddenBar} testID="home-hidden">
+      <Text style={styles.smallMuted}>Ausgeblendet:</Text>
+      {widgets.map((widget) => (
+        <Pressable
+          key={widget.key}
+          role="button"
+          style={({ pressed }) => [styles.editButton, pressed && styles.pressed]}
+          onPress={() => onShow(widget.key)}
+          testID={`home-show-${widget.key}`}
+        >
+          <Text style={styles.editText}>{widget.name} einblenden</Text>
+        </Pressable>
+      ))}
     </View>
   );
 }
@@ -458,8 +569,79 @@ const styles = StyleSheet.create({
   },
   mainCard: {
     padding: 18,
-    gap: 12,
+    gap: 14,
     overflow: 'hidden',
+  },
+  cardSelected: {
+    borderColor: colors.system,
+  },
+  mainOpen: {
+    gap: 12,
+  },
+  doneButton: {
+    alignSelf: 'flex-start',
+    minHeight: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.bg,
+  },
+  checkBox: {
+    width: 22,
+    height: 22,
+    borderRadius: 7,
+    borderWidth: 1.5,
+  },
+  check: {
+    width: 52,
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  marker: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    width: 3,
+  },
+  rowSelected: {
+    backgroundColor: colors.surface2,
+  },
+  placeholder: {
+    padding: 16,
+  },
+  disabled: {
+    opacity: 0.4,
+  },
+  editBar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 10,
+  },
+  editButton: {
+    minHeight: 36,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.line,
+    justifyContent: 'center',
+  },
+  editText: {
+    color: colors.ink,
+    fontFamily: fonts.medium,
+    fontSize: 13,
+  },
+  hiddenBar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
   },
   mainSigil: {
     position: 'absolute',
@@ -553,11 +735,23 @@ const styles = StyleSheet.create({
   },
   sideRow: {
     flexDirection: 'row',
+    alignItems: 'stretch',
+    minHeight: 64,
+  },
+  sideOpen: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
+    paddingRight: 14,
+    paddingVertical: 12,
+  },
+  moreRow: {
     paddingHorizontal: 14,
     paddingVertical: 12,
-    minHeight: 64,
+    minHeight: 48,
+    justifyContent: 'center',
   },
   rowBorder: {
     borderTopWidth: 1,

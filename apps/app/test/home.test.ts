@@ -16,7 +16,7 @@ import {
   todaysQuests,
 } from '../src/home/episode';
 import { toEvent } from '../src/home/events';
-import { HOME_COLUMNS, columnCountFor } from '../src/home/layout';
+import { DEFAULT_LAYOUT, WIDGET_KEYS, columnCountFor, packRows } from '../src/home/layout';
 import { setRestDay } from '../src/home/rest-day';
 import { activeDaysOf, dayMarkOf, mondayOf, restDaysFrom, rhythmView, upcomingQuests, weekBalance } from '../src/home/week';
 import type { QuestRow } from '../src/quests/rows';
@@ -278,9 +278,14 @@ describe('Raster und Rasttag', () => {
   it('nimmt eine, zwei oder drei Spalten nach der Breite neben der Navigation', () => {
     // Desktop mit Seitenleiste: 1024 Punkte Fenster lassen 776 neben der Leiste, 1200 lassen 952.
     expect([0, 390, 679, 680, 776, 939, 940, 952, 1672].map(columnCountFor)).toEqual([1, 1, 1, 2, 2, 2, 3, 3, 3]);
-    // Jede Spaltenzahl zeigt jedes Widget genau einmal.
-    for (const columns of Object.values(HOME_COLUMNS)) {
-      expect(columns.flat().sort()).toEqual(['balance', 'levels', 'main', 'rhythm', 'side', 'upcoming']);
+    // Jede Spaltenzahl zeigt jedes Widget genau einmal (seit ADR 0028 als Zeilen des Rasters).
+    for (const columns of [1, 2, 3] as const) {
+      expect(
+        packRows(WIDGET_KEYS, DEFAULT_LAYOUT.sizes, columns)
+          .flat()
+          .map((cell) => cell.key)
+          .sort(),
+      ).toEqual(['balance', 'levels', 'main', 'rhythm', 'side', 'upcoming']);
     }
   });
 

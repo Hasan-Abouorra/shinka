@@ -5,7 +5,7 @@
 # Schnellerfassung und hakt sie ab (ADR 0020); Quest und XP-Ereignis müssen beim Server ankommen.
 # Auf dem Board setzt sie eine Quest in den Details auf Aktiv; der Server muss den Status aus V2 haben.
 # Fitness-, Dev-, Sprach- und Wissens-Lens müssen ihre Zeilen und Ereignisse ebenfalls beim Server abliefern,
-# Home den Rasttag (ADR 0027).
+# Home den Rasttag (ADR 0027) und eine dort abgehakte Quest (ADR 0028).
 # Ein zweites Gerät lädt über die API eine Quest hoch, die auf dem Android-Gerät erscheint. Nach dem Abmelden liegt keine Datenbankdatei und kein
 # Wert der App mehr auf dem Gerät. Erwartet APK, LOGS und das Maestro-Programm im PATH.
 set -Eeuo pipefail
@@ -146,17 +146,18 @@ if [ "$knowledge" != "1 1" ]; then
 fi
 report "Wissens-Lens auf Android: Quelle mit zehn gelesenen Seiten und eine Erkenntnis mit Tag, Verknüpfung zur Teilfrage und Ereignis liegen in PostgreSQL"
 # Home (ADR 0027): der Rasttag von heute als Ereignis ohne fachlichen Schlüssel, für den Tag des Ereignisses.
-rest=""
+# ADR 0028: dazu die Quest, die auf Home abgehakt wurde, erledigt und mit ihrem Ereignis.
+home=""
 for _ in $(seq 1 30); do
-  rest=$(docker exec postgres psql -U shinka -d shinka -tAc "SELECT count(*) FROM events WHERE type = 'rhythm.rest_day_set' AND dedup_key IS NULL AND payload->>'v' = '1' AND payload->>'day' = local_day::text AND payload->'rest' = 'true'::jsonb")
-  [ "$rest" = "1" ] && break
+  home=$(docker exec postgres psql -U shinka -d shinka -tAc "SELECT (SELECT count(*) FROM events WHERE type = 'rhythm.rest_day_set' AND dedup_key IS NULL AND payload->>'v' = '1' AND payload->>'day' = local_day::text AND payload->'rest' = 'true'::jsonb) || ' ' || (SELECT count(*) FROM quests q JOIN events e ON e.type = 'quest.completed' AND e.payload->>'questId' = q.id::text AND e.dedup_key = 'quest.completed:' || q.id::text || ':once' WHERE q.title = 'Zimmer aufraeumen' AND q.status = 'done')")
+  [ "$home" = "1 1" ] && break
   sleep 2
 done
-if [ "$rest" != "1" ]; then
-  echo "::error::Der Rasttag vom Android-Gerät fehlt beim Server oder hat einen Schlüssel ($rest)"
+if [ "$home" != "1 1" ]; then
+  echo "::error::Rasttag oder auf Home abgehakte Quest vom Android-Gerät fehlen beim Server (Rasttage, Quests: $home)"
   exit 1
 fi
-report "Home auf Android: der Rasttag von heute liegt als Ereignis ohne Schlüssel in PostgreSQL"
+report "Home auf Android: der Rasttag von heute als Ereignis ohne Schlüssel und die auf Home abgehakte Quest mit Ereignis liegen in PostgreSQL"
 
 before=$(adb shell "cat $DATA/shared_prefs/*.xml 2>/dev/null" | tr -d '\r' | grep -c 'shinka\.' || true)
 if [ "$before" = "0" ]; then

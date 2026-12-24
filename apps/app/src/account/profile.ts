@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { isTimeZone, localDayOf } from '@shinka/core';
 import { LENSES, MAX_VOCABULARY_SIZE, type CaptureVocabulary, type LensId } from '@shinka/lenses';
+import { parseLayout, serializeLayout, type HomeLayout } from '../home/layout';
 import { useRows } from '../sync/hooks';
 import type { SyncClient } from '../sync/sync-client';
 
@@ -28,6 +29,8 @@ export interface Profile {
   readonly displayName: string | null;
   /** Wann das Profil angelegt wurde, wie die Datenbank es liefert; fehlt es, `null`. */
   readonly createdAt: string | null;
+  /** Raster von Home; ohne eigenes das mitgebrachte (ADR 0028). */
+  readonly homeLayout: HomeLayout;
 }
 
 interface ProfileRow {
@@ -35,6 +38,7 @@ interface ProfileRow {
   readonly settings: string | null;
   readonly display_name: string | null;
   readonly created_at: string | null;
+  readonly home_layout: string | null;
 }
 
 function parseSettings(raw: string | null): Record<string, unknown> {
@@ -63,7 +67,7 @@ function vocabularyOf(settings: Record<string, unknown>): CaptureVocabulary {
 }
 
 export function useProfile(client: SyncClient): Profile {
-  const rows = useRows<ProfileRow>(client.database, 'SELECT timezone, settings, display_name, created_at FROM profiles WHERE id = ?', [
+  const rows = useRows<ProfileRow>(client.database, 'SELECT timezone, settings, display_name, created_at, home_layout FROM profiles WHERE id = ?', [
     client.session.userId,
   ]);
   const row = rows[0];
@@ -77,6 +81,7 @@ export function useProfile(client: SyncClient): Profile {
       vocabulary: vocabularyOf(settings),
       displayName: row?.display_name?.trim() || null,
       createdAt: row?.created_at ?? null,
+      homeLayout: parseLayout(row?.home_layout ?? null),
     };
   }, [row]);
 }
@@ -99,6 +104,23 @@ export async function saveVocabulary(client: SyncClient, profile: Profile, vocab
     await client.writer.insert(
       'profiles',
       { timezone: profile.timeZone, app_locale: 'de', settings },
+      { id: client.session.userId },
+    );
+  }
+}
+
+/**
+ * Speichert das Raster von Home in seiner eigenen Spalte des Profils; `null` kehrt zum mitgebrachten
+ * zurück. Fehlt das Profil, legt die App es an wie beim Vokabular (ADR 0028).
+ */
+export async function saveHomeLayout(client: SyncClient, profile: Profile, layout: HomeLayout | null): Promise<void> {
+  const value = layout === null ? null : serializeLayout(layout);
+  if (profile.exists) {
+    await client.writer.update('profiles', client.session.userId, { home_layout: value });
+  } else {
+    await client.writer.insert(
+      'profiles',
+      { timezone: profile.timeZone, app_locale: 'de', settings: profile.settings, home_layout: value },
       { id: client.session.userId },
     );
   }

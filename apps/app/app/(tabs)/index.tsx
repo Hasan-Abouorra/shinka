@@ -1,19 +1,49 @@
-import { router } from 'expo-router';
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { router, useIsFocused } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { xpByStat } from '@shinka/core';
 import { useAccount } from '../../src/account/account';
-import { useProfile } from '../../src/account/profile';
+import { saveHomeLayout, useProfile } from '../../src/account/profile';
 import { RescuePanel } from '../../src/account/rescue-panel';
 import { SignOut } from '../../src/account/sign-out';
 import { messageOf } from '../../src/account/text';
+import { startFocusFor } from '../../src/focus/focus-panel';
+import { focusStore } from '../../src/focus/focus-store';
 import { dateLabel, episodeNumber, episodeQuests, episodeTitle, firstDayOf, greetingFor, hourIn, questSentence, todaysQuests } from '../../src/home/episode';
 import { HOME_EVENTS, toEvent, type EventRow } from '../../src/home/events';
-import { HOME_COLUMNS, HOME_MAX_WIDTH, columnCountFor, type WidgetKey } from '../../src/home/layout';
+import {
+  HOME_MAX_WIDTH,
+  SIZE_LABELS,
+  WIDGET_NAMES,
+  cellWidth,
+  columnCountFor,
+  cycleSize,
+  hideWidget,
+  isDefaultLayout,
+  moveWidget,
+  packRows,
+  showWidget,
+  visibleWidgets,
+  type HomeLayout,
+  type WidgetKey,
+} from '../../src/home/layout';
 import { setRestDay } from '../../src/home/rest-day';
 import { activeDaysOf, restDaysFrom, rhythmView, upcomingQuests, weekBalance } from '../../src/home/week';
-import { BalanceCard, EpisodeHeader, LevelsCard, MainQuest, RhythmCard, SideQuests, UpcomingCard } from '../../src/home/widgets';
+import {
+  BalanceCard,
+  EpisodeHeader,
+  HiddenBar,
+  LevelsCard,
+  MainQuest,
+  RhythmCard,
+  SideQuests,
+  UpcomingCard,
+  WidgetEditBar,
+} from '../../src/home/widgets';
+import { completeQuestRow } from '../../src/quests/actions';
 import { useQuestData } from '../../src/quests/items';
+import { dayLabel } from '../../src/quests/labels';
+import { stepSelection } from '../../src/quests/palette';
 import { COMPLETION_EVENTS_TODAY, todayProgress, type CompletionEventRow } from '../../src/quests/progress';
 import type { QuestRow } from '../../src/quests/rows';
 import { useToday } from '../../src/quests/today';
@@ -21,20 +51,29 @@ import { useWorkspace } from '../../src/quests/workspace';
 import { useRows, useSyncState } from '../../src/sync/hooks';
 import type { SyncClient } from '../../src/sync/sync-client';
 import { Icon } from '../../src/ui/icons';
-import { useLayout } from '../../src/ui/layout';
+import { hasKeyboardShortcuts, useLayout } from '../../src/ui/layout';
 import { useNow } from '../../src/ui/now';
+import { useShortcuts } from '../../src/ui/shortcuts';
 import { colors, fonts, scale } from '../../src/ui/theme';
 
 /** Nebenquests unter der Hauptquest; weitere stehen in der Liste. */
 const SIDE_QUESTS = 4;
 
+/** Abstand zwischen den Widgets, waagrecht wie senkrecht. */
+const GAP = 18;
+
+/** Innenabstand der Seite links und rechts. */
+const PADDING = 20;
+
 /** Erste Quest als Zeitpunkt; die Datenbank liefert ihn mit Leerzeichen, das Gerät mit „T“. */
 const FIRST_QUEST = "SELECT MIN(replace(created_at, ' ', 'T')) AS stamp FROM quests";
 
 /**
- * Home (Roadmap-Schritt 7, ADR 0027): Was ist heute wichtig? Oben die Tagesepisode, darunter Hauptquest,
- * Nebenquests, Wochenrhythmus mit Rasttag, Balance der Woche, nächste Termine und die Stufen.
- * Eine Spalte auf dem Smartphone, zwei oder drei, sobald neben der Navigation Platz ist.
+ * Home (Roadmap-Schritt 7): Was ist heute wichtig? Oben die Tagesepisode, darunter Hauptquest,
+ * Nebenquests, Wochenrhythmus mit Rasttag, Balance der Woche, nächste Termine und die Stufen (ADR 0027).
+ * Eine Spalte auf dem Smartphone, zwei oder drei, sobald neben der Navigation Platz ist. Auf dem Desktop
+ * lässt sich das Raster anpassen; Quests des Tages hakt man hier ab, im Browser auch mit J/K, X und F
+ * (ADR 0028).
  */
 export default function HomeScreen() {
   const account = useAccount();
@@ -45,6 +84,7 @@ function Home({ client }: { client: SyncClient }) {
   const account = useAccount();
   const workspace = useWorkspace();
   const layout = useLayout();
+  const focused = useIsFocused();
   const profile = useProfile(client);
   const today = useToday(profile.timeZone);
   const now = useNow(60_000);
@@ -55,7 +95,26 @@ function Home({ client }: { client: SyncClient }) {
   const { quests, items } = useQuestData();
   const [width, setWidth] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+
+  const [toast, setToast] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const show = useCallback((message: string) => {
+    setToast(message);
+    if (timer.current !== null) {
+      clearTimeout(timer.current);
+    }
+    timer.current = setTimeout(() => setToast(null), 4000);
+  }, []);
+  useEffect(
+    () => () => {
+      if (timer.current !== null) {
+        clearTimeout(timer.current);
+      }
+    },
+    [],
+  );
 
   const events = useMemo(
     () => rows.map((row) => toEvent(row, client.session.userId)).filter((event) => event !== null),
@@ -94,25 +153,116 @@ function Home({ client }: { client: SyncClient }) {
   const main = open[0] ?? null;
   const side = open.slice(1, 1 + SIDE_QUESTS);
   const more = Math.max(0, open.length - 1 - SIDE_QUESTS);
+  // Was J und K durchgehen: die Quests, die Home zeigt, Hauptquest zuerst.
+  const order = useMemo(() => open.slice(0, 1 + SIDE_QUESTS).map((quest) => quest.id), [open]);
+  const current = selected !== null && order.includes(selected) ? selected : null;
 
   const openQuest = useCallback((quest: QuestRow) => workspace.open(quest.id), [workspace]);
   const showQuests = useCallback(() => router.navigate('/quests'), []);
+
+  // Wie in der Liste (ADR 0020): Die tägliche Quest einer Sprache hakt sich selbst ab, eine
+  // wiederkehrende springt auf ihren nächsten Termin.
+  const toggle = useCallback(
+    async (quest: QuestRow) => {
+      if (items.dailyQuestIds.has(quest.id)) {
+        show(`${quest.title} hakt sich selbst ab, sobald das Tagespensum geschafft ist.`);
+        return;
+      }
+      setBusy(true);
+      try {
+        const completion = await completeQuestRow(client, quest, { now: new Date().toISOString(), timeZone: profile.timeZone });
+        const next = 'due_on' in completion.changes ? completion.changes.due_on : null;
+        show(next === null ? `Erledigt: ${quest.title}` : `Erledigt. Nächster Termin ${dayLabel(next, today)}.`);
+        // Die Auswahl geht an die Quest, die nachrückt.
+        const index = order.indexOf(quest.id);
+        if (index !== -1) {
+          setSelected(order[index + 1] ?? order[index - 1] ?? null);
+        }
+      } catch (thrown) {
+        show(`Das ging nicht: ${messageOf(thrown)}`);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [client, items.dailyQuestIds, order, profile.timeZone, show, today],
+  );
+
   const toggleRest = useCallback(async () => {
     setBusy(true);
-    setFailure(null);
     try {
       await setRestDay(client.writer, !rhythm.restToday, { now: new Date().toISOString(), timeZone: profile.timeZone });
     } catch (thrown) {
-      setFailure(`Das ging nicht: ${messageOf(thrown)}`);
+      show(`Das ging nicht: ${messageOf(thrown)}`);
     } finally {
       setBusy(false);
     }
-  }, [client.writer, rhythm.restToday, profile.timeZone]);
+  }, [client.writer, rhythm.restToday, profile.timeZone, show]);
+
+  const saveLayout = useCallback(
+    async (next: HomeLayout | null) => {
+      try {
+        await saveHomeLayout(client, profile, next === null || isDefaultLayout(next) ? null : next);
+      } catch (thrown) {
+        show(`Das Raster ließ sich nicht speichern: ${messageOf(thrown)}`);
+      }
+    },
+    [client, profile, show],
+  );
 
   const columns = columnCountFor(width);
+  const contentWidth = Math.min(width, HOME_MAX_WIDTH[columns]) - 2 * PADDING;
+  // Anpassen geht auf dem Desktop, wo das Raster drei Spalten hat (Prototyp „Layout anpassen“).
+  const canEdit = columns === 3;
+  const isEditing = editing && canEdit;
   const onLayout = useCallback((event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width), []);
+  const split = layout !== 'phone';
 
-  // Ein Widget ohne Inhalt, etwa Nebenquests an einem Tag mit nur einer Quest, fällt samt Abstand weg.
+  useShortcuts(
+    [
+      { key: 'j', run: () => setSelected(stepSelection(order, current, 1)) },
+      { key: 'k', run: () => setSelected(stepSelection(order, current, -1)) },
+      {
+        key: 'x',
+        run: () => {
+          const quest = open.find((candidate) => candidate.id === current);
+          if (quest !== undefined && !busy) {
+            void toggle(quest);
+          }
+        },
+      },
+      {
+        // F für Fokus wie in den Quests: 25 Minuten für die gewählte Quest, die sich dann öffnet,
+        // damit die Uhr zu sehen ist (ADR 0023, ADR 0028).
+        key: 'f',
+        run: () => {
+          const quest = open.find((candidate) => candidate.id === current);
+          if (quest === undefined) {
+            return;
+          }
+          if (startFocusFor(client, quest, 25, profile.timeZone)) {
+            workspace.open(quest.id);
+          } else {
+            show(`Fokus läuft schon bei „${focusStore.snapshot().session?.title ?? ''}“.`);
+          }
+        },
+      },
+      {
+        key: 'Enter',
+        run: () => {
+          if (current !== null) {
+            workspace.open(current);
+          }
+        },
+      },
+      { key: 'Escape', run: () => setSelected(null) },
+    ],
+    split && focused && !workspace.paletteOpen,
+  );
+
+  const layoutState = profile.homeLayout;
+  const shown = visibleWidgets(layoutState);
+  // Ein Widget ohne Inhalt, etwa Nebenquests an einem Tag mit nur einer Quest, fällt samt Abstand weg;
+  // beim Anpassen steht es da, damit es sich verschieben lässt.
   const widgets: Readonly<Record<WidgetKey, ReactNode>> = {
     main: (
       <MainQuest
@@ -121,37 +271,93 @@ function Home({ client }: { client: SyncClient }) {
         today={today}
         doneToday={progress.done}
         undated={undated}
+        selected={main !== null && main.id === current}
+        busy={busy}
         onOpen={openQuest}
+        onToggle={(quest) => void toggle(quest)}
         onShowQuests={showQuests}
       />
     ),
-    side: side.length === 0 ? null : <SideQuests quests={side} more={more} itemsByQuest={items.byQuest} onOpen={openQuest} onShowQuests={showQuests} />,
+    side:
+      side.length === 0 && !isEditing ? null : (
+        <SideQuests
+          quests={side}
+          more={more}
+          itemsByQuest={items.byQuest}
+          selectedId={current}
+          busy={busy}
+          onOpen={openQuest}
+          onToggle={(quest) => void toggle(quest)}
+          onShowQuests={showQuests}
+        />
+      ),
     rhythm: <RhythmCard view={rhythm} busy={busy} onToggleRest={() => void toggleRest()} />,
     balance: <BalanceCard bars={balance} />,
     upcoming: <UpcomingCard quests={upcoming} today={today} onOpen={openQuest} />,
     levels: <LevelsCard totals={totals} />,
   };
+  const keys = shown.filter((key) => widgets[key] !== null);
+  const grid = packRows(keys, layoutState.sizes, columns);
 
   return (
     <View style={styles.screen}>
       <ScrollView style={styles.screen} contentContainerStyle={[styles.page, { maxWidth: HOME_MAX_WIDTH[columns] }]} onLayout={onLayout} testID="home">
-        <EpisodeHeader episode={episodeNumber(firstDay, today)} date={dateLabel(today)} title={title} greeting={greeting} />
+        <View style={styles.headerRow}>
+          <View style={styles.headerText}>
+            <EpisodeHeader episode={episodeNumber(firstDay, today)} date={dateLabel(today)} title={title} greeting={greeting} />
+            {split && hasKeyboardShortcuts && Platform.OS === 'web' && <Text style={styles.hint}>J / K wählen, X hakt ab, F startet Fokus, Enter öffnet</Text>}
+          </View>
+          {canEdit && (
+            <View style={styles.headerActions}>
+              {isEditing && !isDefaultLayout(layoutState) && (
+                <Pressable role="button" style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]} onPress={() => void saveLayout(null)} testID="home-edit-reset">
+                  <Text style={styles.headerButtonText}>Standard wiederherstellen</Text>
+                </Pressable>
+              )}
+              <Pressable
+                role="button"
+                aria-pressed={isEditing}
+                style={({ pressed }) => [styles.headerButton, isEditing && styles.headerButtonOn, pressed && styles.pressed]}
+                onPress={() => setEditing(!isEditing)}
+                testID="home-edit"
+              >
+                <Text style={styles.headerButtonText}>{isEditing ? 'Fertig' : 'Layout anpassen'}</Text>
+              </Pressable>
+            </View>
+          )}
+        </View>
 
         {account.rescued !== null && <RescuePanel set={account.rescued} client={client} onDone={account.clearRescued} />}
-        {failure !== null && (
-          <Text style={styles.failure} role="alert" testID="home-failure">
-            {failure}
-          </Text>
-        )}
 
-        <View style={styles.columns}>
-          {HOME_COLUMNS[columns].map((keys, index) => (
-            <View key={index} style={styles.column}>
-              {keys
-                .filter((key) => widgets[key] !== null)
-                .map((key) => (
-                  <View key={key}>{widgets[key]}</View>
-                ))}
+        <HiddenBar
+          widgets={layoutState.hidden.map((key) => ({ key, name: WIDGET_NAMES[key] }))}
+          onShow={(key) => void saveLayout(showWidget(layoutState, key as WidgetKey))}
+        />
+
+        <View style={styles.grid}>
+          {grid.map((row) => (
+            <View key={row.map((cell) => cell.key).join('-')} style={styles.row}>
+              {row.map((cell) => (
+                <View
+                  key={cell.key}
+                  style={columns === 1 ? styles.full : { width: cellWidth(cell.span, columns, contentWidth, GAP) }}
+                  testID={`home-widget-${cell.key}`}
+                >
+                  {widgets[cell.key]}
+                  {isEditing && (
+                    <WidgetEditBar
+                      widget={cell.key}
+                      name={WIDGET_NAMES[cell.key]}
+                      size={SIZE_LABELS[layoutState.sizes[cell.key]]}
+                      first={keys.indexOf(cell.key) === 0}
+                      last={keys.indexOf(cell.key) === keys.length - 1}
+                      onMove={(step) => void saveLayout(moveWidget(layoutState, cell.key, step))}
+                      onSize={() => void saveLayout(cycleSize(layoutState, cell.key))}
+                      onHide={() => void saveLayout(hideWidget(layoutState, cell.key))}
+                    />
+                  )}
+                </View>
+              ))}
             </View>
           ))}
         </View>
@@ -163,6 +369,14 @@ function Home({ client }: { client: SyncClient }) {
           <SignOut client={client} connected={state.connected} onSignedOut={account.signedOut} />
         </View>
       </ScrollView>
+
+      {toast !== null && (
+        <View style={[styles.toast, split && styles.toastSplit]} accessibilityLiveRegion="polite" role="status">
+          <Text style={styles.toastText} testID="home-toast">
+            {toast}
+          </Text>
+        </View>
+      )}
 
       {layout === 'phone' && (
         <Pressable role="button" accessibilityLabel="Quest erstellen" testID="home-capture" style={styles.fab} onPress={() => router.push('/capture')}>
@@ -179,38 +393,95 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   page: {
-    padding: 20,
+    padding: PADDING,
     paddingTop: 56,
     paddingBottom: 104,
     gap: 22,
     width: '100%',
     alignSelf: 'center',
   },
-  columns: {
+  headerRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 18,
+    justifyContent: 'space-between',
+    gap: 16,
+    flexWrap: 'wrap',
   },
-  // Ohne flex-basis 0: Im Browser nähme die Spalte sonst die Breite ihres Inhalts.
-  column: {
-    flex: 1,
-    flexBasis: 0,
+  headerText: {
+    flexShrink: 1,
     minWidth: 0,
-    gap: 22,
+    gap: 6,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    gap: 10,
+    flexWrap: 'wrap',
+  },
+  headerButton: {
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.line,
+    justifyContent: 'center',
+  },
+  headerButtonOn: {
+    borderColor: colors.system,
+  },
+  headerButtonText: {
+    color: colors.ink,
+    fontFamily: fonts.bold,
+    fontSize: scale[1],
+  },
+  pressed: {
+    opacity: 0.8,
+  },
+  hint: {
+    color: colors.muted,
+    fontFamily: fonts.regular,
+    fontSize: scale[0],
+  },
+  grid: {
+    gap: GAP,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: GAP,
+  },
+  full: {
+    width: '100%',
   },
   muted: {
     color: colors.muted,
     fontFamily: fonts.regular,
     fontSize: scale[1],
   },
-  failure: {
-    color: colors.critical,
-    fontFamily: fonts.regular,
-    fontSize: scale[1],
-  },
   account: {
     gap: 10,
     paddingTop: 8,
+  },
+  toast: {
+    position: 'absolute',
+    left: 20,
+    right: 20,
+    bottom: 92,
+    padding: 14,
+    borderRadius: 14,
+    backgroundColor: colors.surface2,
+    borderColor: colors.line,
+    borderWidth: 1,
+  },
+  toastSplit: {
+    left: undefined,
+    right: 24,
+    bottom: 24,
+    maxWidth: 420,
+  },
+  toastText: {
+    color: colors.ink,
+    fontFamily: fonts.medium,
+    fontSize: scale[1],
   },
   fab: {
     position: 'absolute',
