@@ -278,8 +278,17 @@ name: Quest erfassen und abhaken
       id: detail-back
     direction: UP
     timeout: 15000
+# Wie bei der Sprach-Lens: erst warten, bis nichts mehr scrollt, dann tippen und prüfen, dass die Details zu
+# sind. Im zweiten Lauf für Pull Request #12 blieb die App hier einmal in den Details (Bestandsaufnahme,
+# Abschnitt 28).
+- waitForAnimationToEnd:
+    timeout: 5000
 - tapOn:
     id: detail-back
+- extendedWaitUntil:
+    notVisible:
+      id: detail-back
+    timeout: 15000
 - extendedWaitUntil:
     visible: ".*2 von 3 Sätzen.*"
     timeout: 15000
@@ -384,6 +393,9 @@ name: Quest erfassen und abhaken
     direction: DOWN
     centerElement: true
     timeout: 15000
+# Erst tippen, wenn nichts mehr scrollt; einmal entstand hier kein Bug (Bestandsaufnahme, Abschnitt 28).
+- waitForAnimationToEnd:
+    timeout: 5000
 - tapOn:
     id: dev-bug-report
 - scrollUntilVisible:
@@ -430,8 +442,14 @@ name: Quest erfassen und abhaken
       id: detail-back
     direction: UP
     timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 5000
 - tapOn:
     id: detail-back
+- extendedWaitUntil:
+    notVisible:
+      id: detail-back
+    timeout: 15000
 - extendedWaitUntil:
     visible: ".*1 von 1 Schritten · 1 offener Bug.*"
     timeout: 15000
