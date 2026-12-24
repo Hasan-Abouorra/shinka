@@ -82,6 +82,16 @@ describe('xpByStat', () => {
       ),
       createEvent(
         {
+          type: 'language.card_recognized',
+          userId: user,
+          occurredAt: '2026-12-08T11:30:00Z',
+          localDay: '2026-12-08',
+          payload: { v: 1, cardId: newEntityId(), day: '2026-12-08', method: 'multiple_choice' },
+        },
+        fixedSource(104),
+      ),
+      createEvent(
+        {
           type: 'knowledge.insight_captured',
           userId: user,
           occurredAt: '2026-12-08T12:00:00Z',
@@ -91,7 +101,8 @@ describe('xpByStat', () => {
         fixedSource(103),
       ),
     ];
-    expect(xpByStat(events)).toEqual({ DEV: 30 + 20, FIT: 5, LNG: 2, KNW: 15, GRW: 0 });
+    // Eine Bewertung bringt 2 LNG, eine wiedererkannte Karte 1 LNG (ADR 0026).
+    expect(xpByStat(events)).toEqual({ DEV: 30 + 20, FIT: 5, LNG: 2 + 1, KNW: 15, GRW: 0 });
   });
 
   it('zählt ein doppelt synchronisiertes Ereignis nur einmal', () => {

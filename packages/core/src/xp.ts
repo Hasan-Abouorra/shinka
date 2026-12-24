@@ -18,6 +18,8 @@ export const XP_RULES = {
   stepCompleted: 20,
   setLogged: 5,
   cardReviewed: 2,
+  /** Wiedererkennen fällt leichter als Abruf; halb so viel wie eine Bewertung (ADR 0026). */
+  cardRecognized: 1,
   insightCaptured: 15,
 } as const;
 
@@ -52,6 +54,9 @@ export function xpByStat(events: readonly AnyDomainEvent[]): Record<StatId, numb
         break;
       case 'language.card_reviewed':
         totals.LNG += XP_RULES.cardReviewed;
+        break;
+      case 'language.card_recognized':
+        totals.LNG += XP_RULES.cardRecognized;
         break;
       case 'knowledge.insight_captured':
         totals.KNW += XP_RULES.insightCaptured;

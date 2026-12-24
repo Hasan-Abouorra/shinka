@@ -4,7 +4,7 @@
  */
 import { isIsoInstant, type RecallMethod, type ReviewRating } from '@shinka/core';
 import { planDay, type DayPlan, type ReviewLogEntry, type SessionCard } from '@shinka/srs';
-import type { CardRow, Language, ReviewRow } from './data';
+import type { CardRow, Language, RecognitionRow, ReviewRow } from './data';
 
 const METHODS: readonly RecallMethod[] = ['flashcard', 'typing', 'cloze', 'listening'];
 const EPOCH = new Date(0).toISOString();
@@ -54,15 +54,21 @@ export function reviewOf(row: ReviewRow): ReviewLogEntry | null {
   };
 }
 
+/** Wiedererkannte Karten aus der Datenbank; unlesbare Zeilen fallen weg. */
+export function recognitionsOf(rows: readonly RecognitionRow[]): { readonly cardId: string; readonly day: string }[] {
+  return rows.flatMap((row) => (row.card_id === null || row.day === null ? [] : [{ cardId: row.card_id, day: row.day }]));
+}
+
 export function planOf(
   language: Language,
   cards: readonly CardRow[],
   reviews: readonly ReviewRow[],
-  context: { readonly now: string; readonly timeZone: string; readonly bonusNew?: number },
+  context: { readonly now: string; readonly timeZone: string; readonly bonusNew?: number; readonly recognitions?: readonly RecognitionRow[] },
 ): DayPlan {
   return planDay({
     cards: cards.map(sessionCardOf).filter((card): card is SessionCard => card !== null),
     reviews: reviews.map(reviewOf).filter((review): review is ReviewLogEntry => review !== null),
+    recognized: recognitionsOf(context.recognitions ?? []),
     now: context.now,
     timeZone: context.timeZone,
     newCardsPerDay: language.newCardsPerDay,

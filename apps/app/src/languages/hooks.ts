@@ -3,6 +3,7 @@
  * wenn ein anderes Gerät bewertet hat; den Plan des Tages rechnet `planOf` daraus.
  */
 import { useMemo } from 'react';
+import { localDayOf } from '@shinka/core';
 import type { VocabTemplate } from '@shinka/lenses';
 import { useRows, useRowsState } from '../sync/hooks';
 import type { SyncClient } from '../sync/sync-client';
@@ -16,6 +17,7 @@ import {
   LANGUAGE_BY_ID,
   languageOf,
   LANGUAGES,
+  RECOGNITIONS_OF_DAY,
   REVIEWS_OF_LANGUAGE,
   TEMPLATE_OF_LANGUAGE,
   templateOf,
@@ -24,6 +26,7 @@ import {
   type EntryRow,
   type Language,
   type LanguageRow,
+  type RecognitionRow,
   type ReviewRow,
 } from './data';
 import { dayLabel, planOf } from './day';
@@ -41,15 +44,18 @@ export interface LanguageData {
   readonly entries: readonly Entry[];
   readonly cards: readonly CardRow[];
   readonly reviews: readonly ReviewRow[];
+  /** Heute wiedererkannte Karten aller Sprachen (ADR 0026); der Plan nimmt die eigenen. */
+  readonly recognitions: readonly RecognitionRow[];
 }
 
-export function useLanguageData(client: SyncClient, languageId: string | null): LanguageData {
+export function useLanguageData(client: SyncClient, languageId: string | null, today: string): LanguageData {
   const id = languageId ?? '';
   const { rows, loaded } = useRowsState<LanguageRow>(client.database, LANGUAGE_BY_ID, [id]);
   const templates = useRows<{ id: string; payload: string | null }>(client.database, TEMPLATE_OF_LANGUAGE, [id]);
   const entryRows = useRows<EntryRow>(client.database, ENTRIES_OF_LANGUAGE, [id]);
   const cards = useRows<CardRow>(client.database, CARDS_OF_LANGUAGE, [id]);
   const reviews = useRows<ReviewRow>(client.database, REVIEWS_OF_LANGUAGE, [id]);
+  const recognitions = useRows<RecognitionRow>(client.database, RECOGNITIONS_OF_DAY, [today]);
   const language = useMemo(() => (rows[0] === undefined ? null : languageOf(rows[0])), [rows]);
   const template = useMemo(
     () => (language === null ? null : templateOf(templates[0], language.code)),
@@ -64,6 +70,7 @@ export function useLanguageData(client: SyncClient, languageId: string | null): 
     entries,
     cards,
     reviews,
+    recognitions,
   };
 }
 
@@ -80,6 +87,8 @@ export function useLanguageProgress(client: SyncClient, timeZone: string): Langu
   const cards = useRows<CardRow & { language_id: string }>(client.database, CARDS_OF_LANGUAGES);
   const reviews = useRows<ReviewRow & { language_id: string }>(client.database, REVIEWS_OF_LANGUAGES);
   const now = useNow(60_000);
+  const today = localDayOf(new Date(now).toISOString(), timeZone);
+  const recognitions = useRows<RecognitionRow>(client.database, RECOGNITIONS_OF_DAY, [today]);
   return useMemo(() => {
     const labels = new Map<string, string>();
     for (const language of languages) {
@@ -88,11 +97,11 @@ export function useLanguageProgress(client: SyncClient, timeZone: string): Langu
         language,
         own,
         reviews.filter((review) => review.language_id === language.id),
-        { now: new Date(now).toISOString(), timeZone },
+        { now: new Date(now).toISOString(), timeZone, recognitions },
       );
       labels.set(language.id, dayLabel(plan, own.length));
     }
     const dailyQuestIds = new Set(languages.map((language) => language.dailyQuestId).filter((id): id is string => id !== null));
     return { labels, dailyQuestIds };
-  }, [languages, cards, reviews, now, timeZone]);
+  }, [languages, cards, reviews, recognitions, now, timeZone]);
 }

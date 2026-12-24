@@ -98,6 +98,18 @@ export function templateProblem(template: VocabTemplate): string | null {
   return null;
 }
 
+/** Tags aus einer Eingabe wie „Essen, Verben“: einzeln getrimmt, ohne doppelte, höchstens zehn zu je 40 Zeichen. */
+export function tagsOf(text: string): string[] {
+  const tags: string[] = [];
+  for (const part of text.split(/[,;]/u)) {
+    const tag = Array.from(part.trim().replace(/\s+/gu, ' ')).slice(0, 40).join('');
+    if (tag !== '' && !tags.some((known) => known.toLocaleLowerCase('de') === tag.toLocaleLowerCase('de'))) {
+      tags.push(tag);
+    }
+  }
+  return tags.slice(0, 10);
+}
+
 /** Wert eines Feldes oder `null`. */
 export function fieldValue(entry: VocabEntry, key: string): string | null {
   return entry.fields.find((field) => field.key === key)?.value ?? null;

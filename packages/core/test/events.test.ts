@@ -40,6 +40,15 @@ describe('Fachliche Schlüssel', () => {
     expect(key).toBeNull();
   });
 
+  it('zählen eine wiedererkannte Karte je Tag einmal', () => {
+    const cardId = newEntityId();
+    const key = dedupKeyFor('language.card_recognized', { v: 1, cardId, day: '2026-12-23', method: 'multiple_choice' });
+    expect(key).toBe(`language.card_recognized:${cardId}:2026-12-23`);
+    // Zuordnen am selben Tag ergibt denselben Schlüssel: Die Karte zählt nicht doppelt.
+    expect(dedupKeyFor('language.card_recognized', { v: 1, cardId, day: '2026-12-23', method: 'matching' })).toBe(key);
+    expect(dedupKeyFor('language.card_recognized', { v: 1, cardId, day: '2026-12-24', method: 'matching' })).not.toBe(key);
+  });
+
   it('nehmen nur Text auf, damit Java und JavaScript denselben Schlüssel bilden', () => {
     const numeric = { v: 1, questId: 5, occurrence: 'once', stat: null, effortMinutes: 0 };
     expect(() => dedupKeyFor('quest.completed', numeric as never)).toThrow(TypeError);
