@@ -1198,13 +1198,19 @@ Für die lokalen Browser-Tests lief V5 auch in der Datenbank der Nachbildung. Ob
 
 Nach den Läufen mit eingebauten Fehlern lehnte der lokale PowerSync-Dienst neue Verbindungen ab („queue_overflow“, HTTP 429), und elf der zwölf Browser-Tests scheiterten beim Abgleich. Nach einem Neustart der lokalen Dienste liefen alle zwölf grün. Das betraf nur die Arbeitsumgebung; in der CI startet jeder Lauf frische Dienste.
 
+### Der Emulator-Job im ersten Lauf
+
+Im ersten Lauf der CI (51640210703) waren fünf von sechs Jobs grün. Der Emulator-Ablauf bestand den neuen Abschnitt auf Home samt Abhaken und scheiterte erst im Abschnitt der Wissens-Lens: „No visible element found: Buch Clean Code lesen 300 Seiten“.
+
+Die neue Quest hat keinen Termin und steht deshalb nach ihrem Titel oben in der Gruppe „Ohne Termin“. Der Ablauf suchte sie nur nach unten. Durch die auf Home abgehakte Quest war die Liste eine Zeile länger und stand weiter unten; die neue Zeile lag über dem Bildschirm, wie der Text auf dem Bildschirm zeigt. Der Ablauf sucht jetzt erst ganz oben, dann nach unten.
+
 ### Bestehende Tests, die angepasst wurden
 
 Keine Prüfung wurde entfernt oder abgeschwächt.
 
 - `e2e/home.mjs` prüfte in Schritt 1, dass Hauptquest, Rhythmus und Termine auf dem Desktop in drei festen Spalten nebeneinander stehen. Seit dem Raster stehen sie in Zeilen: Hauptquest (M) und Rhythmus (S) nebeneinander, die Termine (S) darunter. Der Test prüft genau das, samt Breiten.
 - `apps/app/test/home.test.ts` prüfte, dass jede der festen Spaltenaufteilungen jedes Widget genau einmal zeigt. Diese Aufteilungen gibt es nicht mehr; der Test prüft dasselbe jetzt für die Zeilen des Rasters bei einer, zwei und drei Spalten.
-- `e2e/android/quest-erfassen-und-abhaken.yaml` erfasst nach dem Rasttag auf Home eine Quest und hakt sie dort ab; `e2e/android/run.sh` erwartet sie zusätzlich in PostgreSQL. Sonst sind die Schritte unverändert.
+- `e2e/android/quest-erfassen-und-abhaken.yaml` erfasst nach dem Rasttag auf Home eine Quest und hakt sie dort ab; `e2e/android/run.sh` erwartet sie zusätzlich in PostgreSQL. Im Abschnitt der Wissens-Lens sucht der Ablauf die neue Quest jetzt erst ganz oben in der Liste und dann nach unten, statt nur nach unten (siehe unten). Sonst sind die Schritte unverändert.
 - `.github/workflows/ci.yml` führt `e2e/home-layout.mjs` nach dem Test von Teil 1 aus und nimmt sein Protokoll in die Hinweise bei Fehlern auf.
 
 ### Aussagekraft

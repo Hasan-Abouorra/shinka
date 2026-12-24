@@ -638,6 +638,13 @@ name: Quest erfassen und abhaken
     timeout: 15000
 - tapOn:
     id: capture-done
+# Ohne Termin steht die neue Quest nach ihrem Titel oben unter „Ohne Termin“. Die Liste kann darunter
+# gescrollt sein; der Ablauf sucht deshalb erst ganz oben und dann nach unten (ADR 0028).
+- scrollUntilVisible:
+    element:
+      id: view-list
+    direction: UP
+    timeout: 20000
 - scrollUntilVisible:
     element:
       text: "Buch Clean Code lesen 300 Seiten"
