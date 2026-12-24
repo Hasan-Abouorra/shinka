@@ -64,6 +64,9 @@ export function xpByStat(events: readonly AnyDomainEvent[]): Record<StatId, numb
       case 'focus.session_completed':
         // Fokus-Sessions speisen die Personalisierung, bringen aber keine XP.
         break;
+      case 'rhythm.rest_day_set':
+        // Ein Rasttag zählt für den Wochenrhythmus, nicht als XP (ADR 0027).
+        break;
       default:
         assertNever(event);
     }

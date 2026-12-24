@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAccount } from '../../src/account/account';
 import { SideNav } from '../../src/nav/side-nav';
 import { CommandPalette } from '../../src/quests/command-palette';
+import { QuestDataProvider } from '../../src/quests/items';
 import { useWorkspace, WorkspaceProvider } from '../../src/quests/workspace';
 import type { SyncClient } from '../../src/sync/sync-client';
 import { Icon } from '../../src/ui/icons';
@@ -41,7 +42,9 @@ export default function TabsLayout() {
   }
   return (
     <WorkspaceProvider>
-      <Workspace client={account.client} layout={layout} bottomInset={insets.bottom} />
+      <QuestDataProvider client={account.client}>
+        <Workspace client={account.client} layout={layout} bottomInset={insets.bottom} />
+      </QuestDataProvider>
     </WorkspaceProvider>
   );
 }

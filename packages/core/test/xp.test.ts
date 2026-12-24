@@ -100,8 +100,18 @@ describe('xpByStat', () => {
         },
         fixedSource(103),
       ),
+      createEvent(
+        {
+          type: 'rhythm.rest_day_set',
+          userId: user,
+          occurredAt: '2026-12-08T13:00:00Z',
+          localDay: '2026-12-08',
+          payload: { v: 1, day: '2026-12-08', rest: true },
+        },
+        fixedSource(105),
+      ),
     ];
-    // Eine Bewertung bringt 2 LNG, eine wiedererkannte Karte 1 LNG (ADR 0026).
+    // Eine Bewertung bringt 2 LNG, eine wiedererkannte Karte 1 LNG (ADR 0026); ein Rasttag keine XP (ADR 0027).
     expect(xpByStat(events)).toEqual({ DEV: 30 + 20, FIT: 5, LNG: 2 + 1, KNW: 15, GRW: 0 });
   });
 

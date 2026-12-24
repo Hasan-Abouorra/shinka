@@ -242,9 +242,10 @@ function CloseButton({ embedded, onClose }: { embedded: boolean; onClose: () => 
     );
   }
   return (
-    <Pressable role="button" accessibilityLabel="Zurück zu den Quests" testID="detail-back" style={styles.back} onPress={onClose}>
+    // Die Details öffnen sich aus der Liste und von Home (ADR 0027); „Zurück“ führt dorthin, woher sie kamen.
+    <Pressable role="button" accessibilityLabel="Zurück" testID="detail-back" style={styles.back} onPress={onClose}>
       <Icon name="back" color={colors.ink} />
-      <Text style={styles.backText}>Quests</Text>
+      <Text style={styles.backText}>Zurück</Text>
     </Pressable>
   );
 }

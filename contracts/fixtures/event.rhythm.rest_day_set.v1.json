@@ -1,0 +1,57 @@
+{
+  "$comment": "Beispiel-Nutzlasten für event.rhythm.rest_day_set.v1 (ADR 0027). Zod, Ajv und der Java-Validator müssen gleich urteilen.",
+  "valid": [
+    {
+      "v": 1,
+      "day": "2026-12-24",
+      "rest": true
+    },
+    {
+      "v": 1,
+      "day": "2026-12-24",
+      "rest": false
+    }
+  ],
+  "invalid": [
+    {
+      "why": "Tag nicht im Format JJJJ-MM-TT",
+      "payload": {
+        "v": 1,
+        "day": "24.12.2026",
+        "rest": true
+      }
+    },
+    {
+      "why": "Tag mit Uhrzeit",
+      "payload": {
+        "v": 1,
+        "day": "2026-12-24T09:00:00Z",
+        "rest": true
+      }
+    },
+    {
+      "why": "rest fehlt",
+      "payload": {
+        "v": 1,
+        "day": "2026-12-24"
+      }
+    },
+    {
+      "why": "rest als Text",
+      "payload": {
+        "v": 1,
+        "day": "2026-12-24",
+        "rest": "ja"
+      }
+    },
+    {
+      "why": "Unbekanntes Feld",
+      "payload": {
+        "v": 1,
+        "day": "2026-12-24",
+        "rest": true,
+        "note": "müde"
+      }
+    }
+  ]
+}

@@ -55,6 +55,11 @@ export interface EventPayloads {
   };
   'knowledge.insight_captured': { readonly v: 1; readonly questId: EntityId; readonly noteId: EntityId };
   'focus.session_completed': { readonly v: 1; readonly questId: EntityId | null; readonly minutes: number };
+  /**
+   * Rasttag eingetragen (`rest: true`) oder zurückgenommen (`rest: false`), für den lokalen Tag `day`
+   * JJJJ-MM-TT (ADR 0027). Je Tag gilt die zuletzt eingetragene Änderung; XP gibt es keine.
+   */
+  'rhythm.rest_day_set': { readonly v: 1; readonly day: string; readonly rest: boolean };
 }
 
 export type EventType = keyof EventPayloads;
@@ -67,6 +72,7 @@ export const EVENT_TYPES = [
   'language.card_recognized',
   'knowledge.insight_captured',
   'focus.session_completed',
+  'rhythm.rest_day_set',
 ] as const satisfies readonly EventType[];
 
 export interface DomainEvent<T extends EventType = EventType> {
@@ -101,6 +107,8 @@ export const DEDUP_KEY_TEMPLATES: { readonly [K in EventType]: string | null } =
   'language.card_recognized': 'language.card_recognized:{cardId}:{day}',
   'knowledge.insight_captured': 'knowledge.insight_captured:{noteId}',
   'focus.session_completed': null,
+  // Eintragen und Zurücknehmen wechseln sich ab; je Tag gilt die letzte Änderung (ADR 0027).
+  'rhythm.rest_day_set': null,
 };
 
 const PLACEHOLDER = /\{(\w+)\}/g;
