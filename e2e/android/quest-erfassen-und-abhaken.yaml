@@ -279,8 +279,8 @@ name: Quest erfassen und abhaken
     direction: UP
     timeout: 15000
 # Wie bei der Sprach-Lens: erst warten, bis nichts mehr scrollt, dann tippen und prüfen, dass die Details zu
-# sind. Im zweiten Lauf für Pull Request #12 blieb die App hier einmal in den Details (Bestandsaufnahme,
-# Abschnitt 28).
+# sind. In einem Lauf für Pull Request #12 fand der Ablauf danach die Zeile mit „2 von 3 Sätzen“ nicht
+# (Bestandsaufnahme, Abschnitt 28).
 - waitForAnimationToEnd:
     timeout: 5000
 - tapOn:
