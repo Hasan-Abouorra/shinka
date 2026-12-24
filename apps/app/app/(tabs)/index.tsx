@@ -10,7 +10,7 @@ import { messageOf } from '../../src/account/text';
 import { startFocusFor } from '../../src/focus/focus-panel';
 import { focusStore } from '../../src/focus/focus-store';
 import { dateLabel, episodeNumber, episodeQuests, episodeTitle, firstDayOf, greetingFor, hourIn, questSentence, todaysQuests } from '../../src/home/episode';
-import { HOME_EVENTS, toEvent, type EventRow } from '../../src/home/events';
+import { useEvents } from '../../src/home/event-data';
 import {
   HOME_MAX_WIDTH,
   SIZE_LABELS,
@@ -90,7 +90,7 @@ function Home({ client }: { client: SyncClient }) {
   const now = useNow(60_000);
   const state = useSyncState(client.database);
   const completions = useRows<CompletionEventRow>(client.database, COMPLETION_EVENTS_TODAY, [today]);
-  const rows = useRows<EventRow>(client.database, HOME_EVENTS);
+  const events = useEvents();
   const firstQuest = useRows<{ stamp: string | null }>(client.database, FIRST_QUEST);
   const { quests, items } = useQuestData();
   const [width, setWidth] = useState(0);
@@ -116,10 +116,6 @@ function Home({ client }: { client: SyncClient }) {
     [],
   );
 
-  const events = useMemo(
-    () => rows.map((row) => toEvent(row, client.session.userId)).filter((event) => event !== null),
-    [rows, client.session.userId],
-  );
   const totals = useMemo(() => xpByStat(events), [events]);
   const restDays = useMemo(() => restDaysFrom(events), [events]);
   const rhythm = useMemo(() => rhythmView({ today, activeDays: activeDaysOf(events), restDays }), [today, events, restDays]);

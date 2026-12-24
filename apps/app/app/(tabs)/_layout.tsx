@@ -3,6 +3,7 @@ import { Tabs } from 'expo-router/js-tabs';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAccount } from '../../src/account/account';
+import { EventDataProvider } from '../../src/home/event-data';
 import { SideNav } from '../../src/nav/side-nav';
 import { CommandPalette } from '../../src/quests/command-palette';
 import { QuestDataProvider } from '../../src/quests/items';
@@ -16,7 +17,7 @@ import { colors, fonts, scale } from '../../src/ui/theme';
 /**
  * Hauptnavigation (Konzept: „UX auf Mobile, Tablet und Desktop“): auf dem Smartphone die Tab-Leiste
  * unten, auf dem Tablet eine schmale Leiste und auf dem Desktop eine Seitenleiste links (ADR 0021).
- * In Schritt 4 gibt es Home und Quests; Progress, Explore und Profil kommen mit ihren Schritten.
+ * Seit Schritt 8 gibt es Progress (ADR 0029); Explore und Profil kommen mit ihren Teilen.
  * Im Browser öffnet Strg+K bzw. ⌘K überall die Befehlspalette.
  */
 export default function TabsLayout() {
@@ -43,7 +44,9 @@ export default function TabsLayout() {
   return (
     <WorkspaceProvider>
       <QuestDataProvider client={account.client}>
-        <Workspace client={account.client} layout={layout} bottomInset={insets.bottom} />
+        <EventDataProvider client={account.client}>
+          <Workspace client={account.client} layout={layout} bottomInset={insets.bottom} />
+        </EventDataProvider>
       </QuestDataProvider>
     </WorkspaceProvider>
   );
@@ -74,6 +77,10 @@ function Workspace({ client, layout, bottomInset }: { client: SyncClient; layout
         <Tabs.Screen
           name="quests"
           options={{ title: 'Quests', tabBarButtonTestID: 'tab-quests', tabBarIcon: ({ color }) => <Icon name="quests" color={String(color)} /> }}
+        />
+        <Tabs.Screen
+          name="progress"
+          options={{ title: 'Progress', tabBarButtonTestID: 'tab-progress', tabBarIcon: ({ color }) => <Icon name="progress" color={String(color)} /> }}
         />
       </Tabs>
       {hasKeyboardShortcuts && workspace.paletteOpen && <CommandPalette client={client} />}
