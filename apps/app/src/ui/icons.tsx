@@ -13,6 +13,8 @@ const PATHS = {
   board: 'M4 4h5v16H4zM10 4h5v10h-5zM16 4h4v7h-4z',
   moon: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z',
   chevron: 'M9 6l6 6-6 6',
+  /** Fünfeck im Fünfeck wie im Prototyp: die fünf Stats. */
+  progress: 'M12 3l8.5 6.2-3.2 10H6.7l-3.2-10z M12 8.5l3.8 2.8-1.4 4.4H9.6l-1.4-4.4z',
 } as const;
 
 export type IconName = keyof typeof PATHS;

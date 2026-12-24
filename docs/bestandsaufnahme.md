@@ -1,6 +1,6 @@
 # Technische Bestandsaufnahme
 
-- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22. und 24. Dezember 2026 (Abschnitte 13 bis 28). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1` und Abschnitt 28 auf `schritt-7-teil-2`
+- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22. und 24. Dezember 2026 (Abschnitte 13 bis 29). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2` und Abschnitt 29 auf `schritt-8-teil-1`
 - Grundlage: der Code in diesem Repository und die tatsächlich ausgeführten Prüfungen, nicht die Beschreibungen im Konzept
 
 ## 1. Was es gibt
@@ -1254,5 +1254,80 @@ Vitest erkannte zehn weitere: Fehlende Widgets kommen nicht dazu, Verschieben z�
 - Kein Anheften und keine Reihenfolge, die sich selbst anpasst; keine Systemhinweise.
 - Schritte der Hauptquest lassen sich auf Home nicht abhaken, und Nebenquests sind Zeilen, keine eigenen Karten je Lens.
 - Anpassen nur auf dem Desktop.
+- iOS wird weiterhin nicht gebaut.
+- Die lokalen Browser-Tests laufen gegen die Nachbildung der API, die in der CI gegen die echte.
+
+## 29. Roadmap-Schritt 8, Teil 1: Progress
+
+Begonnen am 24. Dezember 2026. Hasan hat die vier Wochen eigener Nutzung nach Schritt 7 übersprungen; entschieden ist nach seiner Anweisung, jeweils die empfohlene Möglichkeit zu nehmen (ADR 0029, E26). Die wichtigsten Punkte:
+
+- Version 1 kommt als Schritt 8 in fünf Teilen; Progress zuerst, weil es nur vorhandene Daten zeigt.
+- Nichts wird gespeichert: Stufen, Klasse, Titel und Erfolge entstehen aus Ereignissen, Sätzen und Quellen.
+- Der Verlauf vergleicht die letzten sechs Wochen mit den sechs davor erst, wenn das Konto alle zwölf Wochen abdeckt.
+- Home und Progress lesen die Ereignisse über einen gemeinsamen Provider.
+
+Pull Request #13 bringt Teil 1. Im ersten Lauf der CI (51675338209) waren alle sechs Jobs grün.
+
+### Umgesetzt
+
+| Bereich | Inhalt |
+| --- | --- |
+| App | Tab „Progress“ auf dem Smartphone und in der Seitenleiste; Statusfenster mit Name, Klasse, Titel, Gesamtstufe und Radar (jetzt und vor vier Wochen); die fünf Stats mit Stufe und XP dieser Woche, zum Vergleichen antippbar; XP pro Woche über zwölf Wochen mit einem Satz zum Vergleich; sechs Erfolge mit Satz beim Antippen; ein Satz zu den Rasttagen. Eine Spalte auf dem Smartphone, ab 880 Punkten Breite zwei |
+| Regeln | `apps/app/src/progress/progress.ts`: Stats, Radar, Wochen, Vergleich, zehn Klassen, Titel „Der Beständige“, Erfolge „Zehn Schritte“, „Bestleistung“, „100 Karten“, „Fünf Quellen“, „Der Beständige“ und „Ausgeruht“ |
+| Daten | Keine Migration und kein neuer Vertrag. Home und Progress teilen die Ereignisse über `EventDataProvider`; Sätze und Quellen liest Progress nur, solange der Tab vorn ist |
+| Tests | Vitest mit 15 Tests; Browser-Test `e2e/progress.mjs` mit zwölf Wochen Vorgeschichte über einen Upload; im Android-Ablauf Progress mit Radar |
+
+### Tests und wo sie gelaufen sind
+
+| Prüfung | Lokal | GitHub-CI |
+| --- | --- | --- |
+| `pnpm verify`: 51 Testdateien mit 912 Tests, darunter 140 für die App; 34 Vertragsdateien; OpenAPI gültig; 14 Architekturregeln, 18 Proben | Grün | Grün, 912 Tests |
+| Datenbank und Backend | Unverändert; lokal nicht erneut ausgeführt | Grün: V1 bis V5 gegen PostgreSQL 17; Domäne 95, Datenbankzugriff 33 und Spring-Anwendung 239 Testfälle, keiner übersprungen |
+| Progress, 5 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Grün gegen die echte API |
+| Die zwölf Browser-Tests aus den Schritten 3 bis 7 | Grün gegen die Nachbildung der API; Home liest die Ereignisse jetzt über den gemeinsamen Provider | Grün gegen die echte API; der Browser-Job brauchte 12 Minuten |
+| Android-Bau | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün: APK 44 MB mit SQLCipher |
+| Emulator mit Progress | Nicht ausgeführt | Grün im ersten Lauf: Progress mit Radar auf Android 11, alle Prüfungen in PostgreSQL wie in Abschnitt 28 |
+| CI-Workflow und Skripte | actionlint und shellcheck ohne Befund | Der neue Browser-Test lief als eigener Schritt |
+| iOS | Nicht gebaut | Nicht gebaut |
+
+Der Browser-Test lädt die Vorgeschichte als drittes Gerät hoch: zwei Quests mit Sätzen und Quellen samt Feldstempeln, dazu 94 Ereignisse. Lokal nimmt die Nachbildung das ohne Prüfung an. In der CI nahm die echte API alle Zeilen samt Nutzlasten und Feldstempeln an.
+
+### Bestehende Tests, die angepasst wurden
+
+Keine Prüfung wurde entfernt oder abgeschwächt.
+
+- `e2e/android/quest-erfassen-und-abhaken.yaml` öffnet nach dem Abschnitt auf Home den Tab „Progress“ und wartet auf das Radar; die übrigen Schritte sind unverändert.
+- `.github/workflows/ci.yml` führt `e2e/progress.mjs` nach dem Test des Rasters aus und nimmt sein Protokoll in die Hinweise bei Fehlern auf.
+- Home liest die Ereignisse jetzt über den gemeinsamen Provider statt über eine eigene Abfrage. Seine Tests laufen unverändert.
+
+### Aussagekraft
+
+Die Fehler wurden lokal eingebaut, die der App jeweils gegen einen eigenen Bau des Browser-Tests; danach wurde der Code wiederhergestellt.
+
+Alle sieben Fehler in der App hat der Browser-Test `e2e/progress.mjs` erkannt:
+
+| Eingebauter Fehler | Ergebnis |
+| --- | --- |
+| Progress liest keine Sätze | Erkannt in Schritt 2: „2 von 6“ statt „3 von 6“ Erfolge |
+| Das Radar zeigt vor vier Wochen den Stand von heute | Erkannt in Schritt 2 |
+| Der Verlauf lässt heute weg | Erkannt in Schritt 5: Die Säule dieser Woche blieb bei 0 |
+| Ein zweites Tippen blendet den Satz zum Erfolg nicht aus | Erkannt in Schritt 4 |
+| Auch der Desktop zeigt eine Spalte | Erkannt in Schritt 1 |
+| Progress rechnet nur beim ersten Öffnen | Erkannt in Schritt 2: „0 von 400 XP“ |
+| Antippen eines Stats wählt nichts | Erkannt in Schritt 3 |
+
+Vitest erkannte zwölf weitere: Vergleich ohne zwölf Wochen, Radar ohne Stichtag, Klasse aus den schwächsten Stats, der erste Satz als Bestleistung, Rasttage mit Fortschritt, ein Rasttag heute als eingehalten, Karten mehrfach gezählt, Wiedererkennen als gelernt, „Der Beständige“ ohne Folge, doppelte Ereignisse über Wochen, halb gelesene Quellen und eine Woche ab Sonntag.
+
+### Offene Punkte
+
+- **Intensität:** Bis zum Profil gilt „Dezent“; „Aus“ mit natürlichen Einheiten fehlt.
+- **Erfolge aus Zeilen** („Bestleistung“, „Fünf Quellen“) können wieder offen sein, wenn ein Satz oder eine Quelle gelöscht wird.
+- **Rechenzeit:** Progress rechnet bei jeder Änderung der Ereignisse alles neu; bei sehr vielen Ereignissen braucht es Zwischenstände.
+- **Der Emulator-Ablauf** bleibt zu beobachten (Abschnitt 28).
+
+### Bewusste Grenzen von Teil 1
+
+- Nur ein Titel; Kampagnen, Arcs und Belohnungen kommen mit Explore.
+- Kein Datum der Freischaltung und keine Meldung in dem Moment.
 - iOS wird weiterhin nicht gebaut.
 - Die lokalen Browser-Tests laufen gegen die Nachbildung der API, die in der CI gegen die echte.
