@@ -19,11 +19,18 @@ report() { echo "::notice title=Android im Emulator::$1"; }
 diagnose() {
   {
     echo "--- Logcat: JavaScript, React Native und Abstürze"
-    timeout 20 adb logcat -d -v brief ReactNativeJS:V ReactNative:W AndroidRuntime:E '*:S' 2>&1 | tail -40
+    # Ohne die Meldungen von PowerSync, dass ein Abgleich auf den Upload wartet; sie füllen sonst alles.
+    timeout 20 adb logcat -d -v brief ReactNativeJS:V ReactNative:W AndroidRuntime:E '*:S' 2>&1 | grep -v 'Could not apply checkpoint' | tail -30
+    echo "--- System: hängende App, Fokus des Fensters"
+    timeout 20 adb logcat -d -v brief ActivityManager:W '*:S' 2>&1 | grep -iE 'anr|not responding|crash|died|app.shinka' | tail -10
+    timeout 20 adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -2
     echo "--- Text auf dem Bildschirm"
     if timeout 20 adb shell uiautomator dump /sdcard/bildschirm.xml > /dev/null 2>&1 &&
       timeout 20 adb pull /sdcard/bildschirm.xml "$LOGS/bildschirm.xml" > /dev/null 2>&1; then
-      grep -o 'text="[^"]*"' "$LOGS/bildschirm.xml" | sed 's/^text="//; s/"$//' | grep -v '^$' | head -40 || true
+      grep -o '\(text\|content-desc\|resource-id\)="[^"]\+"' "$LOGS/bildschirm.xml" | head -60 || true
+    else
+      # uiautomator gibt nichts, solange sich etwas bewegt; Maestro liest die Elemente trotzdem.
+      timeout 90 maestro hierarchy 2>/dev/null | grep -oE '"(text|accessibilityText|resource-id)" : "[^"]+"' | head -60 || true
     fi
     echo "--- Maestro"
     grep -ho '<failure[^<]*' "$LOGS"/maestro-*.xml 2> /dev/null | head -3 || true
