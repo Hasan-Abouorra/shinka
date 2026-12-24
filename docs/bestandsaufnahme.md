@@ -1082,7 +1082,7 @@ Vitest erkannte sieben weitere eingebaute Fehler: eine wiedererkannte Karte blei
 
 ## 27. Roadmap-Schritt 7, Teil 1: Home mit Tagesepisode
 
-Begonnen am 24. Dezember 2026. An diesem Tag hat Hasan angewiesen, ohne Rückfragen weiterzuarbeiten und bei jeder Wahl die empfohlene Möglichkeit zu nehmen. So sind alle Entscheidungen in ADR 0027 getroffen, sie gelten als E24. Die wichtigsten: Episode 1 ist der Tag des ersten Eintrags. Der Titel entsteht aus Stichwörtern der Quests des Tages. Hauptquest ist die offene Quest von heute mit der höchsten Priorität. Ein Rasttag ist ein Ereignis ohne Schlüssel, bei dem je Tag die letzte Änderung gilt. Home hat eine, zwei oder drei Spalten, je nach Breite neben der Navigation. Pull Request #11 bringt Teil 1.
+Begonnen am 24. Dezember 2026. An diesem Tag hat Hasan angewiesen, ohne Rückfragen weiterzuarbeiten und bei jeder Wahl die empfohlene Möglichkeit zu nehmen. So sind alle Entscheidungen in ADR 0027 getroffen, sie gelten als E24. Die wichtigsten: Episode 1 ist der Tag des ersten Eintrags. Der Titel entsteht aus Stichwörtern der Quests des Tages. Hauptquest ist die offene Quest von heute mit der höchsten Priorität. Ein Rasttag ist ein Ereignis ohne Schlüssel, bei dem je Tag die letzte Änderung gilt. Home hat eine, zwei oder drei Spalten, je nach Breite neben der Navigation. Pull Request #11 bringt Teil 1; im ersten Lauf der CI (51627305686) waren alle sechs Jobs grün.
 
 ### Umgesetzt
 
@@ -1097,19 +1097,19 @@ Begonnen am 24. Dezember 2026. An diesem Tag hat Hasan angewiesen, ohne Rückfra
 
 | Prüfung | Lokal | GitHub-CI |
 | --- | --- | --- |
-| `pnpm verify`: 49 Testdateien mit 888 Tests, darunter 116 für die App, 341 für die Lenses, 87 für den Kern und 237 für die Verträge; 34 Vertragsdateien; OpenAPI gültig; 14 Architekturregeln, 18 Proben | Grün | Ausstehend |
-| Datenbank: V1 bis V4 unverändert in eine leere Datenbank, dann die SQL-Prüfungen | Grün gegen PostgreSQL 16 | Ausstehend |
-| Backend: Domäne, darunter der neue Fall für den Rasttag | 95 Testfälle grün mit JUnit aus den Paketen des Systems, ohne Maven | Ausstehend |
-| Backend: Datenbankzugriff | 33 Testfälle grün, ebenfalls ohne Maven, gegen PostgreSQL 16 | Ausstehend |
-| Backend: Spring-Anwendung | Nicht ausgeführt: Hier gibt es kein Maven | Ausstehend; neu sind die Fälle der Schema-Parität für `event.rhythm.rest_day_set.v1` |
-| Home, 8 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Ausstehend |
-| Die zehn Browser-Tests aus den Schritten 3 bis 6 | Grün gegen die Nachbildung der API, alle unverändert | Ausstehend |
-| Android-Bau | Nicht ausgeführt: Hier gibt es kein Android SDK | Ausstehend |
-| Emulator mit Rasttag | Nicht ausgeführt | Ausstehend |
-| CI-Workflow und Skripte | actionlint und shellcheck ohne Befund | Ausstehend |
+| `pnpm verify`: 49 Testdateien mit 888 Tests, darunter 116 für die App, 341 für die Lenses, 87 für den Kern und 237 für die Verträge; 34 Vertragsdateien; OpenAPI gültig; 14 Architekturregeln, 18 Proben | Grün | Grün, 888 Tests |
+| Datenbank: V1 bis V4 unverändert in eine leere Datenbank, dann die SQL-Prüfungen | Grün gegen PostgreSQL 16 | Grün gegen PostgreSQL 17 |
+| Backend: Domäne, darunter der neue Fall für den Rasttag | 95 Testfälle grün mit JUnit aus den Paketen des Systems, ohne Maven | Grün, 95 Testfälle |
+| Backend: Datenbankzugriff | 33 Testfälle grün, ebenfalls ohne Maven, gegen PostgreSQL 16 | Grün, 33 Testfälle |
+| Backend: Spring-Anwendung | Nicht ausgeführt: Hier gibt es kein Maven | Grün, 239 Testfälle, keiner übersprungen. Die 7 neuen sind die Fälle der Schema-Parität für `event.rhythm.rest_day_set.v1` |
+| Home, 8 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Grün gegen die echte API |
+| Die zehn Browser-Tests aus den Schritten 3 bis 6 | Grün gegen die Nachbildung der API, alle unverändert | Grün gegen die echte API; der Browser-Job brauchte gut 11 Minuten |
+| Android-Bau | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün: APK 44 MB mit SQLCipher |
+| Emulator mit Rasttag | Nicht ausgeführt | Grün, samt der neuen Prüfung in PostgreSQL: der Rasttag von heute als Ereignis ohne Schlüssel |
+| CI-Workflow und Skripte | actionlint und shellcheck ohne Befund | Der neue Browser-Test lief als eigener Schritt |
 | iOS | Nicht gebaut | Nicht gebaut |
 
-Die Nachbildung der API prüft Nutzlasten nicht gegen die Schemas und kennt keine Schlüssel-Vorlagen. Ob die echte API den Rasttag ohne Schlüssel annimmt, zeigt erst die CI.
+Die Nachbildung der API prüft Nutzlasten nicht gegen die Schemas und kennt keine Schlüssel-Vorlagen. In der CI nahm die echte API die Rasttage ohne Schlüssel an: Im Browser-Test lagen beim Server erst einer, dann zwei, und die Vorwoche mit vier erledigten Quests und einem Rasttag nahm sie ebenfalls an. Auf Android kam der Rasttag genauso an.
 
 ### Lücken, die dabei gefunden und geschlossen wurden
 
