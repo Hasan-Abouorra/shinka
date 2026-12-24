@@ -37,6 +37,13 @@ class DedupKeysTest {
     }
 
     @Test
+    void gibtRasttagenKeinenSchluessel() {
+        // ADR 0027: Eintragen und Zurücknehmen wechseln sich ab; je Tag gilt die zuletzt eingetragene Änderung.
+        assertTrue(DedupKeys.compute("rhythm.rest_day_set", Map.of("v", 1, "day", "2026-12-24", "rest", true)).isEmpty());
+        assertTrue(DedupKeys.compute("rhythm.rest_day_set", Map.of("v", 1, "day", "2026-12-24", "rest", false)).isEmpty());
+    }
+
+    @Test
     void lehntUnbekannteTypenUndFehlendeFelderAb() {
         assertThrows(IllegalArgumentException.class, () -> DedupKeys.compute("quest.deleted", Map.of()));
         assertThrows(IllegalArgumentException.class,

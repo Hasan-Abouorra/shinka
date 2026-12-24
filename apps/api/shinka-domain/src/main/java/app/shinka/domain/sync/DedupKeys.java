@@ -22,7 +22,8 @@ public final class DedupKeys {
             entry("language.card_reviewed", ""),
             entry("language.card_recognized", "language.card_recognized:{cardId}:{day}"),
             entry("knowledge.insight_captured", "knowledge.insight_captured:{noteId}"),
-            entry("focus.session_completed", ""));
+            entry("focus.session_completed", ""),
+            entry("rhythm.rest_day_set", ""));
 
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{(\\w+)}");
 

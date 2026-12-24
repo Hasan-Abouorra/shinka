@@ -1,4 +1,4 @@
-export { captureQuest, learnFromCorrection, MAX_VOCABULARY_SIZE, VOCABULARY_WEIGHT } from './classify';
+export { captureQuest, isStopword, learnFromCorrection, MAX_VOCABULARY_SIZE, VOCABULARY_WEIGHT } from './classify';
 export type {
   CaptureContext,
   CaptureDecision,

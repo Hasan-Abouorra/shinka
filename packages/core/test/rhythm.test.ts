@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { isoWeekOf, previousIsoWeek, rhythmStreak, summarizeWeeks, type DayRecord } from '../src';
+import {
+  ACTIVITY_EVENT_TYPES,
+  dayRecordsOf,
+  isoWeekOf,
+  previousIsoWeek,
+  restDaysOf,
+  rhythmStreak,
+  summarizeWeeks,
+  type DayRecord,
+} from '../src';
 
 function week(days: string[], restDays: string[] = []): DayRecord[] {
   return [
@@ -59,5 +68,46 @@ describe('Wochenrhythmus', () => {
   it('lehnt Ziele außerhalb von 1 bis 7 Tagen ab', () => {
     expect(() => summarizeWeeks([], 0)).toThrow(RangeError);
     expect(() => summarizeWeeks([], 8)).toThrow(RangeError);
+  });
+});
+
+describe('Rasttage', () => {
+  const change = (id: string, day: string, rest: boolean, occurredAt: string) => ({ id, day, rest, occurredAt });
+
+  it('nimmt je Tag die zuletzt eingetragene Änderung, auch über Zeitzonen', () => {
+    const changes = [
+      change('a', '2026-12-24', true, '2026-12-24T09:00:00+01:00'),
+      change('b', '2026-12-24', false, '2026-12-24T09:30:00+01:00'),
+      change('c', '2026-12-23', true, '2026-12-23T20:00:00+01:00'),
+      // 07:30 UTC liegt nach 08:00 MEZ, also 07:00 UTC: Die Rast gilt.
+      change('d', '2026-12-22', false, '2026-12-22T08:00:00+01:00'),
+      change('e', '2026-12-22', true, '2026-12-22T07:30:00Z'),
+    ];
+    expect([...restDaysOf(changes)].sort()).toEqual(['2026-12-22', '2026-12-23']);
+  });
+
+  it('entscheidet bei gleicher Zeit nach der größeren ID, unabhängig von der Reihenfolge', () => {
+    const at = '2026-12-24T09:00:00Z';
+    const one = change('0193a5b0-0000-7000-8000-000000000001', '2026-12-24', true, at);
+    const two = change('0193a5b0-0000-7000-8000-000000000002', '2026-12-24', false, at);
+    expect(restDaysOf([one, two]).size).toBe(0);
+    expect(restDaysOf([two, one]).size).toBe(0);
+  });
+
+  it('zählt einen Rasttag wie einen aktiven Tag, einen Tag mit beidem einmal', () => {
+    const records = dayRecordsOf(['2026-12-21', '2026-12-22', '2026-12-23'], ['2026-12-23', '2026-12-24']);
+    expect(records).toEqual([
+      { day: '2026-12-21', active: true, restDay: false },
+      { day: '2026-12-22', active: true, restDay: false },
+      { day: '2026-12-23', active: true, restDay: true },
+      { day: '2026-12-24', active: false, restDay: true },
+    ]);
+    expect(summarizeWeeks(records).get('2026-W52')).toEqual({ week: '2026-W52', countedDays: 4, reached: false });
+  });
+
+  it('macht einen Tag nur durch Fortschritt aktiv, nicht durch den Rasttag selbst', () => {
+    expect(ACTIVITY_EVENT_TYPES).not.toContain('rhythm.rest_day_set');
+    expect(ACTIVITY_EVENT_TYPES).toContain('quest.completed');
+    expect(ACTIVITY_EVENT_TYPES).toContain('focus.session_completed');
   });
 });

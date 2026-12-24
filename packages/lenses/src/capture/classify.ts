@@ -189,6 +189,11 @@ const STOPWORDS = new Set(
   ).split(' '),
 );
 
+/** Füllwörter ohne Inhalt; auch der Titel der Tagesepisode überspringt sie (ADR 0027). */
+export function isStopword(word: string): boolean {
+  return STOPWORDS.has(word.toLowerCase());
+}
+
 /**
  * Lernt aus einer Korrektur: Wörter der Eingabe, die noch keiner Lens als Signal dienen,
  * zeigen künftig auf die gewählte Lens. Bekannte Schlüsselwörter bleiben unverändert,

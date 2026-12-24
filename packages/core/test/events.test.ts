@@ -81,6 +81,23 @@ describe('createEvent', () => {
   });
 });
 
+describe('Rasttag', () => {
+  it('trägt keinen fachlichen Schlüssel, weil Eintragen und Zurücknehmen sich abwechseln', () => {
+    const event = createEvent(
+      {
+        type: 'rhythm.rest_day_set',
+        userId: user,
+        occurredAt: '2026-12-24T09:00:00+01:00',
+        localDay: '2026-12-24',
+        payload: { v: 1, day: '2026-12-24', rest: true },
+      },
+      fixedSource(),
+    );
+    expect(event.dedupKey).toBeNull();
+    expect(dedupKeyFor('rhythm.rest_day_set', { v: 1, day: '2026-12-24', rest: false })).toBeNull();
+  });
+});
+
 describe('dedupeEvents', () => {
   it('zählt ein mehrfach synchronisiertes Ereignis einmal', () => {
     const event = completion('once', '2026-12-08T07:30:00+01:00');

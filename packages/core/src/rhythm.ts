@@ -3,7 +3,7 @@
  * standardmäßig fünf von sieben. Ein Rasttag zählt wie ein aktiver Tag.
  * Die Serie zählt Wochen in Folge, in denen das Ziel erreicht wurde.
  */
-import { isLocalDay } from './events';
+import { EVENT_TYPES, isLocalDay, type EventType } from './events';
 
 export const DEFAULT_ACTIVE_DAYS_TARGET = 5;
 
@@ -86,4 +86,43 @@ export function rhythmStreak(weeks: ReadonlyMap<string, WeekSummary>, currentWee
     week = previousIsoWeek(week);
   }
   return streak;
+}
+
+/** Ereignisse, die einen Tag aktiv machen: alles, was Fortschritt festhält, nicht der Rasttag selbst. */
+export const ACTIVITY_EVENT_TYPES: readonly EventType[] = EVENT_TYPES.filter((type) => type !== 'rhythm.rest_day_set');
+
+/** Eine eingetragene oder zurückgenommene Rast, wie sie der Wochenrhythmus braucht (ADR 0027). */
+export interface RestDayChange {
+  readonly id: string;
+  readonly day: string;
+  readonly rest: boolean;
+  /** ISO-8601 mit Zeitzone. */
+  readonly occurredAt: string;
+}
+
+function isLater(a: RestDayChange, b: RestDayChange): boolean {
+  const difference = Date.parse(a.occurredAt) - Date.parse(b.occurredAt);
+  return difference > 0 || (difference === 0 && a.id > b.id);
+}
+
+/**
+ * Tage, die als Rasttag gelten. Je Tag zählt die zuletzt eingetragene Änderung, bei gleicher Zeit die
+ * mit der größeren ID; so wirkt „Rasttag zurücknehmen“ auch, wenn zwei Geräte ohne Netz waren.
+ */
+export function restDaysOf(changes: readonly RestDayChange[]): ReadonlySet<string> {
+  const latest = new Map<string, RestDayChange>();
+  for (const change of changes) {
+    const current = latest.get(change.day);
+    if (current === undefined || isLater(change, current)) {
+      latest.set(change.day, change);
+    }
+  }
+  return new Set([...latest.values()].filter((change) => change.rest).map((change) => change.day));
+}
+
+/** Tage mit Fortschritt und Rasttage als `DayRecord`, je Tag einmal, für `summarizeWeeks`. */
+export function dayRecordsOf(activeDays: Iterable<string>, restDays: Iterable<string>): DayRecord[] {
+  const active = new Set(activeDays);
+  const rest = new Set(restDays);
+  return [...new Set([...active, ...rest])].sort().map((day) => ({ day, active: active.has(day), restDay: rest.has(day) }));
 }

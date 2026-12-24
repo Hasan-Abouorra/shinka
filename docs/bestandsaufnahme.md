@@ -1,6 +1,6 @@
 # Technische Bestandsaufnahme
 
-- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20. und 22. Dezember 2026 (Abschnitte 13 bis 26). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2` und Abschnitt 26 auf `schritt-6-teil-3`
+- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22. und 24. Dezember 2026 (Abschnitte 13 bis 27). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3` und Abschnitt 27 auf `schritt-7-teil-1`
 - Grundlage: der Code in diesem Repository und die tatsächlich ausgeführten Prüfungen, nicht die Beschreibungen im Konzept
 
 ## 1. Was es gibt
@@ -1077,5 +1077,83 @@ Vitest erkannte sieben weitere eingebaute Fehler: eine wiedererkannte Karte blei
 - Vorlesen auf der Karteikarte, die Wahl einer Stimme, Ziel, Lerntage und Serie je Sprache, das Gesamtbild aller Sprachen und eigene Schriften fehlen (ADR 0026).
 - Multiple Choice und Zuordnen gibt es nur für Karten, die schon gelernt sind.
 - Der Import ändert keine bestehenden Einträge und liest keine Anki-Pakete.
+- iOS wird weiterhin nicht gebaut.
+- Die lokalen Browser-Tests laufen gegen die Nachbildung der API, die in der CI gegen die echte.
+
+## 27. Roadmap-Schritt 7, Teil 1: Home mit Tagesepisode
+
+Begonnen am 24. Dezember 2026. An diesem Tag hat Hasan angewiesen, ohne Rückfragen weiterzuarbeiten und bei jeder Wahl die empfohlene Möglichkeit zu nehmen. So sind alle Entscheidungen in ADR 0027 getroffen, sie gelten als E24. Die wichtigsten: Episode 1 ist der Tag des ersten Eintrags. Der Titel entsteht aus Stichwörtern der Quests des Tages. Hauptquest ist die offene Quest von heute mit der höchsten Priorität. Ein Rasttag ist ein Ereignis ohne Schlüssel, bei dem je Tag die letzte Änderung gilt. Home hat eine, zwei oder drei Spalten, je nach Breite neben der Navigation. Pull Request #11 bringt Teil 1.
+
+### Umgesetzt
+
+| Bereich | Inhalt |
+| --- | --- |
+| Domäne | Ereignis `rhythm.rest_day_set` ohne fachlichen Schlüssel und ohne XP; im Kern `restDaysOf` (je Tag die letzte Änderung), `dayRecordsOf` für die Serie und `ACTIVITY_EVENT_TYPES`; Schema mit Fixtures |
+| Server | Der neue Typ in `DedupKeys` mit leerer Vorlage; das Schema lädt der Server von selbst. Keine Migration |
+| App | Home mit Kopf („第N話“, Datum, Episodentitel, Begrüßung), Hauptquest mit Stufe auf dem Board und Fortschritt, Nebenquests, Wochenrhythmus mit Rasttag und Serie, Balance der Woche, nächsten Terminen und Stufen; eine, zwei oder drei Spalten; ein Plus für die Schnellerfassung auf dem Smartphone. Quests und ihre Zählung liest ein Provider um die Tabs einmal für Quests und Home; der Knopf oben in den Details heißt „Zurück“ |
+| Tests | Vitest für Rasttag, Episode, Titel, Reihenfolge des Tages, Rhythmus, Balance, Termine und Spalten; JUnit `DedupKeysTest`; Browser-Test `e2e/home.mjs`; ein Rasttag im Android-Ablauf mit Prüfung in PostgreSQL |
+
+### Tests und wo sie gelaufen sind
+
+| Prüfung | Lokal | GitHub-CI |
+| --- | --- | --- |
+| `pnpm verify`: 49 Testdateien mit 888 Tests, darunter 116 für die App, 341 für die Lenses, 87 für den Kern und 237 für die Verträge; 34 Vertragsdateien; OpenAPI gültig; 14 Architekturregeln, 18 Proben | Grün | Ausstehend |
+| Datenbank: V1 bis V4 unverändert in eine leere Datenbank, dann die SQL-Prüfungen | Grün gegen PostgreSQL 16 | Ausstehend |
+| Backend: Domäne, darunter der neue Fall für den Rasttag | 95 Testfälle grün mit JUnit aus den Paketen des Systems, ohne Maven | Ausstehend |
+| Backend: Datenbankzugriff | 33 Testfälle grün, ebenfalls ohne Maven, gegen PostgreSQL 16 | Ausstehend |
+| Backend: Spring-Anwendung | Nicht ausgeführt: Hier gibt es kein Maven | Ausstehend; neu sind die Fälle der Schema-Parität für `event.rhythm.rest_day_set.v1` |
+| Home, 8 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Ausstehend |
+| Die zehn Browser-Tests aus den Schritten 3 bis 6 | Grün gegen die Nachbildung der API, alle unverändert | Ausstehend |
+| Android-Bau | Nicht ausgeführt: Hier gibt es kein Android SDK | Ausstehend |
+| Emulator mit Rasttag | Nicht ausgeführt | Ausstehend |
+| CI-Workflow und Skripte | actionlint und shellcheck ohne Befund | Ausstehend |
+| iOS | Nicht gebaut | Nicht gebaut |
+
+Die Nachbildung der API prüft Nutzlasten nicht gegen die Schemas und kennt keine Schlüssel-Vorlagen. Ob die echte API den Rasttag ohne Schlüssel annimmt, zeigt erst die CI.
+
+### Lücken, die dabei gefunden und geschlossen wurden
+
+- **Die Zahl der Sätze kam zu spät.** In der ersten Fassung las Home Quests und Zählung mit eigenen Abfragen, zusätzlich zum Quest-Screen. Der unveränderte Browser-Test der Quest-Liste scheiterte daraufhin dreimal von drei Läufen in Schritt 2: Er liest die Zeile von „Bankdrücken“ gleich nach dem Erfassen und fand „Fitness“ und „morgen“, aber nicht „0 von 4 Sätzen“. Gemessen erschien die Zahl etwa 250 ms nach der Zeile, mit dem Stand von `main` nach 3 bis 8 ms. Ohne die doppelte Zählung auf Home kam sie wieder sofort.
+  - Ein erster Versuch ließ Home im Hintergrund ruhen (`<Activity>` von React). Dann zeigte Home beim Wechsel kurz den alten Stand, und die Tests der Dev- und der Wissens-Lens scheiterten, weil sie die XP gleich nach dem Wechsel lesen. Diesen Weg habe ich verworfen.
+  - Jetzt liest ein Provider um die Tabs Quests und Zählung einmal für beide. Die Zahl erscheint wieder nach 5 bis 13 ms, und alle elf Browser-Tests sind unverändert grün.
+
+### Bestehende Tests, die angepasst wurden
+
+Keine Prüfung wurde entfernt oder abgeschwächt.
+
+- `packages/core/test/xp.test.ts` zählt einen Rasttag mit; die erwarteten XP bleiben gleich.
+- `e2e/android/quest-erfassen-und-abhaken.yaml` scrollt auf Home zu den Stufen, die jetzt unter den Widgets des Tages stehen, und prüft dort dieselben 10 XP wie vorher. Neu sind die Episode, ein Rasttag samt Text des Rhythmus und der Titel „Rasttag“. `e2e/android/run.sh` erwartet zusätzlich das Ereignis des Rasttags ohne Schlüssel.
+- `.github/workflows/ci.yml` führt `e2e/home.mjs` nach dem Test der Übungsformen aus und nimmt sein Protokoll in die Hinweise bei Fehlern auf.
+- Die Browser-Tests der Schritte 3 bis 6 sind unverändert. Sie lesen die Stufen weiter über `home-xp-*` und `home-overall` und melden sich über `sign-out` ab; diese Kennungen sind geblieben.
+
+### Aussagekraft
+
+Die Fehler wurden lokal eingebaut, die der App jeweils gegen einen eigenen Bau des Browser-Tests; danach wurde der Code wiederhergestellt.
+
+Alle sechs Fehler in der App hat der Browser-Test erkannt:
+
+| Eingebauter Fehler | Ergebnis |
+| --- | --- |
+| „Heute als Rasttag eintragen“ schreibt nichts | Erkannt in Schritt 5: Der Knopf blieb „Heute als Rasttag eintragen“ |
+| Die Hauptquest nach dem Titel statt nach der Priorität | Erkannt in Schritt 2: Hauptquest war „Kniebeugen“ |
+| Überall nur eine Spalte | Erkannt in Schritt 1: Auf dem Desktop standen die Widgets untereinander |
+| Ein Tippen auf eine Quest öffnet nichts | Erkannt in Schritt 3 |
+| Die Episode zählt Ereignisse nicht mit | Erkannt in Schritt 8: „第1話“ statt „第11話“ |
+| Der Knopf erkennt den eingetragenen Rasttag nicht | Erkannt in Schritt 5 |
+
+Vitest erkannte 16 weitere eingebaute Fehler: Im Kern gewinnt die frühere Änderung, ein Gleichstand bleibt offen, der Rasttag bringt XP, zählt als Aktivität oder bekommt einen Schlüssel. In der App zählt der Rasttag nicht für die Woche, die Episode beginnt bei 0, der Titel vergisst abgehakte Quests, die Balance zählt alle Wochen, Füllwörter stehen im Titel, heutige Quests gelten als Termine, drei Spalten kommen zu früh oder zu spät, der Rasttag gilt für den Tag in UTC, verpasste Tage sehen aus wie heute und die Priorität zählt nicht. JUnit erkannte eine Vorlage mit Schlüssel für den Rasttag in `DedupKeys`, im neuen Fall und im Abgleich mit den exportierten Vorlagen.
+
+### Offene Punkte
+
+- **Episodentitel aus Stichwörtern.** Das erste Wort, das kein Füllwort ist, trifft meist das Thema, nicht immer: Aus „Mama anrufen“ wird „Mama“. Ein besserer Titel bräuchte mehr Sprachwissen.
+- **Schrift des Titels.** Shippori Mincho B1 liefert die App nicht mit. Auf Android steht der Titel in der Serifenschrift des Systems, auf iOS in Hiragino Mincho, im Browser in Shippori Mincho B1, wenn sie installiert ist.
+- **Quests ohne Termin** erscheinen nicht auf Home. Ob das für Hasans Alltag passt, zeigen die vier Wochen Nutzung nach Schritt 7.
+- Aus Schritt 6 unverändert: Die tägliche Sprach-Quest bleibt an Tagen ohne fällige und neue Karten offen. Ändern zwei Geräte ohne Netz dieselbe Quelle, gewinnt die spätere Änderung als Ganzes. Die Pausenuhr der Fitness-Lens kann für ein Bild eine zu große Restzeit zeigen.
+
+### Bewusste Grenzen von Teil 1
+
+- Das Raster auf dem Desktop lässt sich noch nicht anpassen: keine drei Größen, kein Verschieben, Ausblenden oder Anheften. Abhaken auf Home und die Tastenkürzel dort fehlen ebenfalls; das bringt Teil 2.
+- Keine Systemhinweise und keine Reihenfolge, die sich selbst anpasst.
+- Keine Einstellungen für Intensität, Wochenziel und Namen; sie kommen mit dem Profil.
 - iOS wird weiterhin nicht gebaut.
 - Die lokalen Browser-Tests laufen gegen die Nachbildung der API, die in der CI gegen die echte.

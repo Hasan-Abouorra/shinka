@@ -24,11 +24,17 @@ export interface Profile {
   readonly settings: Readonly<Record<string, unknown>>;
   /** Eigene Wörter aus Korrekturen der Typerkennung. */
   readonly vocabulary: CaptureVocabulary;
+  /** Anzeigename für die Begrüßung auf Home, sonst `null` (ADR 0027). */
+  readonly displayName: string | null;
+  /** Wann das Profil angelegt wurde, wie die Datenbank es liefert; fehlt es, `null`. */
+  readonly createdAt: string | null;
 }
 
 interface ProfileRow {
   readonly timezone: string | null;
   readonly settings: string | null;
+  readonly display_name: string | null;
+  readonly created_at: string | null;
 }
 
 function parseSettings(raw: string | null): Record<string, unknown> {
@@ -57,7 +63,9 @@ function vocabularyOf(settings: Record<string, unknown>): CaptureVocabulary {
 }
 
 export function useProfile(client: SyncClient): Profile {
-  const rows = useRows<ProfileRow>(client.database, 'SELECT timezone, settings FROM profiles WHERE id = ?', [client.session.userId]);
+  const rows = useRows<ProfileRow>(client.database, 'SELECT timezone, settings, display_name, created_at FROM profiles WHERE id = ?', [
+    client.session.userId,
+  ]);
   const row = rows[0];
   return useMemo(() => {
     const settings = parseSettings(row?.settings ?? null);
@@ -67,6 +75,8 @@ export function useProfile(client: SyncClient): Profile {
       timeZone: zone !== null && isTimeZone(zone) ? zone : deviceTimeZone(),
       settings,
       vocabulary: vocabularyOf(settings),
+      displayName: row?.display_name?.trim() || null,
+      createdAt: row?.created_at ?? null,
     };
   }, [row]);
 }

@@ -182,6 +182,9 @@ jobs:
       - name: Übungsformen und CSV-Import der Sprach-Lens testen und aufnehmen
         if: ${{ !cancelled() }}
         run: E2E_CHROME="$(command -v google-chrome)" node e2e/language-exercises.mjs 2>&1 | tee "$LOGS/e2e-uebungsformen.log"
+      - name: Home mit Tagesepisode, Wochenrhythmus und Rasttag testen und aufnehmen
+        if: ${{ !cancelled() }}
+        run: E2E_CHROME="$(command -v google-chrome)" node e2e/home.mjs 2>&1 | tee "$LOGS/e2e-home.log"
       - name: Protokolle der Dienste sichern
         if: always()
         run: |
@@ -189,7 +192,7 @@ jobs:
           docker logs postgres > "$LOGS/postgres.log" 2>&1 || true
       - name: Fehler als Hinweise zeigen
         if: failure()
-        run: node e2e/report-failure.mjs "$LOGS" e2e/out/zwei-geraete-konsole.log e2e/out/abmelden-konsole.log e2e/out/e-mail-anmeldung-konsole.log e2e/out/quests-konsole.log e2e/out/board-konsole.log e2e/out/fitness-konsole.log e2e/out/dev-konsole.log e2e/out/language-konsole.log e2e/out/knowledge-konsole.log e2e/out/language-exercises-konsole.log
+        run: node e2e/report-failure.mjs "$LOGS" e2e/out/zwei-geraete-konsole.log e2e/out/abmelden-konsole.log e2e/out/e-mail-anmeldung-konsole.log e2e/out/quests-konsole.log e2e/out/board-konsole.log e2e/out/fitness-konsole.log e2e/out/dev-konsole.log e2e/out/language-konsole.log e2e/out/knowledge-konsole.log e2e/out/language-exercises-konsole.log e2e/out/home-konsole.log
       - name: Video, Bericht und Protokolle bereitstellen
         if: always()
         uses: actions/upload-artifact@v7

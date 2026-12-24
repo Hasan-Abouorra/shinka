@@ -6,10 +6,7 @@ import { useAccount } from '../../src/account/account';
 import { useProfile } from '../../src/account/profile';
 import { RescuePanel } from '../../src/account/rescue-panel';
 import { messageOf } from '../../src/account/text';
-import { languageIdOfQuest } from '../../src/languages/data';
-import { useLanguageProgress } from '../../src/languages/hooks';
 import { LENS_VIEWS } from '../../src/lens-views';
-import { KNOWLEDGE_PROGRESS, knowledgeCountsOf } from '../../src/lenses/knowledge/data';
 import { completeQuestRow, moveQuestRow, reopenQuest } from '../../src/quests/actions';
 import { BOARD_TITLES, boardColumns } from '../../src/quests/board';
 import { BoardView } from '../../src/quests/board-view';
@@ -18,10 +15,10 @@ import { dayLabel } from '../../src/quests/labels';
 import { stepSelection } from '../../src/quests/palette';
 import { QuestDetails } from '../../src/quests/quest-details';
 import { QuestList } from '../../src/quests/quest-list';
-import { DEV_PROGRESS, FITNESS_PROGRESS, ITEM_COUNTS, VISIBLE_QUESTS, type ItemCount, type QuestRow } from '../../src/quests/rows';
+import { useQuestData } from '../../src/quests/items';
+import type { QuestRow } from '../../src/quests/rows';
 import { useToday } from '../../src/quests/today';
 import { useWorkspace, type QuestView } from '../../src/quests/workspace';
-import { useRows } from '../../src/sync/hooks';
 import type { SyncClient } from '../../src/sync/sync-client';
 import { Icon } from '../../src/ui/icons';
 import { hasFinePointer, hasKeyboardShortcuts, useLayout } from '../../src/ui/layout';
@@ -53,30 +50,16 @@ function Quests({ client }: { client: SyncClient }) {
   const focused = useIsFocused();
   const profile = useProfile(client);
   const today = useToday(profile.timeZone);
-  const quests = useRows<QuestRow>(client.database, VISIBLE_QUESTS);
-  const counts = useRows<ItemCount>(client.database, ITEM_COUNTS);
-  const fitness = useRows<ItemCount>(client.database, FITNESS_PROGRESS, [today]);
-  const dev = useRows<ItemCount>(client.database, DEV_PROGRESS);
-  const knowledgeRows = useRows<{ quest_id: string; kind: string; done: number | null; payload: string | null }>(client.database, KNOWLEDGE_PROGRESS);
-  const knowledge = useMemo(() => knowledgeCountsOf(knowledgeRows), [knowledgeRows]);
-  const languages = useLanguageProgress(client, profile.timeZone);
+  const {
+    quests,
+    items: { byQuest: itemsByQuest, dailyQuestIds },
+  } = useQuestData();
   const [filter, setFilter] = useState<LensFilter>('all');
   const { view } = workspace;
   const split = layout !== 'phone';
   const selected = split ? workspace.selected : null;
   const groups = useMemo(() => groupQuests(quests, today, filter), [quests, today, filter]);
   const columns = useMemo(() => boardColumns(quests, today, profile.timeZone, filter), [quests, today, profile.timeZone, filter]);
-  const itemsByQuest = useMemo(() => {
-    const byQuest = new Map([...counts, ...fitness, ...dev, ...knowledge].map((count) => [count.quest_id, count]));
-    for (const quest of quests) {
-      const languageId = languageIdOfQuest(quest);
-      const label = languageId === null ? undefined : languages.labels.get(languageId);
-      if (label !== undefined) {
-        byQuest.set(quest.id, { quest_id: quest.id, total: 0, done: 0, label });
-      }
-    }
-    return byQuest;
-  }, [counts, fitness, dev, knowledge, quests, languages.labels]);
   const draggable = useMemo(() => split && hasFinePointer(), [split]);
 
   const [toast, setToast] = useState<string | null>(null);
@@ -104,7 +87,7 @@ function Quests({ client }: { client: SyncClient }) {
           show(`Wieder offen: ${quest.title}`);
           return;
         }
-        if (languages.dailyQuestIds.has(quest.id)) {
+        if (dailyQuestIds.has(quest.id)) {
           show(`${quest.title} hakt sich selbst ab, sobald das Tagespensum geschafft ist.`);
           return;
         }
@@ -115,7 +98,7 @@ function Quests({ client }: { client: SyncClient }) {
         show(`Das ging nicht: ${messageOf(thrown)}`);
       }
     },
-    [client, context, show, today, languages.dailyQuestIds],
+    [client, context, show, today, dailyQuestIds],
   );
 
   const move = useCallback(
