@@ -1,6 +1,6 @@
 # Technische Bestandsaufnahme
 
-- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22. und 24. Dezember 2026 (Abschnitte 13 bis 27). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3` und Abschnitt 27 auf `schritt-7-teil-1`
+- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22. und 24. Dezember 2026 (Abschnitte 13 bis 28). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1` und Abschnitt 28 auf `schritt-7-teil-2`
 - Grundlage: der Code in diesem Repository und die tatsächlich ausgeführten Prüfungen, nicht die Beschreibungen im Konzept
 
 ## 1. Was es gibt
@@ -1155,5 +1155,104 @@ Vitest erkannte 16 weitere eingebaute Fehler: Im Kern gewinnt die frühere Ände
 - Das Raster auf dem Desktop lässt sich noch nicht anpassen: keine drei Größen, kein Verschieben, Ausblenden oder Anheften. Abhaken auf Home und die Tastenkürzel dort fehlen ebenfalls; das bringt Teil 2.
 - Keine Systemhinweise und keine Reihenfolge, die sich selbst anpasst.
 - Keine Einstellungen für Intensität, Wochenziel und Namen; sie kommen mit dem Profil.
+- iOS wird weiterhin nicht gebaut.
+- Die lokalen Browser-Tests laufen gegen die Nachbildung der API, die in der CI gegen die echte.
+
+## 28. Roadmap-Schritt 7, Teil 2: Raster, Abhaken und Tastenkürzel auf Home
+
+Begonnen am 24. Dezember 2026, entschieden wie Teil 1 nach Hasans Anweisung, jeweils die empfohlene Möglichkeit zu nehmen (ADR 0028, E25). Die wichtigsten Punkte:
+
+- Das Raster steht in einer eigenen Spalte des Profils statt in den Einstellungen. Dort hätte ein Gerät, das ohne Netz ein Wort lernt, das Raster eines anderen Geräts überschrieben.
+- Widgets füllen Zeilen wie in CSS Grid.
+- Anpassen geht nur auf dem Desktop, ausgeblendet gilt überall.
+- Abhaken auf Home wirkt wie in der Liste.
+- J/K, X und F gelten wie in den Quests; F öffnet die Quest, damit die Uhr zu sehen ist.
+
+Pull Request #12 bringt Teil 2. Erst im sechsten Lauf der CI (51650057169) waren alle sechs Jobs grün; der Browser-Job war es in jedem Lauf, der Emulator-Job scheiterte vorher viermal: einmal am Ablauf selbst, dreimal an Tipps, die mit Teil 1 wirkten (siehe unten).
+
+### Umgesetzt
+
+| Bereich | Inhalt |
+| --- | --- |
+| Datenbank | Migration V5: `profiles.home_layout` (jsonb), nur ein Objekt oder `NULL` |
+| Synchronisierung | Die Spalte in den Tabellen der App; der Server liest Spalten aus dem Schema und braucht keine Änderung |
+| App | Raster mit Zeilen und den Größen S, M und L; „Layout anpassen“ auf dem Desktop mit „Nach vorn“, „Nach hinten“, „Größe“, „Ausblenden“ und „Standard wiederherstellen“; Leiste der ausgeblendeten Widgets auf allen Geräten; „Abhaken“ an der Hauptquest und Haken an den Nebenquests mit Meldung; J/K, X, F, Enter und Escape im Browser |
+| Tests | Vitest für Lesen, Anpassen, Zeilen, Breiten und Speichern des Rasters; SQL-Prüfung für V5; Browser-Test `e2e/home-layout.mjs`; im Android-Ablauf eine Quest, die auf Home erfasst und abgehakt wird, mit Prüfung in PostgreSQL |
+
+### Tests und wo sie gelaufen sind
+
+| Prüfung | Lokal | GitHub-CI |
+| --- | --- | --- |
+| `pnpm verify`: 50 Testdateien mit 897 Tests, darunter 125 für die App; 34 Vertragsdateien; OpenAPI gültig; 14 Architekturregeln, 18 Proben | Grün | Grün, 897 Tests |
+| Datenbank: V1 bis V5 in eine leere Datenbank, dann die SQL-Prüfungen samt `v5_home_layout.sql` | Grün gegen PostgreSQL 16 | Grün gegen PostgreSQL 17 |
+| Backend: Domäne und Datenbankzugriff | Domäne 95 und Datenbankzugriff 33 Testfälle grün, ohne Maven; der Datenbankzugriff gegen V1 bis V5 | Grün, 95 und 33 Testfälle |
+| Backend: Spring-Anwendung | Nicht ausgeführt: Hier gibt es kein Maven | Grün, 239 Testfälle, keiner übersprungen; Flyway spielt V5 ein |
+| Raster, Abhaken und Tastenkürzel, 9 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Grün gegen die echte API, in allen vier Läufen, die nicht abgebrochen wurden |
+| Die elf Browser-Tests aus den Schritten 3 bis 7, Teil 1 | Grün gegen die Nachbildung der API, `e2e/home.mjs` mit dem angepassten Schritt 1 | Grün gegen die echte API; der Browser-Job brauchte gut 10 Minuten |
+| Android-Bau | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün: APK 44 MB mit SQLCipher |
+| Emulator mit Abhaken auf Home | Nicht ausgeführt | Im sechsten Lauf grün, auch beim erneuten Start desselben Jobs, samt der neuen Prüfung in PostgreSQL: Rasttag ohne Schlüssel und die auf Home abgehakte Quest mit Ereignis. Vorher viermal rot, siehe unten |
+| CI-Workflow und Skripte | actionlint und shellcheck ohne Befund | Der neue Browser-Test lief als eigener Schritt |
+| iOS | Nicht gebaut | Nicht gebaut |
+
+Für die lokalen Browser-Tests lief V5 auch in der Datenbank der Nachbildung. In der CI nahm der echte Server das Raster an, auch das Zurücksetzen auf `NULL` (Schritt 9 von `e2e/home-layout.mjs`).
+
+Nach den Läufen mit eingebauten Fehlern lehnte der lokale PowerSync-Dienst neue Verbindungen ab („queue_overflow“, HTTP 429), und elf der zwölf Browser-Tests scheiterten beim Abgleich. Nach einem Neustart der lokalen Dienste liefen alle zwölf grün. Das betraf nur die Arbeitsumgebung; in der CI startet jeder Lauf frische Dienste.
+
+### Der Emulator-Job
+
+| Lauf | Commit | Ergebnis des Emulator-Jobs |
+| --- | --- | --- |
+| 51640210703 | 3bd09d9 | Rot im Abschnitt der Wissens-Lens: „Buch Clean Code lesen 300 Seiten“ nicht gefunden. Der neue Abschnitt auf Home samt Abhaken war bestanden |
+| 51643168223 | 55ad22f | Rot im Abschnitt der Dev-Lens: Nach „Bug anlegen“ gab es keinen Bug. Erneut gestartet rot im Abschnitt der Fitness-Lens: Nach „Zurück“ fehlte die Zeile mit „2 von 3 Sätzen“ |
+| 51646907775 | 81a28c2 | Rot: Nach „Zurück“ aus den Details war „Zurück“ nach 15 Sekunden noch zu sehen, trotz Warten vor dem Tipp |
+| 51650057169 | 6fe5455 | Grün, erneut gestartet ebenfalls grün |
+
+Zwei Läufe brach ein späterer Push ab. Zum Vergleich habe ich den Emulator-Job von `main` mit Teil 1 (51631011354) zur selben Zeit noch einmal gestartet; er war wieder grün.
+
+- **Erster Lauf, Ursache gefunden.** Die neue Quest der Wissens-Lens hat keinen Termin und steht deshalb nach ihrem Titel oben in der Gruppe „Ohne Termin“. Der Ablauf suchte sie nur nach unten. Durch die auf Home abgehakte Quest war die Liste eine Zeile länger und stand weiter unten; die neue Zeile lag über dem Bildschirm, wie der Text auf dem Bildschirm zeigte. Der Ablauf sucht jetzt erst ganz oben, dann nach unten.
+- **Die übrigen drei, Ursache nicht belegt.** Alle drei Male wirkte ein Tipp in den Details einer Quest nicht, an Stellen, die im ersten Lauf und mit Teil 1 grün waren. Der Text auf dem Bildschirm war jedes Mal leer, wohl weil uiautomator nichts liefert, solange sich etwas bewegt. Wie seit Abschnitt 26 bei der Sprach-Lens wartet der Ablauf jetzt vor „Zurück“ aus Fitness- und Dev-Lens und vor „Bug anlegen“, bis nichts mehr scrollt, und prüft nach „Zurück“, dass die Details zu sind. Der vierte Lauf scheiterte trotzdem an dieser Prüfung.
+- **Mehr Belege beim nächsten Mal.** `run.sh` hält bei einem Fehler jetzt die Elemente laut Maestro fest, wenn uiautomator nichts liefert, dazu Hinweise auf eine hängende App und das Fenster im Fokus.
+- **Offen bleibt,** ob Teil 2 die App auf Android träger macht oder ob die Läufe zufällig rot waren. Mit Teil 1 war der Emulator-Job dreimal von drei grün, mit Teil 2 zweimal von sechs, davon zweimal von drei mit den Wartezeiten.
+
+### Bestehende Tests, die angepasst wurden
+
+Keine Prüfung wurde entfernt oder abgeschwächt.
+
+- `e2e/home.mjs` prüfte in Schritt 1, dass Hauptquest, Rhythmus und Termine auf dem Desktop in drei festen Spalten nebeneinander stehen. Seit dem Raster stehen sie in Zeilen: Hauptquest (M) und Rhythmus (S) nebeneinander, die Termine (S) darunter. Der Test prüft genau das, samt Breiten.
+- `apps/app/test/home.test.ts` prüfte, dass jede der festen Spaltenaufteilungen jedes Widget genau einmal zeigt. Diese Aufteilungen gibt es nicht mehr; der Test prüft dasselbe jetzt für die Zeilen des Rasters bei einer, zwei und drei Spalten.
+- `e2e/android/quest-erfassen-und-abhaken.yaml` erfasst nach dem Rasttag auf Home eine Quest und hakt sie dort ab; `e2e/android/run.sh` erwartet sie zusätzlich in PostgreSQL. Im Abschnitt der Wissens-Lens sucht der Ablauf die neue Quest jetzt erst ganz oben in der Liste und dann nach unten, statt nur nach unten. Vor „Zurück“ aus Fitness- und Dev-Lens und vor „Bug anlegen“ wartet er, bis nichts mehr scrollt, und nach „Zurück“ prüft er zusätzlich, dass die Details zu sind (siehe oben). Die Prüfungen selbst sind unverändert; bei einem Fehler hält `run.sh` jetzt mehr fest.
+- `.github/workflows/ci.yml` führt `e2e/home-layout.mjs` nach dem Test von Teil 1 aus und nimmt sein Protokoll in die Hinweise bei Fehlern auf.
+
+### Aussagekraft
+
+Die Fehler wurden lokal eingebaut, die der App jeweils gegen einen eigenen Bau des Browser-Tests; danach wurde der Code wiederhergestellt.
+
+Alle acht Fehler in der App hat der Browser-Test `e2e/home-layout.mjs` erkannt:
+
+| Eingebauter Fehler | Ergebnis |
+| --- | --- |
+| Anpassen auch auf dem Smartphone | Erkannt in Schritt 1 |
+| „Abhaken“ zeigt die Meldung, erledigt aber nichts | Erkannt in Schritt 3: B zeigte weiter „Steuer abgeben“ |
+| X ohne Wirkung | Erkannt in Schritt 4: keine Meldung |
+| Die Auswahl rückt nach dem Abhaken nicht nach | Erkannt in Schritt 4 |
+| F startet Fokus, öffnet die Quest aber nicht | Erkannt in Schritt 5 |
+| „Größe“ ohne Wirkung | Erkannt in Schritt 6: „Größe M“ statt „Größe L“ |
+| Ausgeblendetes nur auf dem Desktop ausgeblendet | Erkannt in Schritt 7: B zeigte die Stufen |
+| „Standard wiederherstellen“ speichert ein Objekt statt `NULL` | Erkannt in Schritt 9 |
+
+Vitest erkannte zehn weitere: Fehlende Widgets kommen nicht dazu, Verschieben zählt Ausgeblendetes mit, die Größe springt von L auf M, auf dem Tablet belegt M beide Spalten, eine Zeile gilt zu früh als voll, Breiten ohne Lücke, das Raster landet in den Einstellungen, Ausblenden doppelt, unbekannte Größen gelten, und in den Tabellen der App fehlt die neue Spalte. `v5_home_layout.sql` erkannte eine Migration ohne die Prüfung auf ein Objekt.
+
+### Offene Punkte
+
+- **Der Emulator-Ablauf ist wackliger geworden** (siehe oben). Scheitert er wieder, zeigen die neuen Belege in `android-fehler.txt`, ob die App hängt oder der Tipp ins Leere geht.
+- **Schrift und Stichwörter des Titels** wie in Teil 1 (Abschnitt 27).
+- **Quests ohne Termin** erscheinen weiterhin nicht auf Home.
+- **Ziehen mit der Maus** gibt es im Raster nicht; verschoben wird mit „Nach vorn“ und „Nach hinten“.
+
+### Bewusste Grenzen von Teil 2
+
+- Kein Anheften und keine Reihenfolge, die sich selbst anpasst; keine Systemhinweise.
+- Schritte der Hauptquest lassen sich auf Home nicht abhaken, und Nebenquests sind Zeilen, keine eigenen Karten je Lens.
+- Anpassen nur auf dem Desktop.
 - iOS wird weiterhin nicht gebaut.
 - Die lokalen Browser-Tests laufen gegen die Nachbildung der API, die in der CI gegen die echte.

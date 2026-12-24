@@ -67,6 +67,7 @@ Teil 1 bringt Home für Smartphone, Tablet und Desktop mit allen Widgets des Pro
     - Drei Spalten: Hauptquest und Nebenquests, Rhythmus und Balance, Termine und Stufen.
     - Ein Widget ohne Inhalt fällt samt Abstand weg.
     - Auf dem Smartphone öffnet ein Plus die Schnellerfassung wie in den Quests; auf Tablet und Desktop legt die Seitenleiste Quests an.
+    - Seit Teil 2 (ADR 0028, Punkt 3) stehen die Widgets auf Tablet und Desktop in Zeilen eines Rasters mit Größen, die sich anpassen lassen, statt in diesen festen Spalten.
 
 ### Gemeinsamer Code
 

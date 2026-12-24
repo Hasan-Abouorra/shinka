@@ -16,6 +16,7 @@ export const SYNCED_TABLES = {
     timezone: 'text',
     app_locale: 'text',
     settings: 'json',
+    home_layout: 'json',
     field_versions: 'json',
     created_at: 'text',
     updated_at: 'text',

@@ -1,6 +1,7 @@
 # Android, Schritt 4 (ADR 0020 und 0021): Schnellerfassung mit Typerkennung, Quest-Liste und Abhaken
-# auf dem Gerät, mit den nativen Paketen für Schrift und Symbole; Schritt 7 (ADR 0027): Home mit
-# Episode, Stufen und einem Rasttag; dann das Board und der Status in den Details. Schritt 5 (ADR 0022): die Fitness-Lens mit Stepper, Satz abschließen, Pausentimer und
+# auf dem Gerät, mit den nativen Paketen für Schrift und Symbole; Schritt 7 (ADR 0027 und 0028): Home
+# mit Episode, Stufen, einem Rasttag und einer Quest, die auf Home abgehakt wird; dann das Board und der
+# Status in den Details. Schritt 5 (ADR 0022): die Fitness-Lens mit Stepper, Satz abschließen, Pausentimer und
 # Trainingsmodus; ADR 0023: die Dev-Lens. Schritt 6 (ADR 0024): eine Sprache aus der Schnellerfassung
 # und eine bewertete Karte, ADR 0026: dazu die Übungsform Hören; ADR 0025: eine Recherche mit Quelle,
 # Teilfrage und Erkenntnis. Danach zurück
@@ -85,6 +86,42 @@ name: Quest erfassen und abhaken
       id: home-episode-title
       text: "Rasttag"
     direction: UP
+    timeout: 15000
+# Teil 2 (ADR 0028): eine Quest über das Plus auf Home erfassen und dort abhaken; run.sh prüft sie in PostgreSQL.
+- tapOn:
+    id: home-capture
+- extendedWaitUntil:
+    visible:
+      id: capture-input
+    timeout: 30000
+- tapOn:
+    id: capture-input
+- inputText: Zimmer aufraeumen heute
+- extendedWaitUntil:
+    visible:
+      id: capture-lens
+      text: Allgemein
+    timeout: 15000
+- hideKeyboard
+- tapOn:
+    id: capture-submit
+- extendedWaitUntil:
+    visible:
+      id: capture-created
+    timeout: 15000
+- tapOn:
+    id: capture-done
+- extendedWaitUntil:
+    visible:
+      id: home-main-title
+      text: "Zimmer aufraeumen"
+    timeout: 15000
+- tapOn:
+    text: "Erledigt: Zimmer aufraeumen"
+- extendedWaitUntil:
+    visible:
+      id: home-toast
+      text: "Erledigt: Zimmer aufraeumen"
     timeout: 15000
 - tapOn:
     id: tab-quests
@@ -241,8 +278,17 @@ name: Quest erfassen und abhaken
       id: detail-back
     direction: UP
     timeout: 15000
+# Wie bei der Sprach-Lens: erst warten, bis nichts mehr scrollt, dann tippen und prüfen, dass die Details zu
+# sind. In einem Lauf für Pull Request #12 fand der Ablauf danach die Zeile mit „2 von 3 Sätzen“ nicht
+# (Bestandsaufnahme, Abschnitt 28).
+- waitForAnimationToEnd:
+    timeout: 5000
 - tapOn:
     id: detail-back
+- extendedWaitUntil:
+    notVisible:
+      id: detail-back
+    timeout: 15000
 - extendedWaitUntil:
     visible: ".*2 von 3 Sätzen.*"
     timeout: 15000
@@ -347,6 +393,9 @@ name: Quest erfassen und abhaken
     direction: DOWN
     centerElement: true
     timeout: 15000
+# Erst tippen, wenn nichts mehr scrollt; einmal entstand hier kein Bug (Bestandsaufnahme, Abschnitt 28).
+- waitForAnimationToEnd:
+    timeout: 5000
 - tapOn:
     id: dev-bug-report
 - scrollUntilVisible:
@@ -393,8 +442,14 @@ name: Quest erfassen und abhaken
       id: detail-back
     direction: UP
     timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 5000
 - tapOn:
     id: detail-back
+- extendedWaitUntil:
+    notVisible:
+      id: detail-back
+    timeout: 15000
 - extendedWaitUntil:
     visible: ".*1 von 1 Schritten · 1 offener Bug.*"
     timeout: 15000
@@ -601,6 +656,13 @@ name: Quest erfassen und abhaken
     timeout: 15000
 - tapOn:
     id: capture-done
+# Ohne Termin steht die neue Quest nach ihrem Titel oben unter „Ohne Termin“. Die Liste kann darunter
+# gescrollt sein; der Ablauf sucht deshalb erst ganz oben und dann nach unten (ADR 0028).
+- scrollUntilVisible:
+    element:
+      id: view-list
+    direction: UP
+    timeout: 20000
 - scrollUntilVisible:
     element:
       text: "Buch Clean Code lesen 300 Seiten"
