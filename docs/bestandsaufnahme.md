@@ -993,7 +993,7 @@ Alle zehn Fehler in der Migration hat `v4_knowledge.sql` erkannt, zwei davon zus
 
 ## 26. Roadmap-Schritt 6, Teil 3: Übungsformen und Import aus CSV
 
-Begonnen am 22. Dezember 2026. Hasan hat vier Fragen entschieden: Die Übungsform wählt man oben in der Lens, und eine Karte, zu der die Form nicht passt, kommt als Karteikarte. Eine Karte, die man per Multiple Choice oder Zuordnen wiedererkennt, ist für heute erledigt und bringt 1 LNG; ihr Plan bleibt. Die Lücke im Lückentext findet die App selbst, eckige Klammern legen sie fest. Der Import liest Spalten wie der Export und überspringt Wörter, die es schon gibt. Die Entscheidungen stehen mit den übrigen Festlegungen in ADR 0026, das Hasan am 22. Dezember 2026 als E23 freigegeben hat. Pull Request #10 bringt Teil 3. Im ersten Lauf der CI (51175812395) waren fünf von sechs Jobs grün; der Emulator-Job scheiterte nach dem neuen Abschnitt an einer Stelle, an der er schon einmal gescheitert war. Den daraufhin angepassten Ablauf hat die CI noch nicht ausgeführt: Seit dem 22. Dezember 2026, 23:06 Uhr, startet GitHub keine Jobs mehr, mit der Meldung „The job was not started because recent account payments have failed or your spending limit needs to be increased“.
+Begonnen am 22. Dezember 2026. Hasan hat vier Fragen entschieden: Die Übungsform wählt man oben in der Lens, und eine Karte, zu der die Form nicht passt, kommt als Karteikarte. Eine Karte, die man per Multiple Choice oder Zuordnen wiedererkennt, ist für heute erledigt und bringt 1 LNG; ihr Plan bleibt. Die Lücke im Lückentext findet die App selbst, eckige Klammern legen sie fest. Der Import liest Spalten wie der Export und überspringt Wörter, die es schon gibt. Die Entscheidungen stehen mit den übrigen Festlegungen in ADR 0026, das Hasan am 22. Dezember 2026 als E23 freigegeben hat. Pull Request #10 bringt Teil 3. Im ersten Lauf der CI (51175812395) waren fünf von sechs Jobs grün; der Emulator-Job scheiterte nach dem neuen Abschnitt an einer Stelle, an der er schon einmal gescheitert war. Den daraufhin angepassten Ablauf konnte die CI erst am 24. Dezember 2026 ausführen: Vom 22. Dezember, 23:06 Uhr, an startete GitHub keine Jobs mehr, mit der Meldung „The job was not started because recent account payments have failed or your spending limit needs to be increased“. Das Gratis-Kontingent für private Repositories, 12 $ oder etwa 2.000 Minuten im Monat, war nach 66 Läufen im Dezember aufgebraucht. Hasan hat das Repository am 24. Dezember öffentlich gemacht; dort kosten die normalen Runner nichts. Vorher habe ich das Repository mit allen 82 Commits auf Schlüssel, Passwörter und persönliche Daten durchsucht und nur Testwerte gefunden. Im Lauf 51186793571 waren dann alle sechs Jobs grün.
 
 ### Umgesetzt
 
@@ -1016,7 +1016,7 @@ Begonnen am 22. Dezember 2026. Hasan hat vier Fragen entschieden: Die Übungsfor
 | Übungsformen und Import, 10 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Grün gegen die echte API |
 | Die neun Browser-Tests aus den Schritten 3 bis 6, Teil 2 | Grün gegen die Nachbildung der API, darunter `e2e/language.mjs` unverändert | Grün gegen die echte API; der Browser-Job brauchte gut 12 Minuten |
 | Android-Bau | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün: APK 44 MB mit SQLCipher |
-| Emulator mit Hören | Nicht ausgeführt | Rot im ersten Lauf, siehe unten; der angepasste Ablauf ist noch nicht gelaufen |
+| Emulator mit Hören | Nicht ausgeführt | Rot im ersten Lauf, siehe unten. Mit dem angepassten Ablauf grün, samt der neuen Prüfung in PostgreSQL: Bewertungen per Karteikarte und per Hören mit Ereignis |
 | CI-Workflow und Skripte | actionlint und shellcheck ohne Befund | Der neue Browser-Test lief als eigener Schritt |
 | iOS | Nicht gebaut | Nicht gebaut |
 
@@ -1028,7 +1028,7 @@ Der Ablauf bestand alles bis einschließlich des neuen Abschnitts: Leiste, „An
 
 Genau so scheiterte schon der erste Versuch für Pull Request #9 (Abschnitt 25), damals ohne den neuen Abschnitt. In den übrigen Abschnitten wartet der Ablauf nach „Zurück“, bis die Liste etwas zeigt; nur hier wischt er sofort weiter. Vermutlich brach dieses Wischen den Tipp ab, weil die App ihn noch nicht verarbeitet hatte; die Sprach-Lens rechnet nach jeder Bewertung den Plan aller Karten neu. Belegen kann ich das nicht: Die Bildschirmfotos von Maestro liegen in den Artefakten der CI, und deren Speicher ist aus der Arbeitsumgebung nicht erreichbar.
 
-Der Ablauf wartet jetzt vor dem Tipp, bis nichts mehr scrollt, und danach, bis die Details geschlossen sind, bevor er weiter wischt (Commit 80cb1d7). Bleibt die App wieder in den Details, meldet er das an dieser Stelle. Ob das reicht, zeigt erst der nächste Lauf.
+Der Ablauf wartet jetzt vor dem Tipp, bis nichts mehr scrollt, und danach, bis die Details geschlossen sind, bevor er weiter wischt (Commit 80cb1d7). Bleibt die App wieder in den Details, meldet er das an dieser Stelle. Im Lauf vom 24. Dezember 2026 kam er damit durch.
 
 ### Lücken, die dabei gefunden und geschlossen wurden
 
@@ -1069,7 +1069,7 @@ Vitest erkannte sieben weitere eingebaute Fehler: eine wiedererkannte Karte blei
 - **Import auf dem Telefon nicht geprüft.** Die Dateiauswahl von Android und iOS lässt sich im Emulator-Ablauf nicht sicher bedienen; den Import prüfen Vitest und der Browser-Test. Dass `expo-document-picker` und `expo-speech` im Android-Bau stecken, zeigt der Emulator-Ablauf nur indirekt: Ohne sie ließe sich die Sprach-Lens nicht öffnen.
 - **Ob die Stimme hörbar spricht, prüft kein Test.** Der Browser-Test fängt ab, was vorgelesen würde, samt Sprache; im Emulator gibt es keine Prüfung des Tons.
 - Eine getippte Antwort ist auf Android jetzt über Hören geprüft; „Eintippen“ selbst nutzt dasselbe Feld, ist dort aber weiterhin nicht eigens geprüft.
-- **Kein grüner Lauf des Emulator-Jobs für Teil 3.** Der angepasste Ablauf und die neue Prüfung in PostgreSQL sind auf Android noch nicht gelaufen. GitHub startet keine Jobs, bis Zahlung oder Ausgabenlimit für Actions im Konto geklärt sind; das kann nur Hasan unter „Billing & plans“.
+- **Das Repository ist öffentlich.** Seit dem 24. Dezember 2026 kann jeder Code, Doku und die Protokolle der CI lesen. Echte Geheimnisse dürfen deshalb nie ins Repository, auch nicht in die CI-Protokolle; die Werte in Workflow und Tests sind reine Testwerte. Commits, die nur Doku ändern, tragen „[skip ci]“, damit die CI nur läuft, wenn sich Code ändert.
 - Aus den Teilen 1 und 2 unverändert: Die tägliche Sprach-Quest bleibt an Tagen ohne fällige und neue Karten offen. Ändern zwei Geräte ohne Netz dieselbe Quelle, gewinnt die spätere Änderung als Ganzes. Die Pausenuhr der Fitness-Lens kann für ein Bild eine zu große Restzeit zeigen. Der wacklige Lauf in Schritt 5 (Abschnitt 25) kam nicht wieder.
 
 ### Bewusste Grenzen von Teil 3
