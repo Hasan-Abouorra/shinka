@@ -1,11 +1,13 @@
 import { StyleSheet } from 'react-native';
-import { COLORS, TYPOGRAPHY } from '@shinka/ui';
+import { TYPOGRAPHY } from '@shinka/ui';
+import { colors } from '../ui/theme';
 
 /**
  * Stile der Formulare für Anmeldung, Abmelden und Rettungspaket. Sie stammen aus der
  * Sync-Testansicht; seit Schritt 4 nutzen auch die Anmeldeseite und Home diese Formulare.
  */
-export const colors = COLORS.yoru;
+/** Farben der Welt dieser Sitzung (ADR 0030). */
+export { colors };
 const scale = TYPOGRAPHY.scale;
 
 export const formStyles = StyleSheet.create({

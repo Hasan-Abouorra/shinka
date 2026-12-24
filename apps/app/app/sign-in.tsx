@@ -14,7 +14,7 @@ export default function SignInScreen() {
     return <Redirect href="/" />;
   }
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.page}>
+    <ScrollView style={styles.screen} contentContainerStyle={styles.page} testID="sign-in">
       <View style={styles.brand}>
         <Text style={styles.title}>SHINKA</Text>
         <Text style={styles.kanji} accessibilityElementsHidden>

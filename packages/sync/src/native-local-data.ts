@@ -51,7 +51,10 @@ export function createNativeLocalData(options: NativeLocalDataOptions): LocalDat
       await options.store.remove(STORAGE_KEYS.authSession);
       await options.native.deleteProviderSession();
     },
-    'app-cache': () => options.native.clearCache(),
+    'app-cache': async () => {
+      await options.native.clearCache();
+      await options.store.remove(STORAGE_KEYS.world);
+    },
     'temp-files': () => options.native.deleteTempFiles(),
     'rescue-bundle': () => options.native.deleteRescueBundle(),
   };

@@ -31,6 +31,8 @@ describe('Löschadapter auf iOS und Android', () => {
       [STORAGE_KEYS.deviceId]: 'gerät',
       [STORAGE_KEYS.authSession]: '{}',
       [STORAGE_KEYS.localOwner]: 'konto',
+      // Die Welt für den Start der App gehört zum Cache und geht mit (ADR 0030).
+      [STORAGE_KEYS.world]: 'asa',
     });
     const adapters = createNativeLocalData({ database: () => database, store, native: nativeStorage(calls) });
     const report = await wipeLocalData('sign-out', { adapters, store });

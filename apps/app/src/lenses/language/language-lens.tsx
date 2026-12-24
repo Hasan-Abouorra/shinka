@@ -16,6 +16,7 @@ import {
   type Mastery,
   type ReviewLogEntry,
 } from '@shinka/srs';
+import { useShowsXp } from '../../account/preferences';
 import { messageOf } from '../../account/text';
 import { cardViewOf, entryMatches, entrySummary, type CardFace } from '../../languages/cards';
 import {
@@ -48,12 +49,12 @@ import { colors, fonts, tint } from '../../ui/theme';
 import { ChoiceOptions, ClozeSentence, ListenButton, MatchingBoard, ModeBar, speak } from './exercises';
 import { ImportEntries } from './import';
 
-/** Farben der vier Stufen aus dem Prototyp, Welt Yoru; mit Asa und Sumi kommen sie in die Tokens. */
+/** Farben der vier Stufen aus dem Prototyp; je Welt aus den Tokens (ADR 0030). */
 const RATINGS: readonly { readonly rating: ReviewRating; readonly label: string; readonly color: string }[] = [
   { rating: 1, label: 'Nochmal', color: colors.critical },
-  { rating: 2, label: 'Schwer', color: '#F2B35B' },
+  { rating: 2, label: 'Schwer', color: colors.caution },
   { rating: 3, label: 'Gut', color: colors.positive },
-  { rating: 4, label: 'Leicht', color: '#8FD3FF' },
+  { rating: 4, label: 'Leicht', color: colors.calm },
 ];
 
 const MASTERY: Readonly<Record<Mastery, { readonly label: string; readonly dots: number }>> = {
@@ -146,6 +147,7 @@ function Practice({
 }) {
   const dailyRows = useRows<QuestRow>(client.database, `SELECT ${QUEST_COLUMNS} FROM quests WHERE id = ?`, [language.dailyQuestId ?? '']);
   const dailyQuest = dailyRows[0];
+  const showsXp = useShowsXp();
   /** Gerade gespeicherte Bewertungen, bis die Abfrage sie liefert; so springt keine Karte zurück. */
   const [localReviews, setLocalReviews] = useState<readonly ReviewRow[]>([]);
   /** Ebenso gerade wiedererkannte Karten (ADR 0026). */
@@ -494,7 +496,7 @@ function Practice({
           </Text>
           {done > 0 && (
             <Text style={styles.xp} testID="language-xp">
-              {xpLine(plan.reviewedToday, plan.recognizedToday)}
+              {xpLine(plan.reviewedToday, plan.recognizedToday, showsXp)}
             </Text>
           )}
         </View>
@@ -569,7 +571,7 @@ function Practice({
           )}
           {answered !== null && (
             <View style={styles.verdict} testID="language-verdict">
-              <Text style={[styles.verdictText, { color: answered.result === 'correct' ? colors.positive : answered.result === 'typo' ? '#F2B35B' : colors.critical }]}>
+              <Text style={[styles.verdictText, { color: answered.result === 'correct' ? colors.positive : answered.result === 'typo' ? colors.caution : colors.critical }]}>
                 {VERDICTS[answered.result]}
               </Text>
               {answered.typed.trim() !== '' && answered.result !== 'correct' && <Text style={styles.muted}>Deine Antwort: {answered.typed.trim()}</Text>}

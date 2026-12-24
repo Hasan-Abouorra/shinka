@@ -1,7 +1,7 @@
 # Android, Schritt 4 (ADR 0020 und 0021): Schnellerfassung mit Typerkennung, Quest-Liste und Abhaken
 # auf dem Gerät, mit den nativen Paketen für Schrift und Symbole; Schritt 7 (ADR 0027 und 0028): Home
-# mit Episode, Stufen, einem Rasttag und einer Quest, die auf Home abgehakt wird; Schritt 8 (ADR 0029):
-# Progress mit Radar; dann das Board und der Status in den Details. Schritt 5 (ADR 0022): die Fitness-Lens mit Stepper, Satz abschließen, Pausentimer und
+# mit Episode, Stufen, einem Rasttag und einer Quest, die auf Home abgehakt wird; Schritt 8 (ADR 0029 und
+# 0030): Progress mit Radar und das Profil; dann das Board und der Status in den Details. Schritt 5 (ADR 0022): die Fitness-Lens mit Stepper, Satz abschließen, Pausentimer und
 # Trainingsmodus; ADR 0023: die Dev-Lens. Schritt 6 (ADR 0024): eine Sprache aus der Schnellerfassung
 # und eine bewertete Karte, ADR 0026: dazu die Übungsform Hören; ADR 0025: eine Recherche mit Quelle,
 # Teilfrage und Erkenntnis. Danach zurück
@@ -132,6 +132,16 @@ name: Quest erfassen und abhaken
     timeout: 15000
 - assertVisible:
     id: progress-overall
+# Schritt 8, Teil 2 (ADR 0030): das Profil mit Name und Konto; Abmelden steht dort statt auf Home.
+- tapOn:
+    id: tab-profile
+- extendedWaitUntil:
+    visible:
+      id: profile-name
+    timeout: 15000
+- assertVisible:
+    id: profile-target-value
+    text: "5 aktive Tage pro Woche"
 - tapOn:
     id: tab-quests
 - tapOn:

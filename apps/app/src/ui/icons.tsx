@@ -15,6 +15,9 @@ const PATHS = {
   chevron: 'M9 6l6 6-6 6',
   /** Fünfeck im Fünfeck wie im Prototyp: die fünf Stats. */
   progress: 'M12 3l8.5 6.2-3.2 10H6.7l-3.2-10z M12 8.5l3.8 2.8-1.4 4.4H9.6l-1.4-4.4z',
+  /** Person wie im Prototyp. */
+  profile: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21a8 8 0 0 1 16 0',
+  minus: 'M5 12h14',
 } as const;
 
 export type IconName = keyof typeof PATHS;

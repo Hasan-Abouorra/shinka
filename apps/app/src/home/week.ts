@@ -102,6 +102,52 @@ export interface BalanceBar {
   readonly share: number;
 }
 
+/** Bereich eines Ereignisses für aktive Tage je Stat; Rasttage und Fokus-Sessions haben keinen (ADR 0030). */
+export function statOfEvent(event: AnyDomainEvent): StatId | null {
+  switch (event.type) {
+    case 'quest.completed':
+      return event.payload.stat;
+    case 'dev.step_completed':
+      return 'DEV';
+    case 'fitness.set_logged':
+      return 'FIT';
+    case 'language.card_reviewed':
+    case 'language.card_recognized':
+      return 'LNG';
+    case 'knowledge.insight_captured':
+      return 'KNW';
+    default:
+      return null;
+  }
+}
+
+/** Tage mit Fortschritt je Bereich unter den übergebenen Ereignissen. */
+export function activeDaysByStat(events: readonly AnyDomainEvent[]): Record<StatId, number> {
+  const days = new Map<StatId, Set<string>>(STATS.map((stat) => [stat, new Set<string>()]));
+  for (const event of events) {
+    const stat = statOfEvent(event);
+    if (stat !== null) {
+      days.get(stat)!.add(event.localDay);
+    }
+  }
+  return Object.fromEntries(STATS.map((stat) => [stat, days.get(stat)!.size])) as Record<StatId, number>;
+}
+
+export interface DayBar {
+  readonly stat: StatId;
+  readonly days: number;
+  /** Anteil am größten Wert der Woche, 0 bis 1. */
+  readonly share: number;
+}
+
+/** Aktive Tage je Bereich in der laufenden ISO-Woche, von Montag bis heute; bei der Intensität „Aus“ (ADR 0030). */
+export function weekActiveDays(events: readonly AnyDomainEvent[], today: string): DayBar[] {
+  const monday = mondayOf(today);
+  const days = activeDaysByStat(events.filter((event) => event.localDay >= monday && event.localDay <= today));
+  const max = Math.max(...STATS.map((stat) => days[stat]));
+  return STATS.map((stat) => ({ stat, days: days[stat], share: max === 0 ? 0 : days[stat] / max }));
+}
+
 /** XP je Bereich in der laufenden ISO-Woche, von Montag bis heute. */
 export function weekBalance(events: readonly AnyDomainEvent[], today: string): BalanceBar[] {
   const monday = mondayOf(today);

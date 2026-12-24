@@ -24,6 +24,8 @@ export const STORAGE_KEYS = {
   rescueBundle: 'shinka.rescue-bundle',
   /** Vermerk, dass ein Löschen läuft; bleibt, bis alles weg ist. */
   wipePending: 'shinka.wipe-pending',
+  /** `app-cache`: die Welt des Profils für den Start der App (ADR 0030); verschwindet beim Abmelden. */
+  world: 'shinka.world',
 } as const;
 
 /** Lokale Datenbank eines Kontos; ein Name je Konto, damit Daten zweier Konten nie zusammenkommen. */

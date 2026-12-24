@@ -5,12 +5,13 @@ import type { StatId } from '@shinka/core';
 import type { LoggedSet } from '@shinka/lenses';
 import type { CommonPowerSyncDatabase } from '@powersync/common';
 import { useAccount } from '../../src/account/account';
+import { useShowsXp } from '../../src/account/preferences';
 import { useProfile } from '../../src/account/profile';
 import { useEvents } from '../../src/home/event-data';
 import { loggedSetOf } from '../../src/lenses/fitness/data';
 import { sourcesOf, type KnowledgeItemRow } from '../../src/lenses/knowledge/data';
-import { Achievements, HistoryCard, RestNote, StatsList, StatusWindow } from '../../src/progress/parts';
-import { barsOf, historyFinding, progressOf, type AchievementId } from '../../src/progress/progress';
+import { Achievements, ActivityList, HistoryCard, RestNote, StatsList, StatusWindow } from '../../src/progress/parts';
+import { barsOf, historyFinding, identityLine, progressOf, type AchievementId } from '../../src/progress/progress';
 import { useToday } from '../../src/quests/today';
 import type { SyncClient } from '../../src/sync/sync-client';
 import { colors, fonts, scale, sigilFont } from '../../src/ui/theme';
@@ -77,9 +78,13 @@ function Progress({ client }: { client: SyncClient }) {
     [items],
   );
   const sources = useMemo(() => sourcesOf(items).map((source) => source.payload), [items]);
-  const view = useMemo(() => progressOf({ events, sets, sources, today }), [events, sets, sources, today]);
-  const bars = useMemo(() => barsOf(view.weeks, selected), [view.weeks, selected]);
-  const finding = historyFinding(selected, bars, view.firstDay);
+  const target = profile.weeklyTarget;
+  const view = useMemo(() => progressOf({ events, sets, sources, today, target }), [events, sets, sources, today, target]);
+  // Intensität „Aus“ (ADR 0030): aktive Tage statt XP und Stufen.
+  const showsXp = useShowsXp();
+  const unit = showsXp ? 'xp' : 'days';
+  const bars = useMemo(() => barsOf(showsXp ? view.weeks : view.dayWeeks, selected), [showsXp, view.weeks, view.dayWeeks, selected]);
+  const finding = historyFinding(selected, bars, view.firstDay, unit);
 
   const onLayout = useCallback((event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width), []);
   const two = width >= TWO_COLUMNS_FROM;
@@ -87,13 +92,17 @@ function Progress({ client }: { client: SyncClient }) {
 
   const left = (
     <>
-      <StatusWindow name={name} identity={view.identity} overall={view.overall} radar={view.radar} />
-      <StatsList lines={view.stats} selected={selected} onSelect={setSelected} />
+      <StatusWindow name={name} identity={showsXp ? view.identity : identityLine(view.klass, view.title, false)} overall={view.overall} radar={view.radar} showsLevels={showsXp} />
+      {showsXp ? (
+        <StatsList lines={view.stats} selected={selected} onSelect={setSelected} />
+      ) : (
+        <ActivityList lines={view.activity} selected={selected} onSelect={setSelected} />
+      )}
     </>
   );
   const right = (
     <>
-      <HistoryCard stat={selected} bars={bars} finding={finding} />
+      <HistoryCard stat={selected} bars={bars} finding={finding} unit={unit} />
       <Achievements achievements={view.achievements} selected={achievement} onSelect={setAchievement} columns={3} />
       <RestNote text={view.restNote} />
     </>

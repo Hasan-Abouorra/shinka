@@ -5,11 +5,10 @@ import { xpByStat } from '@shinka/core';
 import { useAccount } from '../../src/account/account';
 import { saveHomeLayout, useProfile } from '../../src/account/profile';
 import { RescuePanel } from '../../src/account/rescue-panel';
-import { SignOut } from '../../src/account/sign-out';
 import { messageOf } from '../../src/account/text';
 import { startFocusFor } from '../../src/focus/focus-panel';
 import { focusStore } from '../../src/focus/focus-store';
-import { dateLabel, episodeNumber, episodeQuests, episodeTitle, firstDayOf, greetingFor, hourIn, questSentence, todaysQuests } from '../../src/home/episode';
+import { FIRST_QUEST, dateLabel, episodeNumber, episodeQuests, episodeTitle, firstDayOf, greetingFor, hourIn, questSentence, todaysQuests } from '../../src/home/episode';
 import { useEvents } from '../../src/home/event-data';
 import {
   HOME_MAX_WIDTH,
@@ -28,7 +27,7 @@ import {
   type WidgetKey,
 } from '../../src/home/layout';
 import { setRestDay } from '../../src/home/rest-day';
-import { activeDaysOf, restDaysFrom, rhythmView, upcomingQuests, weekBalance } from '../../src/home/week';
+import { activeDaysOf, restDaysFrom, rhythmView, upcomingQuests, weekActiveDays, weekBalance } from '../../src/home/week';
 import {
   BalanceCard,
   EpisodeHeader,
@@ -48,7 +47,7 @@ import { COMPLETION_EVENTS_TODAY, todayProgress, type CompletionEventRow } from 
 import type { QuestRow } from '../../src/quests/rows';
 import { useToday } from '../../src/quests/today';
 import { useWorkspace } from '../../src/quests/workspace';
-import { useRows, useSyncState } from '../../src/sync/hooks';
+import { useRows } from '../../src/sync/hooks';
 import type { SyncClient } from '../../src/sync/sync-client';
 import { Icon } from '../../src/ui/icons';
 import { hasKeyboardShortcuts, useLayout } from '../../src/ui/layout';
@@ -65,8 +64,6 @@ const GAP = 18;
 /** Innenabstand der Seite links und rechts. */
 const PADDING = 20;
 
-/** Erste Quest als Zeitpunkt; die Datenbank liefert ihn mit Leerzeichen, das Gerät mit „T“. */
-const FIRST_QUEST = "SELECT MIN(replace(created_at, ' ', 'T')) AS stamp FROM quests";
 
 /**
  * Home (Roadmap-Schritt 7): Was ist heute wichtig? Oben die Tagesepisode, darunter Hauptquest,
@@ -88,7 +85,6 @@ function Home({ client }: { client: SyncClient }) {
   const profile = useProfile(client);
   const today = useToday(profile.timeZone);
   const now = useNow(60_000);
-  const state = useSyncState(client.database);
   const completions = useRows<CompletionEventRow>(client.database, COMPLETION_EVENTS_TODAY, [today]);
   const events = useEvents();
   const firstQuest = useRows<{ stamp: string | null }>(client.database, FIRST_QUEST);
@@ -118,8 +114,19 @@ function Home({ client }: { client: SyncClient }) {
 
   const totals = useMemo(() => xpByStat(events), [events]);
   const restDays = useMemo(() => restDaysFrom(events), [events]);
-  const rhythm = useMemo(() => rhythmView({ today, activeDays: activeDaysOf(events), restDays }), [today, events, restDays]);
-  const balance = useMemo(() => weekBalance(events, today), [events, today]);
+  // Intensität „Aus“ (ADR 0030): keine XP und keine Stufen; die Balance zählt aktive Tage, der Titel entfällt.
+  const showsXp = profile.intensity !== 'off';
+  const rhythm = useMemo(
+    () => rhythmView({ today, activeDays: activeDaysOf(events), restDays, target: profile.weeklyTarget }),
+    [today, events, restDays, profile.weeklyTarget],
+  );
+  const balance = useMemo(
+    () =>
+      showsXp
+        ? weekBalance(events, today).map((bar) => ({ stat: bar.stat, value: bar.xp, share: bar.share }))
+        : weekActiveDays(events, today).map((bar) => ({ stat: bar.stat, value: bar.days, share: bar.share })),
+    [events, today, showsXp],
+  );
 
   const open = useMemo(() => todaysQuests(quests, today), [quests, today]);
   const completedToday = useMemo(() => {
@@ -288,9 +295,9 @@ function Home({ client }: { client: SyncClient }) {
         />
       ),
     rhythm: <RhythmCard view={rhythm} busy={busy} onToggleRest={() => void toggleRest()} />,
-    balance: <BalanceCard bars={balance} />,
+    balance: <BalanceCard bars={balance} unit={showsXp ? 'xp' : 'days'} />,
     upcoming: <UpcomingCard quests={upcoming} today={today} onOpen={openQuest} />,
-    levels: <LevelsCard totals={totals} />,
+    levels: showsXp ? <LevelsCard totals={totals} /> : null,
   };
   const keys = shown.filter((key) => widgets[key] !== null);
   const grid = packRows(keys, layoutState.sizes, columns);
@@ -300,7 +307,7 @@ function Home({ client }: { client: SyncClient }) {
       <ScrollView style={styles.screen} contentContainerStyle={[styles.page, { maxWidth: HOME_MAX_WIDTH[columns] }]} onLayout={onLayout} testID="home">
         <View style={styles.headerRow}>
           <View style={styles.headerText}>
-            <EpisodeHeader episode={episodeNumber(firstDay, today)} date={dateLabel(today)} title={title} greeting={greeting} />
+            <EpisodeHeader episode={episodeNumber(firstDay, today)} date={dateLabel(today)} title={showsXp ? title : null} greeting={greeting} />
             {split && hasKeyboardShortcuts && Platform.OS === 'web' && <Text style={styles.hint}>J / K wählen, X hakt ab, F startet Fokus, Enter öffnet</Text>}
           </View>
           {canEdit && (
@@ -358,12 +365,6 @@ function Home({ client }: { client: SyncClient }) {
           ))}
         </View>
 
-        <View style={styles.account}>
-          <Text style={styles.muted} testID="home-account">
-            Angemeldet als {client.session.name}
-          </Text>
-          <SignOut client={client} connected={state.connected} onSignedOut={account.signedOut} />
-        </View>
       </ScrollView>
 
       {toast !== null && (
@@ -447,15 +448,6 @@ const styles = StyleSheet.create({
   },
   full: {
     width: '100%',
-  },
-  muted: {
-    color: colors.muted,
-    fontFamily: fonts.regular,
-    fontSize: scale[1],
-  },
-  account: {
-    gap: 10,
-    paddingTop: 8,
   },
   toast: {
     position: 'absolute',

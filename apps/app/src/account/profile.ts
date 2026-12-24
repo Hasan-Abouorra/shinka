@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
-import { isTimeZone, localDayOf } from '@shinka/core';
+import { DEFAULT_ACTIVE_DAYS_TARGET, isTimeZone, localDayOf } from '@shinka/core';
 import { LENSES, MAX_VOCABULARY_SIZE, type CaptureVocabulary, type LensId } from '@shinka/lenses';
+import { WORLDS, type World } from '@shinka/ui';
 import { parseLayout, serializeLayout, type HomeLayout } from '../home/layout';
 import { useRows } from '../sync/hooks';
 import type { SyncClient } from '../sync/sync-client';
@@ -17,6 +18,15 @@ export function deviceTimeZone(): string {
   }
 }
 
+/** Intensität der Gamification (Konzept, „Intensität in drei Stufen“; ADR 0030): Voll, Dezent oder Aus. */
+export type Intensity = 'full' | 'subtle' | 'off';
+
+export const INTENSITIES: readonly Intensity[] = ['full', 'subtle', 'off'];
+
+/** Standard des Konzepts. */
+export const DEFAULT_INTENSITY: Intensity = 'subtle';
+export const DEFAULT_WORLD: World = 'yoru';
+
 export interface Profile {
   /** Gibt es die Zeile schon? Die App legt sie erst an, wenn sie etwas speichern muss (ADR 0020). */
   readonly exists: boolean;
@@ -31,6 +41,11 @@ export interface Profile {
   readonly createdAt: string | null;
   /** Raster von Home; ohne eigenes das mitgebrachte (ADR 0028). */
   readonly homeLayout: HomeLayout;
+  /** Welt des Profils (ADR 0030); sie gilt auf einem Gerät ab dessen nächstem Start. */
+  readonly world: World;
+  readonly intensity: Intensity;
+  /** Aktive Tage pro Woche für den Wochenrhythmus, 1 bis 7. */
+  readonly weeklyTarget: number;
 }
 
 interface ProfileRow {
@@ -39,6 +54,9 @@ interface ProfileRow {
   readonly display_name: string | null;
   readonly created_at: string | null;
   readonly home_layout: string | null;
+  readonly world: string | null;
+  readonly intensity: string | null;
+  readonly weekly_target: number | null;
 }
 
 function parseSettings(raw: string | null): Record<string, unknown> {
@@ -66,10 +84,25 @@ function vocabularyOf(settings: Record<string, unknown>): CaptureVocabulary {
   );
 }
 
+/** Unbekannte Werte, etwa von einer neueren App, gelten als Standard. */
+export function worldOf(raw: string | null | undefined): World {
+  return (WORLDS as readonly string[]).includes(raw ?? '') ? (raw as World) : DEFAULT_WORLD;
+}
+
+export function intensityOf(raw: string | null | undefined): Intensity {
+  return (INTENSITIES as readonly string[]).includes(raw ?? '') ? (raw as Intensity) : DEFAULT_INTENSITY;
+}
+
+export function weeklyTargetOf(raw: number | null | undefined): number {
+  return typeof raw === 'number' && Number.isInteger(raw) && raw >= 1 && raw <= 7 ? raw : DEFAULT_ACTIVE_DAYS_TARGET;
+}
+
 export function useProfile(client: SyncClient): Profile {
-  const rows = useRows<ProfileRow>(client.database, 'SELECT timezone, settings, display_name, created_at, home_layout FROM profiles WHERE id = ?', [
-    client.session.userId,
-  ]);
+  const rows = useRows<ProfileRow>(
+    client.database,
+    'SELECT timezone, settings, display_name, created_at, home_layout, world, intensity, weekly_target FROM profiles WHERE id = ?',
+    [client.session.userId],
+  );
   const row = rows[0];
   return useMemo(() => {
     const settings = parseSettings(row?.settings ?? null);
@@ -82,6 +115,9 @@ export function useProfile(client: SyncClient): Profile {
       displayName: row?.display_name?.trim() || null,
       createdAt: row?.created_at ?? null,
       homeLayout: parseLayout(row?.home_layout ?? null),
+      world: worldOf(row?.world),
+      intensity: intensityOf(row?.intensity),
+      weeklyTarget: weeklyTargetOf(row?.weekly_target),
     };
   }, [row]);
 }
@@ -124,4 +160,35 @@ export async function saveHomeLayout(client: SyncClient, profile: Profile, layou
       { id: client.session.userId },
     );
   }
+}
+
+/** Was das Profil selbst einstellt (ADR 0030); `null` kehrt jeweils zum Standard zurück. */
+export interface ProfileChanges {
+  readonly display_name?: string | null;
+  readonly world?: World | null;
+  readonly intensity?: Intensity | null;
+  readonly weekly_target?: number | null;
+}
+
+/**
+ * Speichert Einstellungen des Profils, jede in ihrer eigenen Spalte, damit zwei Geräte verschiedene
+ * Einstellungen ändern können, ohne sich zu überschreiben. Fehlt das Profil, legt die App es an wie beim
+ * Vokabular.
+ */
+export async function saveProfile(client: SyncClient, profile: Profile, changes: ProfileChanges): Promise<void> {
+  if (profile.exists) {
+    await client.writer.update('profiles', client.session.userId, { ...changes });
+  } else {
+    await client.writer.insert(
+      'profiles',
+      { timezone: profile.timeZone, app_locale: 'de', settings: profile.settings, ...changes },
+      { id: client.session.userId },
+    );
+  }
+}
+
+/** Anzeigename aus einer Eingabe: ohne Leerzeichen am Rand, leer heißt keiner, höchstens 80 Zeichen. */
+export function displayNameOf(input: string): string | null {
+  const name = input.trim().replace(/\s+/gu, ' ');
+  return name === '' ? null : [...name].slice(0, 80).join('');
 }

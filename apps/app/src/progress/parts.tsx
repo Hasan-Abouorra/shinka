@@ -3,13 +3,16 @@ import type { StatId } from '@shinka/core';
 import { STAT_VIEWS } from '../home/widgets';
 import { Icon } from '../ui/icons';
 import { colors, fonts, scale, sigilFont, tint } from '../ui/theme';
-import { STAT_NAMES, STAT_SIGILS, type Achievement, type AchievementId, type RadarView, type StatLine, type WeekBar } from './progress';
+import { STAT_NAMES, STAT_SIGILS, type Achievement, type AchievementId, type ActivityLine, type RadarView, type StatLine, type WeekBar } from './progress';
 import { Radar } from './radar';
 
 const de = (value: number) => value.toLocaleString('de-DE');
 
-/** Statusfenster (Prototyp): Name, Klasse und Titel, Gesamtstufe und das Radar mit Legende. */
-export function StatusWindow({ name, identity, overall, radar }: { name: string; identity: string; overall: number; radar: RadarView }) {
+/**
+ * Statusfenster (Prototyp): Name, Klasse und Titel, Gesamtstufe und das Radar mit Legende. Bei der Intensität
+ * „Aus“ ohne Gesamtstufe und Radar, denn beide zeigen Stufen (ADR 0030).
+ */
+export function StatusWindow({ name, identity, overall, radar, showsLevels }: { name: string; identity: string; overall: number; radar: RadarView; showsLevels: boolean }) {
   return (
     <View style={styles.window} role="region" accessibilityLabel="Statusfenster" testID="progress-status">
       <View style={styles.windowHead}>
@@ -24,23 +27,78 @@ export function StatusWindow({ name, identity, overall, radar }: { name: string;
             {identity}
           </Text>
         </View>
-        <View style={styles.overall}>
-          <Text style={styles.smallMuted}>Gesamtstufe</Text>
-          <Text style={styles.overallValue} testID="progress-overall">
-            {overall}
-          </Text>
-        </View>
+        {showsLevels && (
+          <View style={styles.overall}>
+            <Text style={styles.smallMuted}>Gesamtstufe</Text>
+            <Text style={styles.overallValue} testID="progress-overall">
+              {overall}
+            </Text>
+          </View>
+        )}
       </View>
-      <Radar radar={radar} />
-      <View style={styles.legend}>
-        <View style={styles.legendItem}>
-          <View style={[styles.legendLine, { borderTopColor: colors.system, borderTopWidth: 2 }]} />
-          <Text style={styles.legendText}>Jetzt</Text>
+      {showsLevels && <Radar radar={radar} />}
+      {showsLevels && (
+        <View style={styles.legend}>
+          <View style={styles.legendItem}>
+            <View style={[styles.legendLine, { borderTopColor: colors.system, borderTopWidth: 2 }]} />
+            <Text style={styles.legendText}>Jetzt</Text>
+          </View>
+          <View style={styles.legendItem}>
+            <View style={[styles.legendLine, { borderTopColor: colors.muted, borderTopWidth: 1.5, borderStyle: 'dashed' }]} />
+            <Text style={styles.legendText}>Vor vier Wochen</Text>
+          </View>
         </View>
-        <View style={styles.legendItem}>
-          <View style={[styles.legendLine, { borderTopColor: colors.muted, borderTopWidth: 1.5, borderStyle: 'dashed' }]} />
-          <Text style={styles.legendText}>Vor vier Wochen</Text>
-        </View>
+      )}
+    </View>
+  );
+}
+
+function daysLabel(days: number): string {
+  return days === 1 ? '1 aktiver Tag' : `${days} aktive Tage`;
+}
+
+/** Bei der Intensität „Aus“: aktive Tage dieser Woche je Bereich, im Vergleich zum stärksten (Prototyp, ADR 0030). */
+export function ActivityList({ lines, selected, onSelect }: { lines: readonly ActivityLine[]; selected: StatId; onSelect: (stat: StatId) => void }) {
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionLabel} role="heading" aria-level={2}>
+        Bereiche, zum Vergleichen antippen
+      </Text>
+      <View style={[styles.card, styles.list]}>
+        {lines.map((line, index) => {
+          const color = STAT_VIEWS[line.stat].color;
+          const chosen = line.stat === selected;
+          return (
+            <Pressable
+              key={line.stat}
+              role="button"
+              aria-pressed={chosen}
+              accessibilityLabel={`${STAT_NAMES[line.stat]}, ${daysLabel(line.days)} diese Woche`}
+              onPress={() => onSelect(line.stat)}
+              style={({ pressed }) => [styles.statRow, index > 0 && styles.rowBorder, chosen && styles.rowChosen, pressed && styles.pressed]}
+              testID={`progress-stat-${line.stat}`}
+            >
+              <View style={[styles.sigilBox, { backgroundColor: tint(color, 0.18) }]}>
+                <Text style={[styles.sigil, { color }]}>{STAT_SIGILS[line.stat]}</Text>
+              </View>
+              <View style={styles.statText}>
+                <View style={styles.statTop}>
+                  <Text style={styles.statName}>{STAT_NAMES[line.stat]}</Text>
+                  <Text style={styles.smallMuted} testID={`progress-days-${line.stat}`}>
+                    {daysLabel(line.days)}
+                  </Text>
+                </View>
+                <View style={styles.track}>
+                  <View style={[styles.fill, { width: `${Math.round(line.share * 100)}%`, backgroundColor: color }]} />
+                </View>
+                <Text style={styles.tinyMuted}>Diese Woche</Text>
+              </View>
+              <View style={{ opacity: chosen ? 1 : 0.35 }}>
+                <Icon name="chevron" color={colors.muted} />
+              </View>
+            </Pressable>
+          );
+        })}
       </View>
     </View>
   );
@@ -98,8 +156,12 @@ export function StatsList({ lines, selected, onSelect }: { lines: readonly StatL
 
 const BAR_HEIGHT = 104;
 
-/** XP pro Woche für den gewählten Bereich, diese Woche hervorgehoben (Prototyp: zwölf Säulen). */
-export function HistoryCard({ stat, bars, finding }: { stat: StatId; bars: readonly WeekBar[]; finding: string }) {
+/**
+ * XP pro Woche für den gewählten Bereich, diese Woche hervorgehoben (Prototyp: zwölf Säulen); bei der
+ * Intensität „Aus“ aktive Tage pro Woche.
+ */
+export function HistoryCard({ stat, bars, finding, unit }: { stat: StatId; bars: readonly WeekBar[]; finding: string; unit: 'xp' | 'days' }) {
+  const measure = unit === 'xp' ? 'XP' : 'aktive Tage';
   const color = STAT_VIEWS[stat].color;
   const max = Math.max(0, ...bars.map((bar) => bar.xp));
   const last = bars.length - 1;
@@ -107,7 +169,7 @@ export function HistoryCard({ stat, bars, finding }: { stat: StatId; bars: reado
     <View style={[styles.card, styles.padded]} role="region" accessibilityLabel="Verlauf" testID="progress-history">
       <View style={styles.cardHead}>
         <Text style={styles.cardTitle} role="heading" aria-level={2} testID="progress-history-title">
-          {STAT_NAMES[stat]}: XP pro Woche
+          {STAT_NAMES[stat]}: {measure} pro Woche
         </Text>
         <Text style={styles.smallMuted}>{bars.length} Wochen</Text>
       </View>
@@ -117,7 +179,7 @@ export function HistoryCard({ stat, bars, finding }: { stat: StatId; bars: reado
       <View
         style={styles.chart}
         role="img"
-        accessibilityLabel={`${STAT_NAMES[stat]}, XP pro Woche: ${bars.map((bar) => bar.xp).join(', ')}`}
+        accessibilityLabel={`${STAT_NAMES[stat]}, ${measure} pro Woche: ${bars.map((bar) => bar.xp).join(', ')}`}
         testID="progress-history-chart"
       >
         {bars.map((bar, index) => {
