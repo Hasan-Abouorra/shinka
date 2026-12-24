@@ -25,11 +25,16 @@ diagnose() {
     timeout 20 adb logcat -d -v brief ActivityManager:W '*:S' 2>&1 | grep -iE 'anr|not responding|crash|died|app.shinka' | tail -10
     timeout 20 adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -2
     echo "--- Text auf dem Bildschirm"
+    local shown=""
     if timeout 20 adb shell uiautomator dump /sdcard/bildschirm.xml > /dev/null 2>&1 &&
       timeout 20 adb pull /sdcard/bildschirm.xml "$LOGS/bildschirm.xml" > /dev/null 2>&1; then
-      grep -o '\(text\|content-desc\|resource-id\)="[^"]\+"' "$LOGS/bildschirm.xml" | head -60 || true
+      shown=$(grep -o '\(text\|content-desc\|resource-id\)="[^"]\+"' "$LOGS/bildschirm.xml" | head -60 || true)
+    fi
+    if [ -n "$shown" ]; then
+      echo "$shown"
     else
       # uiautomator gibt nichts, solange sich etwas bewegt; Maestro liest die Elemente trotzdem.
+      echo "(uiautomator ohne Ergebnis, Elemente laut Maestro)"
       timeout 90 maestro hierarchy 2>/dev/null | grep -oE '"(text|accessibilityText|resource-id)" : "[^"]+"' | head -60 || true
     fi
     echo "--- Maestro"
