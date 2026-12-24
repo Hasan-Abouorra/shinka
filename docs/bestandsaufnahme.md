@@ -1266,7 +1266,7 @@ Begonnen am 24. Dezember 2026. Hasan hat die vier Wochen eigener Nutzung nach Sc
 - Der Verlauf vergleicht die letzten sechs Wochen mit den sechs davor erst, wenn das Konto alle zwölf Wochen abdeckt.
 - Home und Progress lesen die Ereignisse über einen gemeinsamen Provider.
 
-Pull Request #13 bringt Teil 1.
+Pull Request #13 bringt Teil 1. Im ersten Lauf der CI (51675338209) waren alle sechs Jobs grün.
 
 ### Umgesetzt
 
@@ -1281,16 +1281,16 @@ Pull Request #13 bringt Teil 1.
 
 | Prüfung | Lokal | GitHub-CI |
 | --- | --- | --- |
-| `pnpm verify`: 51 Testdateien mit 912 Tests, darunter 140 für die App; 34 Vertragsdateien; OpenAPI gültig; 14 Architekturregeln, 18 Proben | Grün | Ausstehend |
-| Datenbank und Backend | Unverändert; lokal nicht erneut ausgeführt | Ausstehend |
-| Progress, 5 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Ausstehend |
-| Die zwölf Browser-Tests aus den Schritten 3 bis 7 | Grün gegen die Nachbildung der API; Home liest die Ereignisse jetzt über den gemeinsamen Provider | Ausstehend |
-| Android-Bau | Nicht ausgeführt: Hier gibt es kein Android SDK | Ausstehend |
-| Emulator mit Progress | Nicht ausgeführt | Ausstehend |
-| CI-Workflow und Skripte | actionlint und shellcheck ohne Befund | Ausstehend |
+| `pnpm verify`: 51 Testdateien mit 912 Tests, darunter 140 für die App; 34 Vertragsdateien; OpenAPI gültig; 14 Architekturregeln, 18 Proben | Grün | Grün, 912 Tests |
+| Datenbank und Backend | Unverändert; lokal nicht erneut ausgeführt | Grün: V1 bis V5 gegen PostgreSQL 17; Domäne 95, Datenbankzugriff 33 und Spring-Anwendung 239 Testfälle, keiner übersprungen |
+| Progress, 5 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Grün gegen die echte API |
+| Die zwölf Browser-Tests aus den Schritten 3 bis 7 | Grün gegen die Nachbildung der API; Home liest die Ereignisse jetzt über den gemeinsamen Provider | Grün gegen die echte API; der Browser-Job brauchte 12 Minuten |
+| Android-Bau | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün: APK 44 MB mit SQLCipher |
+| Emulator mit Progress | Nicht ausgeführt | Grün im ersten Lauf: Progress mit Radar auf Android 11, alle Prüfungen in PostgreSQL wie in Abschnitt 28 |
+| CI-Workflow und Skripte | actionlint und shellcheck ohne Befund | Der neue Browser-Test lief als eigener Schritt |
 | iOS | Nicht gebaut | Nicht gebaut |
 
-Der Browser-Test lädt die Vorgeschichte als drittes Gerät hoch: zwei Quests mit Sätzen und Quellen samt Feldstempeln, dazu 94 Ereignisse. Lokal nimmt die Nachbildung das ohne Prüfung an; ob die echte API die Zeilen samt Nutzlasten annimmt, zeigt erst die CI.
+Der Browser-Test lädt die Vorgeschichte als drittes Gerät hoch: zwei Quests mit Sätzen und Quellen samt Feldstempeln, dazu 94 Ereignisse. Lokal nimmt die Nachbildung das ohne Prüfung an. In der CI nahm die echte API alle Zeilen samt Nutzlasten und Feldstempeln an.
 
 ### Bestehende Tests, die angepasst wurden
 
