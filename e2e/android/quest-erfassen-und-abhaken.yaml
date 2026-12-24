@@ -139,6 +139,13 @@ name: Quest erfassen und abhaken
     visible:
       id: profile-name
     timeout: 15000
+# Das Wochenziel liegt auf dem Smartphone unterhalb von Welt und Gamification, also dorthin scrollen.
+- scrollUntilVisible:
+    element:
+      id: profile-target-value
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
 - assertVisible:
     id: profile-target-value
     text: "5 aktive Tage pro Woche"
