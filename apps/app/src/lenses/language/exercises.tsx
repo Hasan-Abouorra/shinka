@@ -112,12 +112,15 @@ export function MatchingBoard({
   rtl,
   busy,
   onMatch,
+  onMiss,
 }: {
   words: readonly MatchCard[];
   meanings: readonly MatchCard[];
   rtl: boolean;
   busy: boolean;
   onMatch: (card: MatchCard) => Promise<boolean>;
+  /** Ein falsches Paar, etwa für den Combo-Zähler (ADR 0034, Punkt 6). */
+  onMiss?: () => void;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [matched, setMatched] = useState<ReadonlySet<string>>(new Set());
@@ -138,6 +141,7 @@ export function MatchingBoard({
     if (meaning.cardId !== selected) {
       setWrong(true);
       setSelected(null);
+      onMiss?.();
       return;
     }
     if (await onMatch(meaning)) {

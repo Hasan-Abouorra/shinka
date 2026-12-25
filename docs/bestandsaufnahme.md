@@ -1,6 +1,6 @@
 # Technische Bestandsaufnahme
 
-- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24. und 25. Dezember 2026 (Abschnitte 13 bis 33). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1`, Abschnitt 30 auf `schritt-8-teil-2`, Abschnitt 31 auf `schritt-8-teil-3`, Abschnitt 32 auf `schritt-8-teil-4` und Abschnitt 33 auf `schritt-8-teil-5`
+- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24. und 25. Dezember 2026 (Abschnitte 13 bis 34). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1`, Abschnitt 30 auf `schritt-8-teil-2`, Abschnitt 31 auf `schritt-8-teil-3`, Abschnitt 32 auf `schritt-8-teil-4`, Abschnitt 33 auf `schritt-8-teil-5` und Abschnitt 34 auf `schritt-8-teil-6`
 - Grundlage: der Code in diesem Repository und die tatsächlich ausgeführten Prüfungen, nicht die Beschreibungen im Konzept
 
 ## 1. Was es gibt
@@ -1618,4 +1618,67 @@ Lokal, einmalig:
 - Zwei Regeln; eine neue Regel braucht ein Update der App.
 - Ein Muster, das im Lauf des Tages entsteht, erscheint erst beim nächsten Start, am nächsten Tag oder nach einem Wechsel der Einstellung.
 - Die Zielerreichung zählt die sieben Tage bis gestern; heute ist noch nicht vorbei.
+- iOS wird weiterhin nicht gebaut.
+
+## 34. Roadmap-Schritt 8, Teil 6: Herausforderungen und Combo-Zähler
+
+Begonnen am 25. Dezember 2026, entschieden nach Hasans Anweisung, jeweils die empfohlene Möglichkeit zu nehmen (ADR 0034, E31). Die wichtigsten Punkte:
+
+- Explore zeigt bis zu drei Herausforderungen am Tag, je Bereich höchstens eine, nach vier Vorlagen aus eigenen Daten. Welche Bereiche gelten, ergibt eine feste Reihenfolge je Tag; alle Geräte zeigen dieselben, ohne dass Vorschläge gespeichert werden.
+- „Als Quest annehmen“ legt eine allgemeine Quest für heute an, „Nicht interessiert“ blendet aus; beides lässt sich am selben Tag zurücknehmen. Gespeichert werden nur diese Entscheidungen, in der Tabelle `adaptations` aus Teil 5 mit Regeln, die mit `challenge.` beginnen; keine Migration.
+- Bei „Voll“ zählt die Sprach-Lens richtige Antworten in Folge.
+- Wochen-Arcs folgen mit den Kampagnen nach Version 1: Das Konzept leitet sie aus Kampagnen ab, und für Kampagnen hat die App noch keine Ansicht. Der Vorschlag auf der Karte entfällt, weil er Wissen über Themen braucht, das die App nicht hat.
+
+Pull Request #18 bringt Teil 6.
+
+### Umgesetzt
+
+| Bereich | Inhalt |
+| --- | --- |
+| App | `src/explore/challenges.ts` mit Vorlagen, Auswahl je Tag und Leitplanken, `challenge-store.ts` mit Annehmen, Ablehnen und Rückgängig, `challenge-parts.tsx` mit „Neue Herausforderungen“ unter den Lernpfaden; Combo-Zähler in der Sprach-Lens; Anpassungs-Log und „Warum sehe ich das?“ lassen Herausforderungen aus; der Text zu „Voll“ im Profil |
+| Tests | Vitest für Vorlagen, Auswahl, Leitplanken, Entscheidungen und Combo (`challenges.test.ts`, 16 Tests, mit einer Datenbank im Speicher, die jede Spalte gegen das lokale Schema prüft); Browser-Test `e2e/challenges.mjs` mit Daten aus `e2e/challenges-seed.mjs`; im Android-Ablauf der Abschnitt in Explore |
+
+### Tests und wo sie gelaufen sind
+
+| Prüfung | Lokal | GitHub-CI |
+| --- | --- | --- |
+| `pnpm verify` | Grün: Lint, Typen, 57 Testdateien mit 995 Tests, davon 217 für die App, Verträge und Architekturregeln | Grün, dieselben 995 Tests |
+| Herausforderungen und Combo-Zähler, 7 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Grün im ersten Lauf gegen die echte API |
+| Die siebzehn Browser-Tests aus den Schritten 3 bis 8, Teil 5 | Alle grün gegen die Nachbildung der API | Alle grün gegen die echte API |
+| Datenbank und Backend | Unverändert, keine Migration | Grün: alle SQL-Prüfungen, Domäne 95, Datenbankzugriff 33 und Spring-Anwendung 239 Testfälle |
+| Android-Bau und Emulator | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün im zweiten Versuch mit dem Abschnitt der Herausforderungen in Explore; im ersten Versuch der bekannte Wackler bei `dev-bug-0` (Abschnitt 28), lange vor Explore |
+| CI-Workflow und Skripte | actionlint ohne Befund | Im Lauf 51734249891 alle sechs Jobs grün, der Emulator-Job im zweiten Versuch |
+| iOS | Nicht gebaut | Nicht gebaut |
+
+### Was beim Bauen auffiel
+
+- Herausforderungen und Anpassungen teilen sich eine Tabelle. Ohne Filter hätte das Anpassungs-Log eine angenommene Herausforderung als aktive Anpassung gezeigt und „Alle Anpassungen zurücksetzen“ sie erfasst; die Quest hätte zudem die Markierung „Von der App angepasst“ bekommen. Log, Markierung und Zurücksetzen lassen jetzt alle Regeln mit `challenge.` aus; der Browser-Test prüft das Log.
+- Eine angenommene Herausforderung muss stehen bleiben, auch wenn ihre Vorlage danach nicht mehr passt, etwa nach der Fokus-Session, zu der sie aufrief. Deshalb zählen Entscheidungen von heute vor der Auswahl; Vitest prüft das.
+- Im Lauf aller Browser-Tests scheiterte der neue Test einmal: Er las die Herausforderungen, bevor alle Daten des dritten Geräts angekommen waren. Solange Karten fehlten, galt Japanisch nicht, und die Auswahl wechselte danach. Jetzt wartet er, bis der Stern von Weimar seinen Tag zeigt; die Erkenntnis dazu wird zuletzt hochgeladen. Danach war er viermal in Folge grün.
+- Für Rückgängig braucht die App die Quest, die eine Entscheidung angelegt hat. Das Zusammenfassen gleicher Einträge las die gespeicherte Änderung nur in der Form der Anpassungen; jetzt behält jeder Eintrag sie auch unverändert (`details`).
+
+### Bestehende Tests, die angepasst wurden
+
+Keine Prüfung wurde entfernt oder abgeschwächt.
+
+- `apps/app/test/adapt.test.ts` baut Einträge mit dem neuen Feld `details`.
+- `e2e/android/quest-erfassen-und-abhaken.yaml` scrollt in Explore zu „Neue Herausforderungen“.
+- `.github/workflows/ci.yml` führt `e2e/challenges.mjs` nach den Anpassungen aus.
+
+### Aussagekraft
+
+Lokal, einmalig:
+
+- Der Browser-Test erkennt alle sieben eingebauten Fehler: keine Herausforderungen, Annehmen ohne Quest, Anpassungs-Log zeigt Herausforderungen, Combo-Zähler auch bei „Dezent“, Combo bleibt nach „Nochmal“, „Aus“ zeigt trotzdem Herausforderungen, Rückgängig ohne Wirkung.
+- Vitest erkennt alle 16 eingebauten Fehler: Fokus, Satz und Erkenntnis trotz heute, Hören ohne Mindestzahl an Karten und mit zu kurzem Zeitraum, erledigte Themen, mehr als drei, feste Reihenfolge an jedem Tag, keine Pause nach dem Annehmen, kurze Pause nach dem Ablehnen, Entscheidung von heute verschwindet, Rückgängig löscht eine erledigte Quest, Rückgängig nur für einen von zwei Einträgen, angenommene Quest ohne Termin, Combo ohne Rücksetzen, Combo schon ab eins.
+
+### Offene Punkte
+
+- **Wochen-Arcs** kommen mit den Kampagnen nach Version 1 (ADR 0034, Punkt 1).
+- **XP in Meldungen bei „Dezent“** bleibt für Hasan offen (ADR 0030, Punkt 8).
+
+### Bewusste Grenzen von Teil 6
+
+- Vier Vorlagen; ein Konto mit nur allgemeinen Quests sieht keine Herausforderungen.
+- Der Combo-Zähler lebt nur in der Sitzung der Sprach-Lens; Wechsel der Quest oder des Screens setzt ihn zurück.
 - iOS wird weiterhin nicht gebaut.

@@ -198,6 +198,13 @@ name: Quest erfassen und abhaken
 - assertVisible:
     id: explore-topic-days
     text: "An einem Tag dran, zuletzt heute\\."
+# Schritt 8, Teil 6 (ADR 0034): der Abschnitt „Neue Herausforderungen“ in Explore, unter den Lernpfaden.
+- scrollUntilVisible:
+    element:
+      id: explore-challenges
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
 - tapOn:
     id: tab-quests
 - tapOn:

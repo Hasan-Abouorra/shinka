@@ -17,6 +17,14 @@ export function adaptationModeOf(raw: unknown): AdaptationMode {
 }
 
 export type AdaptationStatus = 'suggested' | 'active' | 'declined' | 'undone';
+
+/**
+ * Entscheidungen zu Herausforderungen stehen in derselben Tabelle, mit Regeln, die so beginnen (ADR 0034, Punkt 4).
+ * Anpassungs-Log, Markierung und Zurücksetzen lassen sie aus.
+ */
+export function isChallengeRule(rule: string): boolean {
+  return rule.startsWith('challenge.');
+}
 export type RuleId = 'quest.recurring_pattern' | 'language.daily_goal';
 
 export type FieldValue = string | number | null;
@@ -63,6 +71,8 @@ export interface Adaptation {
   readonly reason: string;
   readonly basis: Readonly<Record<string, number>>;
   readonly change: Change | null;
+  /** Die gespeicherte Änderung, wie sie ist; Herausforderungen legen hier ihre Quest ab (ADR 0034, Punkt 4). */
+  readonly details: Readonly<Record<string, unknown>>;
   readonly pinned: boolean;
   /** Wann entschieden, als ISO-Zeitpunkt; PowerSync liefert Zeitstempel mit Leerzeichen statt „T“. */
   readonly decidedAt: string | null;
@@ -84,6 +94,11 @@ function changeOf(raw: string | null): Change | null {
     return null;
   }
   return value as Change;
+}
+
+function objectOf(raw: string | null): Record<string, unknown> {
+  const value = json(raw);
+  return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
 
 function basisOf(raw: string | null): Record<string, number> {
@@ -132,6 +147,7 @@ export function groupAdaptations(rows: readonly AdaptationRow[]): Adaptation[] {
         reason: head.reason,
         basis: basisOf(head.basis),
         change: changeOf(head.change),
+        details: objectOf(head.change),
         pinned: sorted.some((row) => Boolean(row.pinned)),
         decidedAt: head.decided_at === null ? null : instantOf(head.decided_at),
         createdAt: createdAtOf(head.id),

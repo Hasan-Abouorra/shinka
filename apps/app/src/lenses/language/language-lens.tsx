@@ -16,7 +16,7 @@ import {
   type Mastery,
   type ReviewLogEntry,
 } from '@shinka/srs';
-import { useShowsXp } from '../../account/preferences';
+import { usePreferences, useShowsXp } from '../../account/preferences';
 import { messageOf } from '../../account/text';
 import { AdaptationMarker } from '../../adapt/parts';
 import { cardViewOf, entryMatches, entrySummary, type CardFace } from '../../languages/cards';
@@ -37,7 +37,7 @@ import {
   type ReviewRow,
 } from '../../languages/data';
 import { intervalLabel, planOf, reviewOf, sessionCardOf } from '../../languages/day';
-import { doneLine, EXAMPLE_KEY, matchingRoundOf, presentationOf, xpLine, type ExerciseMode, type Presentation } from '../../languages/exercises';
+import { comboAfter, comboLabel, doneLine, EXAMPLE_KEY, matchingRoundOf, presentationOf, xpLine, type ExerciseMode, type Presentation } from '../../languages/exercises';
 import { useLanguageData } from '../../languages/hooks';
 import { completeQuestRow } from '../../quests/actions';
 import { QUEST_COLUMNS, type QuestRow } from '../../quests/rows';
@@ -149,6 +149,9 @@ function Practice({
   const dailyRows = useRows<QuestRow>(client.database, `SELECT ${QUEST_COLUMNS} FROM quests WHERE id = ?`, [language.dailyQuestId ?? '']);
   const dailyQuest = dailyRows[0];
   const showsXp = useShowsXp();
+  // Combo-Zähler nur bei „Voll“ und nur für diese Sitzung (ADR 0034, Punkt 6).
+  const showsCombo = usePreferences().intensity === 'full';
+  const [combo, setCombo] = useState(0);
   /** Gerade gespeicherte Bewertungen, bis die Abfrage sie liefert; so springt keine Karte zurück. */
   const [localReviews, setLocalReviews] = useState<readonly ReviewRow[]>([]);
   /** Ebenso gerade wiedererkannte Karten (ADR 0026). */
@@ -309,6 +312,7 @@ function Practice({
       setLocalReviews(nextLocal);
       setFlipped(false);
       setLastAction(moment.getTime());
+      setCombo((current) => comboAfter(current, rating >= 2));
       await completeIfGoal(mergeReviews(reviews, nextLocal), recognized, at);
       return true;
     } catch (thrown) {
@@ -337,6 +341,7 @@ function Practice({
       const nextLocal = [...localRecognitions, row];
       setLocalRecognitions(nextLocal);
       setLastAction(moment.getTime());
+      setCombo((current) => comboAfter(current, true));
       await completeIfGoal(merged, mergeRecognitions(recognitions, nextLocal), at);
       return true;
     } catch (thrown) {
@@ -369,7 +374,9 @@ function Practice({
     }
     const correct = option === presentation.correct;
     setChosen({ cardId: card.id, option, correct });
-    if (correct && !(await recognize(card.id, 'multiple_choice'))) {
+    if (!correct) {
+      setCombo(0);
+    } else if (!(await recognize(card.id, 'multiple_choice'))) {
       setChosen(null);
     }
   };
@@ -500,6 +507,11 @@ function Practice({
               {xpLine(plan.reviewedToday, plan.recognizedToday, showsXp)}
             </Text>
           )}
+          {showsCombo && comboLabel(combo) !== null && (
+            <Text style={styles.combo} testID="language-combo" accessibilityLiveRegion="polite">
+              {comboLabel(combo)}
+            </Text>
+          )}
         </View>
       </View>
 
@@ -515,7 +527,7 @@ function Practice({
       {cards.length > 0 && <ModeBar mode={mode} onChange={changeMode} />}
 
       {matching !== null && (
-        <MatchingBoard key={matching.words.map((word) => word.cardId).join(',')} words={matching.words} meanings={matching.meanings} rtl={rtl} busy={busy} onMatch={match} />
+        <MatchingBoard key={matching.words.map((word) => word.cardId).join(',')} words={matching.words} meanings={matching.meanings} rtl={rtl} busy={busy} onMatch={match} onMiss={() => setCombo(0)} />
       )}
 
       {matching === null && view !== null && card !== undefined && (
@@ -1132,6 +1144,12 @@ const styles = StyleSheet.create({
     color: colors.lng,
     fontFamily: fonts.medium,
     fontSize: 12,
+  },
+  combo: {
+    alignSelf: 'flex-start',
+    color: colors.lng,
+    fontFamily: fonts.heavy,
+    fontSize: 13,
   },
   ring: {
     width: 96,

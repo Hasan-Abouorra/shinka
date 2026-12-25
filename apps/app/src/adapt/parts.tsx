@@ -8,6 +8,7 @@ import { colors, fonts, scale } from '../ui/theme';
 import {
   basisLabel,
   groupAdaptations,
+  isChallengeRule,
   statusLabel,
   whenLabel,
   type Adaptation,
@@ -198,7 +199,8 @@ function AdaptationCard({
  */
 export function AdaptationLog({ client, today, timeZone, onMessage }: { client: SyncClient; today: string; timeZone: string; onMessage: (message: string) => void }) {
   const rows = useRows<AdaptationRow>(client.database, ADAPTATIONS);
-  const entries = useMemo(() => groupAdaptations(rows), [rows]);
+  // Herausforderungen stehen in derselben Tabelle; sie gehören nach Explore, nicht ins Log (ADR 0034, Punkt 4).
+  const entries = useMemo(() => groupAdaptations(rows).filter((entry) => !isChallengeRule(entry.rule)), [rows]);
   const { busy, decide } = useDecide(client, onMessage);
   const [confirm, setConfirm] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -276,7 +278,10 @@ export function AdaptationLog({ client, today, timeZone, onMessage }: { client: 
 export function AdaptationMarker({ client, target, timeZone }: { client: SyncClient; target: string; timeZone: string }) {
   const today = useToday(timeZone);
   const rows = useRows<AdaptationRow>(client.database, ADAPTATIONS_OF_TARGET, [target]);
-  const entries = useMemo(() => groupAdaptations(rows).filter((entry) => entry.status === 'suggested' || entry.status === 'active'), [rows]);
+  const entries = useMemo(
+    () => groupAdaptations(rows).filter((entry) => !isChallengeRule(entry.rule) && (entry.status === 'suggested' || entry.status === 'active')),
+    [rows],
+  );
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const { busy, decide } = useDecide(client, setMessage);
