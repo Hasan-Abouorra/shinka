@@ -86,6 +86,9 @@ export class Device {
     await this.page.getByTestId('login-name').pressSequentially(name, { delay: 25 });
     await this.page.getByTestId('login-submit').click();
     await eventually(`${this.id} ist verbunden`, () => this.connected());
+    // Nach der Anmeldung legt das Gerät seine Zeile in `devices` an (ADR 0031); erst wenn sie hochgeladen
+    // ist, zählen die Tests nur ihre eigenen Änderungen.
+    await eventually(`${this.id} hat alles hochgeladen`, async () => (await this.pending()) === 0);
   }
 
   /**

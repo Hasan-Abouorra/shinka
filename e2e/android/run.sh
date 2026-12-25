@@ -171,6 +171,19 @@ if [ "$home" != "1 1" ]; then
 fi
 report "Home auf Android: der Rasttag von heute als Ereignis ohne Schlüssel und die auf Home abgehakte Quest mit Ereignis liegen in PostgreSQL"
 
+# Konto und Daten (ADR 0031): Das Gerät hat seine Zeile in `devices` mit der Plattform angelegt.
+platforms=""
+for _ in $(seq 1 30); do
+  platforms=$(docker exec postgres psql -U shinka -d shinka -tAc "SELECT count(*) FROM devices WHERE platform = 'android'")
+  [ "$platforms" = "1" ] && break
+  sleep 2
+done
+if [ "$platforms" != "1" ]; then
+  echo "::error::Die Zeile des Android-Geräts in devices fehlt beim Server (Zeilen mit android: $platforms)"
+  exit 1
+fi
+report "Konto und Daten auf Android: Das Gerät steht mit seiner Plattform in devices beim Server"
+
 before=$(adb shell "cat $DATA/shared_prefs/*.xml 2>/dev/null" | tr -d '\r' | grep -c 'shinka\.' || true)
 if [ "$before" = "0" ]; then
   echo "::error::Die App hat keine Werte im Keystore abgelegt; die Prüfung nach dem Abmelden wäre wertlos"

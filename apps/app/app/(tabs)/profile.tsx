@@ -4,6 +4,7 @@ import type { World } from '@shinka/ui';
 import { useAccount } from '../../src/account/account';
 import { displayNameOf, saveProfile, useProfile, type Intensity, type ProfileChanges } from '../../src/account/profile';
 import { SignOut } from '../../src/account/sign-out';
+import { DeleteAccount, DevicesSection, ExportSection, SyncStatus } from '../../src/profile/account-sections';
 import { messageOf } from '../../src/account/text';
 import { FIRST_QUEST, episodeNumber, firstDayOf } from '../../src/home/episode';
 import { useEvents } from '../../src/home/event-data';
@@ -34,7 +35,8 @@ function loginName(sessionName: string): string {
 /**
  * Profil (Roadmap-Schritt 8, Teil 2; ADR 0030): Wie soll sich die App verhalten? Name, Welt, Intensität der
  * Gamification, Wochenziel und Konto. Jede Einstellung steht in ihrer eigenen Spalte des Profils und gilt
- * auf allen Geräten; die Welt auf einem Gerät ab dessen nächstem Start.
+ * auf allen Geräten; die Welt auf einem Gerät ab dessen nächstem Start. Teil 3 (ADR 0031) bringt Stand
+ * des Abgleichs, Export, Geräte und das Löschen des Kontos.
  */
 export default function ProfileScreen() {
   const account = useAccount();
@@ -174,11 +176,21 @@ function ProfileView({ client }: { client: SyncClient }) {
           />
         </Section>
 
+        <Section title="Daten und Sync" testID="profile-sync">
+          <SyncStatus state={state} />
+          <ExportSection client={client} state={state} day={today} />
+        </Section>
+
+        <Section title="Geräte" testID="profile-devices">
+          <DevicesSection client={client} />
+        </Section>
+
         <Section title="Konto">
           <Text style={styles.muted} testID="profile-account">
             Angemeldet als {client.session.name}
           </Text>
           <SignOut client={client} connected={state.connected} onSignedOut={account.signedOut} />
+          <DeleteAccount client={client} state={state} day={today} onDeleted={account.deleted} />
         </Section>
       </ScrollView>
 

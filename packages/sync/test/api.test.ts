@@ -52,4 +52,55 @@ describe('API-Client', () => {
     expect(seen).toEqual({ url: 'https://api.test/v1/devices/0193a5b0-7c00-7000-8000-00000000d001/sign-out', method: 'POST' });
     await expect(client(409, { type: '/probleme/geraet-abgemeldet' }).signOutDevice('d')).rejects.toBeInstanceOf(ApiProblem);
   });
+
+  it('liest die eigenen Geräte und entfernt ein anderes mit DELETE', async () => {
+    const devices = [{ deviceId: 'd1', state: 'ACTIVE', lastSeenAt: '2026-12-25T08:00:00Z', expiresAt: '2027-06-23T08:00:00Z' }];
+    const seen: { url?: string; init?: RequestInit } = {};
+    await expect(client(200, devices, seen).listDevices()).resolves.toEqual(devices);
+    expect({ url: seen.url, method: seen.init?.method }).toEqual({ url: 'https://api.test/v1/devices', method: 'GET' });
+    expect(seen.init?.body).toBeNull();
+
+    let removed: { url: string; method: string | undefined } | null = null;
+    const api = new ApiClient({
+      baseUrl: 'https://api.test',
+      accessToken: async () => 'zugang',
+      fetch: async (url, init) => {
+        removed = { url: String(url), method: init?.method };
+        return new Response(null, { status: 204 });
+      },
+    });
+    await expect(api.removeDevice('0193a5b0-7c00-7000-8000-00000000d002')).resolves.toBeUndefined();
+    expect(removed).toEqual({ url: 'https://api.test/v1/devices/0193a5b0-7c00-7000-8000-00000000d002', method: 'DELETE' });
+    await expect(client(404, { type: '/probleme/geraet-unbekannt' }).removeDevice('d')).rejects.toBeInstanceOf(ApiProblem);
+  });
+
+  it('liefert den Export als Text, damit die App ihn unverändert als Datei sichert', async () => {
+    const seen: { url?: string; init?: RequestInit } = {};
+    const text = await client(200, { format: 'shinka-export', tables: { quests: [] } }, seen).exportAccount();
+    expect(JSON.parse(text)).toEqual({ format: 'shinka-export', tables: { quests: [] } });
+    expect({ url: seen.url, method: seen.init?.method }).toEqual({ url: 'https://api.test/v1/account/export', method: 'GET' });
+
+    const csv = new ApiClient({
+      baseUrl: 'https://api.test',
+      accessToken: async () => 'zugang',
+      fetch: async (url) => {
+        expect(String(url)).toBe('https://api.test/v1/account/export/vocabulary');
+        return new Response('\uFEFFlanguage,code,word,meaning,tags\r\n', { status: 200, headers: { 'content-type': 'text/csv' } });
+      },
+    });
+    await expect(csv.exportVocabulary()).resolves.toBe('language,code,word,meaning,tags\r\n');
+    await expect(client(403, { type: '/probleme/konto-gesperrt' }).exportAccount()).rejects.toMatchObject({ kind: 'account-locked' });
+  });
+
+  it('löscht das Konto; 404 heißt ebenfalls gelöscht, gesperrt bleibt gesperrt', async () => {
+    const seen: { url?: string; init?: RequestInit } = {};
+    await expect(client(202, { status: 'deleted', requestedAt: '2026-12-25T09:00:00Z' }, seen).deleteAccount()).resolves.toBe('deleted');
+    expect({ url: seen.url, method: seen.init?.method }).toEqual({ url: 'https://api.test/v1/account', method: 'DELETE' });
+    await expect(client(202, { status: 'deletion_requested', requestedAt: '2026-12-25T09:00:00Z' }).deleteAccount()).resolves.toBe(
+      'deletion_requested',
+    );
+    await expect(client(404, { type: '/probleme/kein-konto' }).deleteAccount()).resolves.toBe('deleted');
+    await expect(client(503, {}).deleteAccount()).rejects.toMatchObject({ kind: 'unavailable' });
+    await expect(client(401, { type: '/probleme/anmeldung-unbekannt' }).deleteAccount()).rejects.toMatchObject({ kind: 'account-unknown' });
+  });
 });

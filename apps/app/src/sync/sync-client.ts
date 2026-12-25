@@ -15,9 +15,11 @@ import {
   resumePendingWipe,
   signOutAndWipe,
   waitForUploads,
+  type AccountDeletion,
   type ApiProblem,
   type ApplyReport,
   type ChangeSet,
+  type DeviceStatus,
   type LocalDataAdapters,
   type LocalWriter,
   type RevokedReport,
@@ -308,5 +310,66 @@ export class SyncClient {
 
   discardRescued(): Promise<void> {
     return rescueStore.remove();
+  }
+
+  /**
+   * Legt die Zeile dieses Geräts in `devices` an, falls sie fehlt (ADR 0031, Punkt 3): ID ist die
+   * Geräte-ID, dazu die Plattform. So zeigen alle Geräte des Kontos, was für ein Gerät es ist.
+   */
+  async registerDevice(platform: 'ios' | 'android' | 'web'): Promise<boolean> {
+    const known = await this.database.getAll('SELECT id FROM devices WHERE id = ?', [this.deviceId]);
+    if (known.length > 0) {
+      return false;
+    }
+    await this.writer.insert('devices', { platform }, { id: this.deviceId });
+    return true;
+  }
+
+  /** Eigene Geräte vom Server, auch abgemeldete (ADR 0017, Punkt 5). */
+  devices(): Promise<readonly DeviceStatus[]> {
+    return this.#api.listDevices();
+  }
+
+  /** Ein anderes eigenes Gerät entfernen; es löscht beim nächsten Kontakt seine Daten (ADR 0012). */
+  removeDevice(deviceId: string): Promise<void> {
+    return this.#api.removeDevice(deviceId);
+  }
+
+  /** Alle Daten des Kontos beim Server als Text einer JSON-Datei (ADR 0017, Punkt 8). */
+  exportAll(): Promise<string> {
+    return this.#api.exportAccount();
+  }
+
+  /** Vokabeln beim Server als Text einer CSV-Datei (ADR 0017, Punkt 9). */
+  exportVocabulary(): Promise<string> {
+    return this.#api.exportVocabulary();
+  }
+
+  /** Konto mit allen Daten löschen, ohne Frist und ohne Widerruf (ADR 0017, Punkt 11). */
+  deleteAccount(): Promise<AccountDeletion> {
+    return this.#api.deleteAccount();
+  }
+
+  /**
+   * Nach der Kontolöschung (ADR 0031, Punkt 9): alle lokalen Daten löschen wie beim Abmelden, aber ohne
+   * Abmeldung beim Server, denn die Löschung hat dort schon alle Geräte abgemeldet.
+   */
+  async wipeAfterDeletion(): Promise<SignOutReport> {
+    const supabase = this.session.provider === 'supabase' ? this.#config.supabase : null;
+    const report = await signOutAndWipe({
+      reason: 'sign-out',
+      api: null,
+      deviceId: null,
+      endProviderSession:
+        supabase === null
+          ? undefined
+          : async () => {
+              await supabaseAuth(supabase).signOut({ scope: 'local' });
+            },
+      adapters: this.#localData,
+      store: keyValueStore,
+    });
+    this.#closed = true;
+    return report;
   }
 }

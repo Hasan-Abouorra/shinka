@@ -1,6 +1,6 @@
 # Technische Bestandsaufnahme
 
-- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24. und 25. Dezember 2026 (Abschnitte 13 bis 30). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1` und Abschnitt 30 auf `schritt-8-teil-2`
+- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24. und 25. Dezember 2026 (Abschnitte 13 bis 31). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1`, Abschnitt 30 auf `schritt-8-teil-2` und Abschnitt 31 auf `schritt-8-teil-3`
 - Grundlage: der Code in diesem Repository und die tatsächlich ausgeführten Prüfungen, nicht die Beschreibungen im Konzept
 
 ## 1. Was es gibt
@@ -1410,3 +1410,62 @@ Lokal, einmalig:
 - Export, Konto löschen, Geräte und Stand des Abgleichs kommen in Teil 3; Benachrichtigungen in Teil 6.
 - iOS wird weiterhin nicht gebaut.
 - Die lokalen Browser-Tests laufen gegen die Nachbildung der API, die in der CI gegen die echte.
+
+## 31. Roadmap-Schritt 8, Teil 3: Konto und Daten
+
+Begonnen am 25. Dezember 2026, entschieden nach Hasans Anweisung, jeweils die empfohlene Möglichkeit zu nehmen (ADR 0031, E28). Die API kann alles dafür seit Schritt 2 (ADR 0017); dieser Teil bringt es in die App. Die wichtigsten Punkte:
+
+- Das Profil zeigt den Stand des Abgleichs, den Export, die eigenen Geräte und „Konto löschen“.
+- Jedes Gerät legt nach der Anmeldung seine Zeile in `devices` an, damit die Liste die Plattform nennt.
+- Den Namen der Exportdateien setzt die App, weil der Browser den Namen aus der Antwort der API nicht lesen darf.
+- Konto löschen geht in zwei Schritten: erst das Angebot zu sichern, dann die Bestätigung mit „löschen“. Danach löscht die App die lokalen Daten ohne Abmeldung beim Server.
+
+Pull Request #15 bringt Teil 3. Der Server bleibt unverändert.
+
+### Umgesetzt
+
+| Bereich | Inhalt |
+| --- | --- |
+| Synchronisierung | `ApiClient` mit Geräteliste, Entfernen, Export als JSON und CSV und Kontolöschung; `404` beim Löschen heißt gelöscht |
+| App | „Daten und Sync“ mit Stand des Abgleichs, wartenden Änderungen und Export; „Geräte“ mit Plattform, „dieses Gerät“, letztem Kontakt, Ablauf und Entfernen mit Rückfrage; „Konto löschen“ in zwei Schritten; die Zeile des Geräts in `devices`; Sichern als Datei im Browser und über das Teilen-Menü |
+| Tests | Vitest für die neuen Aufrufe und die Texte; Browser-Test `e2e/account-data.mjs`; im Android-Ablauf der Stand des Abgleichs und „Android · dieses Gerät“, in `run.sh` die Zeile in `devices` beim Server |
+
+### Tests und wo sie gelaufen sind
+
+| Prüfung | Lokal | GitHub-CI |
+| --- | --- | --- |
+| `pnpm verify` | Grün: Lint, Typen, 53 Testdateien mit 937 Tests, davon 159 für die App und 56 für `@shinka/sync`, Verträge und Architekturregeln | Ausstehend |
+| Konto und Daten, 7 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Ausstehend |
+| Die vierzehn Browser-Tests aus den Schritten 3 bis 8, Teil 2 | Alle grün gegen die Nachbildung der API, auch mit dem längeren Warten in `signIn` | Ausstehend |
+| Android-Bau und Emulator | Nicht ausgeführt: Hier gibt es kein Android SDK | Ausstehend |
+| CI-Workflow und Skripte | actionlint und shellcheck ohne Befund | Ausstehend |
+| iOS | Nicht gebaut | Nicht gebaut |
+
+Die Nachbildung der API löscht lokal ein Konto wie die echte: alle Zeilen weg, alle Geräte abgemeldet, danach `401` für das alte Zugangstoken. Ob die echte API und der Anmeldedienst das so tun, zeigt die CI.
+
+### Bestehende Tests, die angepasst wurden
+
+Keine Prüfung wurde entfernt oder abgeschwächt.
+
+- `e2e/harness.mjs`: `signIn` wartet nach der Anmeldung zusätzlich, bis nichts mehr auf den Upload wartet (ADR 0031, Punkt 12).
+- `e2e/android/quest-erfassen-und-abhaken.yaml` prüft nach dem Wochenziel den Stand des Abgleichs und dieses Gerät in der Liste; `e2e/android/run.sh` die Zeile in `devices`.
+- `.github/workflows/ci.yml` führt `e2e/account-data.mjs` nach dem Profil aus.
+
+### Aussagekraft
+
+Lokal, einmalig:
+
+- Der Browser-Test erkennt alle neun eingebauten Fehler: keine Zeile in `devices`, kein Hinweis vor dem Export, Export ohne Netz, CSV ohne Byte-Reihenfolge-Marke, Entfernen ohne Wirkung, Liste lädt beim Zurückkehren nicht neu, Löschen ohne das Angebot zu sichern, Löschen mit einem halben Wort, Löschen ohne Aufräumen der lokalen Daten.
+- Vitest erkennt zwölf weitere: `404` beim Löschen als Fehler, gesperrt als gelöscht, falscher Pfad des Exports, Entfernen mit POST, „vor N Minuten“ fehlt, abgemeldete Geräte in der Liste, dieses Gerät nicht zuerst, kein Ablaufdatum, fremde Plattform als Name, falsche Einzahl, Bestätigung ohne das Wort, Dateiname ohne Tag.
+- „Dieses Gerät nicht zuerst“ erkannte Vitest zuerst nicht, weil dieses Gerät in den Testdaten auch den jüngsten Kontakt hatte. Jetzt meldet es sich dort früher als das Telefon.
+- Nicht prüfbar in dieser Umgebung: Tage in UTC statt in der Zeitzone des Geräts, denn Arbeitsumgebung und CI laufen beide in UTC.
+
+### Offene Punkte
+
+- **Erneute Anmeldung vor dem Löschen** und **Push für ein bald ablaufendes Gerät** bleiben offen wie in ADR 0017.
+- **Zwei Browser** heißen in der Liste beide „Browser“; der letzte Kontakt unterscheidet sie.
+
+### Bewusste Grenzen von Teil 3
+
+- Das Teilen-Menü auf iOS und Android prüft kein Test; der Android-Ablauf exportiert nicht.
+- iOS wird weiterhin nicht gebaut.

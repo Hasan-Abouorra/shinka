@@ -76,6 +76,24 @@ export interface UploadResult {
   readonly reason?: string;
 }
 
+/** Ein eigenes Gerät, wie die Geräteverwaltung es zeigt (ADR 0017, Punkte 5 bis 7). */
+export interface DeviceStatus {
+  readonly deviceId: string;
+  readonly state: 'ACTIVE' | 'EXPIRING' | 'REVOKED';
+  readonly lastSeenAt: string;
+  /** Fehlt bei abgemeldeten Geräten; 180 Tage nach dem letzten Kontakt. */
+  readonly expiresAt?: string;
+  /** Nur bei abgemeldeten Geräten. */
+  readonly revokeReason?: 'SIGNED_OUT' | 'REMOVED' | 'INACTIVE' | 'ACCOUNT_DELETED';
+}
+
+/**
+ * Ausgang einer Kontolöschung (ADR 0017, Punkt 11): `deleted` heißt endgültig gelöscht, auch wenn die API
+ * mit `404` sagt, dass es das Konto nicht mehr gibt; `deletion_requested` heißt gesperrt, der Server
+ * wiederholt die Löschung.
+ */
+export type AccountDeletion = 'deleted' | 'deletion_requested';
+
 export interface ApiClientOptions {
   /** Basis-URL der API, etwa `https://api.example.org`. */
   readonly baseUrl: string;
@@ -121,13 +139,62 @@ export class ApiClient {
     await this.#post<undefined>(`/v1/devices/${encodeURIComponent(deviceId)}/sign-out`, undefined, signal);
   }
 
+  /** Eigene Geräte mit Zustand und Ablauf, auch abgemeldete (ADR 0017, Punkt 5). */
+  async listDevices(signal?: AbortSignal): Promise<readonly DeviceStatus[]> {
+    return (await (await this.#send('GET', '/v1/devices', undefined, signal)).json()) as DeviceStatus[];
+  }
+
+  /** Entfernt ein anderes eigenes Gerät, etwa ein verlorenes; Wiederholungen ändern nichts. */
+  async removeDevice(deviceId: string, signal?: AbortSignal): Promise<void> {
+    await this.#send('DELETE', `/v1/devices/${encodeURIComponent(deviceId)}`, undefined, signal);
+  }
+
+  /** Alle eigenen Daten als Text einer JSON-Datei (ADR 0017, Punkt 8). */
+  async exportAccount(signal?: AbortSignal): Promise<string> {
+    return (await this.#send('GET', '/v1/account/export', undefined, signal)).text();
+  }
+
+  /**
+   * Vokabeln als Text einer CSV-Datei (ADR 0017, Punkt 9), ohne die Byte-Reihenfolge-Marke am Anfang: Ob
+   * `text()` sie entfernt, hängt von der Umgebung ab. Beim Sichern setzt die App sie wieder davor.
+   */
+  async exportVocabulary(signal?: AbortSignal): Promise<string> {
+    return (await (await this.#send('GET', '/v1/account/export/vocabulary', undefined, signal)).text()).replace(/^\uFEFF/, '');
+  }
+
+  /**
+   * Löscht das Konto mit allen Daten, ohne Frist und ohne Widerruf (ADR 0017, Punkt 11). Gibt es das Konto
+   * schon nicht mehr (`404`), gilt es ebenfalls als gelöscht.
+   */
+  async deleteAccount(signal?: AbortSignal): Promise<AccountDeletion> {
+    let response: Response;
+    try {
+      response = await this.#send('DELETE', '/v1/account', undefined, signal);
+    } catch (thrown) {
+      if (thrown instanceof ApiProblem && thrown.status === 404) {
+        return 'deleted';
+      }
+      throw thrown;
+    }
+    const { status } = (await response.json()) as { status?: unknown };
+    return status === 'deletion_requested' ? 'deletion_requested' : 'deleted';
+  }
+
   async #post<T>(path: string, body: unknown, signal: AbortSignal | undefined): Promise<T> {
+    const response = await this.#send('POST', path, body, signal);
+    if (response.status === 204) {
+      return undefined as T;
+    }
+    return (await response.json()) as T;
+  }
+
+  async #send(method: 'GET' | 'POST' | 'DELETE', path: string, body: unknown, signal: AbortSignal | undefined): Promise<Response> {
     const headers: Record<string, string> = { authorization: `Bearer ${await this.#accessToken()}` };
     if (body !== undefined) {
       headers['content-type'] = 'application/json';
     }
     const response = await this.#fetch(`${this.#baseUrl}${path}`, {
-      method: 'POST',
+      method,
       headers,
       body: body === undefined ? null : JSON.stringify(body),
       signal: signal ?? null,
@@ -135,10 +202,7 @@ export class ApiClient {
     if (!response.ok) {
       throw new ApiProblem(response.status, await problemType(response));
     }
-    if (response.status === 204) {
-      return undefined as T;
-    }
-    return (await response.json()) as T;
+    return response;
   }
 }
 
