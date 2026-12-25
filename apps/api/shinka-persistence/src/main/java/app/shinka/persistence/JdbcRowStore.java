@@ -25,7 +25,8 @@ import java.util.stream.Collectors;
  * Tabellen mit einfachen Feldern in PostgreSQL (E9, E13). Läuft in der Transaktion der Anfrage.
  *
  * <ul>
- *   <li>{@link #find} sperrt die Zeile mit {@code FOR UPDATE}, bis die Transaktion endet.</li>
+ *   <li>{@link #find} sperrt die Zeile mit {@code FOR UPDATE}, bis die Transaktion endet; {@link #exists} nur
+ *       mit {@code FOR KEY SHARE}, wie eine Prüfung des Fremdschlüssels.</li>
  *   <li>Spaltennamen kommen aus dem {@link SchemaCatalog}; Werte gehen als Parameter hinein.</li>
  *   <li>{@code payload_version} setzt der Adapter aus {@code payload.v}, {@code updated_at} die Datenbank.</li>
  *   <li>Löschvermerke schreibt der Trigger in V1, auch für Zeilen, die per Kaskade verschwinden.</li>
@@ -63,6 +64,20 @@ public final class JdbcRowStore implements RowStore {
             }
         } catch (SQLException error) {
             throw SqlErrors.translate(error, "Zeile lesen");
+        }
+    }
+
+    @Override
+    public boolean exists(String table, UUID id, UUID userId) {
+        String sql = "SELECT 1 FROM " + quote(writable(table)) + " WHERE id = ? AND user_id = ? FOR KEY SHARE";
+        try (PreparedStatement statement = connections.current().prepareStatement(sql)) {
+            statement.setObject(1, id);
+            statement.setObject(2, userId);
+            try (ResultSet rows = statement.executeQuery()) {
+                return rows.next();
+            }
+        } catch (SQLException error) {
+            throw SqlErrors.translate(error, "Verweis prüfen");
         }
     }
 

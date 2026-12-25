@@ -86,6 +86,12 @@ final class InMemoryStores implements RowStore, TombstoneStore, EventStore, Payl
         return row == null ? Optional.empty() : Optional.of(new StoredRow(row.userId(), row.versions()));
     }
 
+    @Override
+    public boolean exists(String table, UUID id, UUID userId) {
+        Row row = row(table, id);
+        return row != null && row.userId().equals(userId);
+    }
+
     private void checkConstraints(Map<String, Object> fields) {
         if (rejectedTitles.contains(fields.get("title"))) {
             throw new StoreRejection("Prüfung nicht erfüllt: quests_title_check");

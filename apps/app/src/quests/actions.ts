@@ -8,8 +8,8 @@ import { parsePayload, type QuestRow } from './rows';
  * und erreichen den Server über die Upload-Queue, auch nach einer Zeit ohne Netz.
  */
 
-/** Legt eine Quest aus der Schnellerfassung an, mit ihren Elementen; liefert die ID. */
-export async function createQuest(writer: LocalWriter, draft: QuestDraft, timeZone: string): Promise<string> {
+/** Legt eine Quest aus der Schnellerfassung an, mit ihren Elementen und auf Wunsch in einer Mission (ADR 0037); liefert die ID. */
+export async function createQuest(writer: LocalWriter, draft: QuestDraft, timeZone: string, missionId: string | null = null): Promise<string> {
   if (!draft.valid) {
     throw new RangeError('Die Quest braucht einen Titel.');
   }
@@ -24,6 +24,7 @@ export async function createQuest(writer: LocalWriter, draft: QuestDraft, timeZo
     tags: [],
     payload: draft.payload,
     payload_version: draft.payload.v,
+    ...(missionId === null ? {} : { mission_id: missionId }),
   });
   for (const [position, item] of draft.items.entries()) {
     await writer.insert('quest_items', {

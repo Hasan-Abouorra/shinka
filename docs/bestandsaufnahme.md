@@ -1,6 +1,6 @@
 # Technische Bestandsaufnahme
 
-- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24. und 25. Dezember 2026 (Abschnitte 13 bis 37). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1`, Abschnitt 30 auf `schritt-8-teil-2`, Abschnitt 31 auf `schritt-8-teil-3`, Abschnitt 32 auf `schritt-8-teil-4`, Abschnitt 33 auf `schritt-8-teil-5`, Abschnitt 34 auf `schritt-8-teil-6`, Abschnitt 35 auf `schritt-8-teil-7a`, Abschnitt 36 auf `schritt-8-teil-7b` und Abschnitt 37 auf `schritt-9-xp-meldungen`
+- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24. und 25. Dezember 2026 (Abschnitte 13 bis 38). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1`, Abschnitt 30 auf `schritt-8-teil-2`, Abschnitt 31 auf `schritt-8-teil-3`, Abschnitt 32 auf `schritt-8-teil-4`, Abschnitt 33 auf `schritt-8-teil-5`, Abschnitt 34 auf `schritt-8-teil-6`, Abschnitt 35 auf `schritt-8-teil-7a`, Abschnitt 36 auf `schritt-8-teil-7b` Abschnitt 37 auf `schritt-9-xp-meldungen` und Abschnitt 38 auf `schritt-9-kampagnen`
 - Grundlage: der Code in diesem Repository und die tatsächlich ausgeführten Prüfungen, nicht die Beschreibungen im Konzept
 
 ## 1. Was es gibt
@@ -1857,3 +1857,56 @@ Lokal, einmalig:
 ### Bewusste Grenzen
 
 - Ältere App-Versionen kennen den Schalter nicht und nennen weiter XP wie vor ADR 0036.
+
+## 38. Roadmap-Schritt 9, Teil 2: Kampagnen und Missionen
+
+Begonnen am 25. Dezember 2026 nach ADR 0037 (E34), entschieden nach Hasans Anweisung, ohne Rückfrage jeweils die empfohlene Möglichkeit zu nehmen. Hasan hat am selben Tag entschieden, nach „XP in Meldungen“ mit den Kampagnen weiterzumachen. Die Kampagnen kommen in vier Teilen; dieser bringt das Gerüst:
+
+- Kampagnen stehen als Karten oben im Tab Quests, in der Reihenfolge des Anlegens, mit Siegel, Titel, Fortschritt und einer Zeile wie „2 Missionen, 11 Quests“; am Ende „Neue Kampagne“.
+- Fortschritt: erledigte von allen einmaligen Quests ihrer Missionen; archivierte und wiederkehrende zählen nicht, die Quests einer abgeschlossenen Mission zählen als erledigt.
+- Eigene Screens für Kampagne (Titel, Bereich, Missionen, Löschen samt Missionen) und Mission (Titel, Kampagne, Ende, Abschließen, Quests, „Quest hinzufügen“, Löschen).
+- Die Mission einer Quest wählt man in der Schnellerfassung und in den Details; über dem Titel stehen Kampagne und Mission.
+- Der Server speichert eine Quest oder Mission, deren Mission oder Kampagne es für das Konto nicht (mehr) gibt, ohne diesen Verweis, statt sie abzulehnen. Missionen, die so ihre Kampagne verlieren, stehen unter „Ohne Kampagne“.
+
+Pull Request #22 bringt diesen Teil.
+
+### Umgesetzt
+
+| Bereich | Inhalt |
+| --- | --- |
+| Datenbank | Keine Migration: `campaigns`, `missions` und `quests.mission_id` gibt es seit V1 |
+| Server | `SyncTables.detachableReferencesOf` für `quests.mission_id` und `missions.campaign_id`; `UploadProcessor` leert einen solchen Verweis, wenn `RowStore.exists` sein Ziel für das Konto nicht findet, und vermerkt das im Ergebnis; `JdbcRowStore.exists` sperrt das Ziel mit `FOR KEY SHARE` wie eine Prüfung des Fremdschlüssels |
+| App | `src/campaigns/` mit Daten und Abfragen (`data.ts`), Schreiben (`actions.ts`), `useCampaignData`, der Reihe für Quests, dem Sheet „Neue Kampagne“ und den Screens für Kampagne und Mission; Routen `/campaigns/new`, `/campaigns/[id]` (`none` für „Ohne Kampagne“) und `/missions/[id]`; `createQuest` nimmt eine Mission mit; `QuestRow` trägt `mission_id` |
+| Tests | Vitest in `test/campaigns.test.ts`, auch die SQL-Abfragen gegen SQLite; JUnit `DetachedReferencesTest` und ein Fall in `PostgresUploadTest`; Browser-Test `e2e/campaigns.mjs`; im Android-Ablauf eine Kampagne mit Mission und Quest, `run.sh` prüft die Zuordnung in PostgreSQL |
+
+### Tests und wo sie gelaufen sind
+
+| Prüfung | Lokal | GitHub-CI |
+| --- | --- | --- |
+| `pnpm verify` | Grün: Lint, Typen, 60 Testdateien mit 1034 Tests, davon 256 für die App, Verträge und Architekturregeln | Steht aus |
+| SQL-Prüfungen V1 bis V8 | Unverändert grün; dieser Teil hat keine Migration | Steht aus |
+| Java: Domäne und Datenbankzugriff | Grün, 103 und 34 Tests, der Datenbankzugriff gegen PostgreSQL 16 | Steht aus |
+| Browser-Test der Kampagnen | Grün, 9 Schritte, gegen die Nachbildung der API, die die Regel aus ADR 0037, Punkt 11 nachbildet | Steht aus |
+| Die übrigen neunzehn Browser-Tests | Grün: alle 20 Browser-Tests in einem Durchgang nach einem Neustart des Aufbaus | Steht aus |
+| Android-Ablauf mit Kampagne, Mission und Quest | Nicht ausgeführt: Hier gibt es kein Android SDK | Steht aus |
+| iOS | Nicht gebaut | Nicht gebaut |
+
+### Bestehende Tests, die angepasst wurden
+
+Keine Prüfung wurde entfernt oder abgeschwächt.
+
+- Die Vorlagen für `QuestRow` in fünf Vitest-Dateien bekommen `mission_id: null`.
+
+### Aussagekraft
+
+Lokal, einmalig:
+
+- Vitest erkennt alle 10 eingebauten Fehler: Abschluss zählt nicht, wiederkehrende Quests zählen, archivierte Missionen erscheinen, Missionen mit gelöschter Kampagne fehlen unter „Ohne Kampagne“, Löschen trifft fremde Missionen, Titel ohne Grenze, Mission fällt beim Erfassen weg, abgeschlossene Mission nicht mehr wählbar, Reihenfolge ohne Ende, leere Mission ohne Satz.
+- JUnit erkennt alle 7 eingebauten Fehler: keine Regel, Regel nur für Quests, Regel auch für Schritte, ohne Hinweis im Ergebnis, Prüfung immer erfüllt, Prüfung ohne Konto, ein Wert ohne UUID wird geleert.
+- Die Browser-Tests erkennen alle 6 eingebauten Fehler: Karte ohne Fortschritt, Mission nicht vorgewählt, Zuordnung in den Details ohne Wirkung, keine Karte „Ohne Kampagne“, Löschen ohne Missionen, Abschließen ohne Wirkung. Läuft die Nachbildung der API ohne die Regel, scheitert der Test daran, dass die ohne Netz erfasste Quest beim Server fehlt.
+
+### Bewusste Grenzen
+
+- Kampagnen lassen sich nur löschen, nicht archivieren; ein Abschluss kommt mit den Zielen in Teil 3.
+- Die Karten zeigen noch keine Bestleistung oder Wortzahl wie im Prototyp, die Fitness-Lens kein Kampagnenziel; das bringt Teil 3.
+- Andere Verweise ins Leere lehnt der Server weiter ab, etwa eine Erkenntnis zu einer Quest, die ein anderes Gerät gelöscht hat, oder eine Verknüpfung zu einer entfernten Teilfrage (ADR 0025).

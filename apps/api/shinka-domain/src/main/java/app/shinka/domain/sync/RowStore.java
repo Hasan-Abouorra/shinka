@@ -14,6 +14,12 @@ public interface RowStore {
     /** Besitzer und Feldstempel einer Zeile, unabhängig vom Konto, damit fremde IDs erkannt werden. */
     Optional<StoredRow> find(String table, UUID id);
 
+    /**
+     * Ob es die Zeile für dieses Konto gibt. Der Adapter sperrt sie wie eine Prüfung des Fremdschlüssels
+     * ({@code FOR KEY SHARE}), damit sie bis zum Ende der Transaktion nicht verschwindet (ADR 0037).
+     */
+    boolean exists(String table, UUID id, UUID userId);
+
     /** Legt die Zeile an. Felder, die fehlen, bekommen ihren Standardwert oder {@code null}. */
     void insert(String table, UUID id, UUID userId, Map<String, Object> fields, Map<String, FieldStamp> versions);
 

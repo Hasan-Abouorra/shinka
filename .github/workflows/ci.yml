@@ -209,6 +209,9 @@ jobs:
       - name: Benachrichtigungen im Browser testen und aufnehmen
         if: ${{ !cancelled() }}
         run: E2E_CHROME="$(command -v google-chrome)" node e2e/notifications.mjs 2>&1 | tee "$LOGS/e2e-notifications.log"
+      - name: Kampagnen und Missionen testen und aufnehmen
+        if: ${{ !cancelled() }}
+        run: E2E_CHROME="$(command -v google-chrome)" node e2e/campaigns.mjs 2>&1 | tee "$LOGS/e2e-kampagnen.log"
       - name: Protokolle der Dienste sichern
         if: always()
         run: |
