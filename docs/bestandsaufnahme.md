@@ -2106,12 +2106,12 @@ Pull Request #26 bringt diesen Schritt. Vorher liefen auf main nach dem Zusammen
 
 | Prüfung | Lokal | GitHub-CI |
 | --- | --- | --- |
-| `pnpm verify` | Grün: Lint, Typen, 64 Testdateien mit 1083 Tests, davon 305 für die App, Verträge und Architekturregeln; dazu die bekannte Warnung zu OpenAPI | Ausstehend |
-| SQL-Prüfungen V1 bis V11 | Grün, alle dreizehn gegen PostgreSQL 16 | Ausstehend |
-| Java: Domäne und Datenbankzugriff | Grün, 103 und 34 Tests, der Datenbankzugriff mit V11 | Ausstehend, dazu die Spring-Anwendung |
-| Browser-Test des Kaltstarts | Grün, 5 Schritte und die Prüfung der Konsolen, gegen die Nachbildung der API | Ausstehend |
-| Die übrigen dreiundzwanzig Browser-Tests | Grün: alle 24 Browser-Tests in einem Durchgang nach einem Neustart des Aufbaus | Ausstehend |
-| Android-Ablauf ohne Karte | Nicht ausgeführt: Hier gibt es kein Android SDK | Ausstehend |
+| `pnpm verify` | Grün: Lint, Typen, 64 Testdateien mit 1083 Tests, davon 305 für die App, Verträge und Architekturregeln; dazu die bekannte Warnung zu OpenAPI | Grün im Lauf 51825664440: 64 Testdateien mit 1083 Tests |
+| SQL-Prüfungen V1 bis V11 | Grün, alle dreizehn gegen PostgreSQL 16 | Grün gegen PostgreSQL 17 |
+| Java: Domäne und Datenbankzugriff | Grün, 103 und 34 Tests, der Datenbankzugriff mit V11 | Grün, 103 und 34 Tests, dazu die Spring-Anwendung mit 239 |
+| Browser-Test des Kaltstarts | Grün, 5 Schritte und die Prüfung der Konsolen, gegen die Nachbildung der API | Grün im ersten Versuch gegen die echte API, PostgreSQL 17 und PowerSync 1.31.1 |
+| Die übrigen dreiundzwanzig Browser-Tests | Grün: alle 24 Browser-Tests in einem Durchgang nach einem Neustart des Aufbaus | Grün im ersten Versuch; der Browser-Job brauchte 17 Minuten 20 Sekunden |
+| Android-Ablauf ohne Karte | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün im zweiten Versuch; im ersten stürzte die Instrumentierung von Maestro beim Anlegen eines Bugs in der Dev-Lens ab (`dev-bug-0`, wie in den Abschnitten 32 und 34), lange nach der Prüfung auf Home. Die zwei Teile des Ablaufs dauerten 5 Minuten 57 Sekunden und 4 Minuten 30 Sekunden |
 | iOS | Nicht gebaut | Nicht gebaut |
 
 ### Bestehende Tests, die angepasst wurden
