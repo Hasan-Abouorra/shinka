@@ -1993,12 +1993,12 @@ Pull Request #24 bringt diesen Teil.
 
 | Prüfung | Lokal | GitHub-CI |
 | --- | --- | --- |
-| `pnpm verify` | Grün: Lint, Typen, 62 Testdateien mit 1069 Tests, davon 291 für die App, Verträge und Architekturregeln; dazu die bekannte Warnung zu OpenAPI | Ausstehend |
-| SQL-Prüfungen V1 bis V9 | Unverändert; dieser Teil hat keine Migration | Ausstehend |
-| Java: Domäne und Datenbankzugriff | Unverändert | Ausstehend |
-| Browser-Test der Arcs | Grün, 6 Schritte und die Prüfung der Konsolen, gegen die Nachbildung der API | Ausstehend |
-| Die übrigen einundzwanzig Browser-Tests | Grün: alle 22 Browser-Tests in einem Durchgang nach einem Neustart des Aufbaus | Ausstehend |
-| Android-Ablauf mit dem Abschnitt „Arc der Woche“ | Nicht ausgeführt: Hier gibt es kein Android SDK | Ausstehend |
+| `pnpm verify` | Grün: Lint, Typen, 62 Testdateien mit 1069 Tests, davon 291 für die App, Verträge und Architekturregeln; dazu die bekannte Warnung zu OpenAPI | Grün im Lauf 51808586615: 62 Testdateien mit 1069 Tests |
+| SQL-Prüfungen V1 bis V9 | Unverändert; dieser Teil hat keine Migration | Grün gegen PostgreSQL 17 |
+| Java: Domäne und Datenbankzugriff | Unverändert | Grün, 103 und 34 Tests, dazu die Spring-Anwendung mit 239 |
+| Browser-Test der Arcs | Grün, 6 Schritte und die Prüfung der Konsolen, gegen die Nachbildung der API | Grün im ersten Versuch gegen die echte API, PostgreSQL 17 und PowerSync 1.31.1; die API nimmt Kampagnen mit einer UUIDv7 aus der Vorwoche an |
+| Die übrigen einundzwanzig Browser-Tests | Grün: alle 22 Browser-Tests in einem Durchgang nach einem Neustart des Aufbaus | Grün im ersten Versuch |
+| Android-Ablauf mit dem Abschnitt „Arc der Woche“ | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün im ersten Versuch; bei „Voll“ nannte Explore ohne Kampagne, wann der erste Arc kommt, danach lief der Ablauf bei „Dezent“ weiter |
 | iOS | Nicht gebaut | Nicht gebaut |
 
 ### Bestehende Tests, die angepasst wurden
