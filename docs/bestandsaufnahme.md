@@ -1764,11 +1764,11 @@ Pull Request #20 bringt den zweiten Teil.
 
 | Prüfung | Lokal | GitHub-CI |
 | --- | --- | --- |
-| `pnpm verify` | Grün: Lint, Typen, 59 Testdateien mit 1012 Tests, davon 234 für die App und 56 für `@shinka/sync`, Verträge und Architekturregeln | Steht aus |
-| Layouts von Widget und Timer, 5 Schritte | Grün | Steht aus |
-| Die neunzehn Browser-Tests aus den Schritten 3 bis 8, Teil 7 | Grün nach einem Neustart des eigenen Stacks: im Lauf 18 von 19, `home` las die nächsten Termine einmal, bevor der vierte Eintrag stand, und war danach allein zweimal grün. Davor scheiterten Läufe an der eigenen PowerSync, die nach vielen Läufen Sync-Ströme verzögerte und dann mit 429 ablehnte; der Test der Herausforderungen scheiterte dabei an Wartezeiten und war mit demselben Bau danach viermal in Folge grün | Steht aus |
-| Android-Bau und Emulator mit Widget und Timer | Nicht ausgeführt: Hier gibt es kein Android SDK. Lokal geprüft: `expo prebuild` erzeugt Empfänger, Widget-Info und den Eintrag im Manifest; die Skripte von `expo-widgets` bauen die Laufzeit und das Verzeichnis der Layouts samt dem Widget „Heute“ | Steht aus |
-| CI-Workflow und Skripte | actionlint und shellcheck ohne Befund | Steht aus |
+| `pnpm verify` | Grün: Lint, Typen, 59 Testdateien mit 1012 Tests, davon 234 für die App und 56 für `@shinka/sync`, Verträge und Architekturregeln | Grün, dieselben 1012 Tests |
+| Layouts von Widget und Timer, 5 Schritte | Grün | Grün im Android-Bau, vor dem Bau |
+| Die neunzehn Browser-Tests aus den Schritten 3 bis 8, Teil 7 | Grün nach einem Neustart des eigenen Stacks: im Lauf 18 von 19, `home` las die nächsten Termine einmal, bevor der vierte Eintrag stand, und war danach allein zweimal grün. Davor scheiterten Läufe an der eigenen PowerSync, die nach vielen Läufen Sync-Ströme verzögerte und dann mit 429 ablehnte; der Test der Herausforderungen scheiterte dabei an Wartezeiten und war mit demselben Bau danach viermal in Folge grün | Alle grün im ersten Lauf gegen die echte API |
+| Android-Bau und Emulator mit Widget und Timer | Nicht ausgeführt: Hier gibt es kein Android SDK. Lokal geprüft: `expo prebuild` erzeugt Empfänger, Widget-Info und den Eintrag im Manifest; die Skripte von `expo-widgets` bauen die Laufzeit und das Verzeichnis der Layouts samt dem Widget „Heute“ | Grün im ersten Lauf. Der Bau mit `expo-widgets` dauert 14,5 statt 10 Minuten, die APK hat 49 statt 45 MB. Im Emulator stand der Schalter im Profil; `run.sh` fand `HeuteProvider` angemeldet, den Stand mit Hauptquest und den Fokus-Timer bei den Benachrichtigungen, nach dem Abmelden den Stand ohne Konto und keinen Timer |
+| CI-Workflow und Skripte | actionlint und shellcheck ohne Befund | Im Lauf 51755725717 alle sechs Jobs grün im ersten Versuch |
 | iOS | Nicht gebaut | Nicht gebaut |
 
 ### Bestehende Tests, die angepasst wurden
