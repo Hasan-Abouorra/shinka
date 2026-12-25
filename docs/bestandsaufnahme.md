@@ -1357,19 +1357,29 @@ Pull Request #14 bringt Teil 2.
 
 | Prüfung | Lokal | GitHub-CI |
 | --- | --- | --- |
-| `pnpm verify` | Grün: Lint, Typen, 52 Testdateien mit 925 Tests, davon 150 für die App und 8 für die Tokens, Verträge und Architekturregeln | Ausstehend |
-| Datenbank: V1 bis V6 in eine leere Datenbank, dann die SQL-Prüfungen samt `v6_profile_preferences.sql` | Grün gegen PostgreSQL 16 | Ausstehend |
-| Backend | Unverändert; Domäne 95 und Datenbankzugriff 33 Testfälle grün | Ausstehend |
-| Profil, 6 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Ausstehend |
-| Die dreizehn Browser-Tests aus den Schritten 3 bis 8, Teil 1 | Alle grün gegen die Nachbildung der API; der Test der Dev-Lens scheiterte im Gesamtlauf einmal in Schritt 10 (siehe unten) und war einzeln gestartet grün | Ausstehend |
-| Android-Bau | Nicht ausgeführt: Hier gibt es kein Android SDK | Ausstehend |
-| Emulator mit dem Profil | Nicht ausgeführt | Ausstehend |
-| CI-Workflow und Skripte | actionlint ohne Befund | Ausstehend |
+| `pnpm verify` | Grün: Lint, Typen, 52 Testdateien mit 925 Tests, davon 150 für die App und 8 für die Tokens, Verträge und Architekturregeln | Grün, dieselben 925 Tests |
+| Datenbank: V1 bis V6 in eine leere Datenbank, dann die SQL-Prüfungen samt `v6_profile_preferences.sql` | Grün gegen PostgreSQL 16 | Grün gegen PostgreSQL 17.12 |
+| Backend | Unverändert; Domäne 95 und Datenbankzugriff 33 Testfälle grün | Grün: Domäne 95, Datenbankzugriff 33 und Spring-Anwendung 239 Testfälle, keiner übersprungen |
+| Profil, 6 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Grün gegen die echte API; der Server nimmt die neuen Spalten an |
+| Die dreizehn Browser-Tests aus den Schritten 3 bis 8, Teil 1 | Alle grün gegen die Nachbildung der API; der Test der Dev-Lens scheiterte im Gesamtlauf einmal in Schritt 10 (siehe unten) und war einzeln gestartet grün | Alle grün gegen die echte API, in beiden Läufen |
+| Android-Bau | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün: APK 44 MB, SQLCipher eingebaut |
+| Emulator mit dem Profil | Nicht ausgeführt | Grün im dritten Versuch, vorher zweimal rot (siehe unten) |
+| CI-Workflow und Skripte | actionlint ohne Befund | Im Lauf 51686999513 alle sechs Jobs grün, der Emulator-Job im zweiten Versuch |
 | iOS | Nicht gebaut | Nicht gebaut |
 
-Für die lokalen Browser-Tests lief V6 auch in der Datenbank der Nachbildung. Ob der echte Server die neuen Spalten annimmt, zeigt die CI.
+Für die lokalen Browser-Tests lief V6 auch in der Datenbank der Nachbildung. In der CI nahm der echte Server die neuen Spalten an, ohne Änderung am Code der API: Er liest die Spalten aus der Datenbank.
 
-Im Gesamtlauf der lokalen Browser-Tests fand der Test der Dev-Lens in Schritt 10 die Zeile „Heute im Fokus: 1 Min.“ nicht innerhalb von 5 Sekunden. Einzeln gestartet bestand er alle 12 Schritte. Die Zeile liest ihre eigene Abfrage auf `events`; dieser Teil ändert sie nicht. Der Fehler zählt deshalb als Ausreißer unter Last, bleibt aber zu beobachten.
+Im Gesamtlauf der lokalen Browser-Tests fand der Test der Dev-Lens in Schritt 10 die Zeile „Heute im Fokus: 1 Min.“ nicht innerhalb von 5 Sekunden. Einzeln gestartet bestand er alle 12 Schritte. Die Zeile liest ihre eigene Abfrage auf `events`; dieser Teil ändert sie nicht. Der Fehler zählt deshalb als Ausreißer unter Last, bleibt aber zu beobachten. In der CI war der Test der Dev-Lens in beiden Läufen grün.
+
+### Der Emulator-Job
+
+| Lauf | Commit | Ergebnis im Emulator | Ursache |
+| --- | --- | --- | --- |
+| 51684967225 | 61b7f45 | Rot beim Wochenziel im Profil | Der neue Schritt prüfte `profile-target-value`, ohne dorthin zu scrollen; auf dem Smartphone liegt das Wochenziel unterhalb von Welt und Gamification |
+| 51686999513 | 92581f2 | Rot bei „Hören“ in der Sprach-Lens | Die Karte wurde um 23:50 UTC mit „Gut“ bewertet. Nach dem Lernschritt von 10 Minuten ist sie erst um 00:00:20 UTC wieder fällig, also am nächsten Tag, und das Tagespensum war damit leer. Der Ablauf hängt hier von der Uhrzeit ab; das Profil hat er bestanden |
+| 51686999513, zweiter Versuch | 92581f2 | Grün | Um 23:59 UTC neu gestartet; die Bewertung fiel nach Mitternacht |
+
+Der zweite Fehler hat mit diesem Teil nichts zu tun: Er tritt in jedem Lauf auf, der die Karte in den letzten 10 Minuten vor Mitternacht in der Zeitzone des Emulators bewertet. Mit FSRS selbst nachgerechnet: neue Karte um 23:50:20 UTC mit „Gut“ bewertet, fällig um 00:00:20 UTC.
 
 ### Bestehende Tests, die angepasst wurden
 
@@ -1393,6 +1403,7 @@ Lokal, einmalig:
 - **XP in Meldungen bei „Dezent“** (ADR 0030, Punkt 8): Entscheidung von Hasan nötig, weil sie E20 und E22 ändert.
 - **Welt auf iOS und Android** erst nach einem Neustart.
 - **„Voll“** bekommt Combo-Zähler und Wochen-Arcs erst mit Explore.
+- **Uhrzeit im Android-Ablauf:** Der Schritt „Hören“ scheitert, wenn die Bewertung davor in die letzten 10 Minuten vor Mitternacht fällt. Abhilfe wäre, die Zeitzone des Emulators je Lauf so zu wählen, dass er nicht über Mitternacht läuft.
 
 ### Bewusste Grenzen von Teil 2
 
