@@ -21,6 +21,8 @@ export const SYNCED_TABLES = {
     world: 'text',
     intensity: 'text',
     weekly_target: 'integer',
+    // V7 (ADR 0033): wie die App sich anpasst.
+    adaptation_mode: 'text',
     field_versions: 'json',
     created_at: 'text',
     updated_at: 'text',
@@ -163,6 +165,22 @@ export const SYNCED_TABLES = {
     local_day: 'text',
     duration_ms: 'integer',
     received_at: 'text',
+  },
+  // Anpassungs-Log (V7, ADR 0033).
+  adaptations: {
+    user_id: 'text',
+    rule: 'text',
+    target: 'text',
+    status: 'text',
+    title: 'text',
+    reason: 'text',
+    basis: 'json',
+    change: 'json',
+    pinned: 'boolean',
+    decided_at: 'text',
+    field_versions: 'json',
+    created_at: 'text',
+    updated_at: 'text',
   },
 } as const satisfies Record<string, Record<string, ColumnKind>>;
 

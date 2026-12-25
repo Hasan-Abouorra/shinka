@@ -184,6 +184,19 @@ if [ "$platforms" != "1" ]; then
 fi
 report "Konto und Daten auf Android: Das Gerät steht mit seiner Plattform in devices beim Server"
 
+# Anpassungen (ADR 0033): Die Einstellung aus dem Profil steht in ihrer eigenen Spalte beim Server.
+mode=""
+for _ in $(seq 1 30); do
+  mode=$(docker exec postgres psql -U shinka -d shinka -tAc "SELECT count(*) FROM profiles WHERE adaptation_mode = 'hint'")
+  [ "$mode" = "1" ] && break
+  sleep 2
+done
+if [ "$mode" != "1" ]; then
+  echo "::error::Die Stufe hint für Anpassungen fehlt beim Server (Profile mit adaptation_mode = 'hint': $mode)"
+  exit 1
+fi
+report "Anpassungen auf Android: Die Stufe hint (Automatisch mit Hinweis) steht in profiles.adaptation_mode beim Server"
+
 before=$(adb shell "cat $DATA/shared_prefs/*.xml 2>/dev/null" | tr -d '\r' | grep -c 'shinka\.' || true)
 if [ "$before" = "0" ]; then
   echo "::error::Die App hat keine Werte im Keystore abgelegt; die Prüfung nach dem Abmelden wäre wertlos"

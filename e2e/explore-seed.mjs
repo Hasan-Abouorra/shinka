@@ -12,8 +12,8 @@ const utcOf = (day) => Date.parse(`${day}T00:00:00Z`);
 export const addDays = (day, days) => new Date(utcOf(day) + days * DAY_MS).toISOString().slice(0, 10);
 const noonOf = (day) => utcOf(day) + 12 * 3_600_000;
 
-/** UUIDv7 für eine Zeile, die ein drittes Gerät hochlädt. */
-function uuidV7(ms = Date.now()) {
+/** UUIDv7 für eine Zeile, die ein drittes Gerät hochlädt; `ms` ist der Zeitpunkt des Anlegens auf dem Gerät. */
+export function uuidV7(ms = Date.now()) {
   const bytes = randomBytes(16);
   for (let index = 0; index < 6; index += 1) {
     bytes[index] = Number((BigInt(ms) >> BigInt(8 * (5 - index))) & 0xffn);

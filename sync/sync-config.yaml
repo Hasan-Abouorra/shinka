@@ -29,3 +29,5 @@ streams:
       - SELECT * FROM review_logs WHERE user_id IN (SELECT id FROM users WHERE id = auth.user_id() AND status = 'active')
       # Wissens-Lens (V4, ADR 0025): Verknüpfungen zwischen Erkenntnissen, Teilfragen und der Zeitleiste.
       - SELECT * FROM note_links WHERE user_id IN (SELECT id FROM users WHERE id = auth.user_id() AND status = 'active')
+      # Anpassungs-Log (V7, ADR 0033): Vorschläge und Anpassungen gelten auf allen Geräten.
+      - SELECT * FROM adaptations WHERE user_id IN (SELECT id FROM users WHERE id = auth.user_id() AND status = 'active')

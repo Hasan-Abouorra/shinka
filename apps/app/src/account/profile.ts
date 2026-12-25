@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { DEFAULT_ACTIVE_DAYS_TARGET, isTimeZone, localDayOf } from '@shinka/core';
 import { LENSES, MAX_VOCABULARY_SIZE, type CaptureVocabulary, type LensId } from '@shinka/lenses';
 import { WORLDS, type World } from '@shinka/ui';
+import { adaptationModeOf, type AdaptationMode } from '../adapt/adapt';
 import { parseLayout, serializeLayout, type HomeLayout } from '../home/layout';
 import { useRows } from '../sync/hooks';
 import type { SyncClient } from '../sync/sync-client';
@@ -46,6 +47,8 @@ export interface Profile {
   readonly intensity: Intensity;
   /** Aktive Tage pro Woche für den Wochenrhythmus, 1 bis 7. */
   readonly weeklyTarget: number;
+  /** Wie Anpassungen wirken (ADR 0033): vorschlagen, mit Hinweis übernehmen oder aus. */
+  readonly adaptationMode: AdaptationMode;
 }
 
 interface ProfileRow {
@@ -57,6 +60,7 @@ interface ProfileRow {
   readonly world: string | null;
   readonly intensity: string | null;
   readonly weekly_target: number | null;
+  readonly adaptation_mode: string | null;
 }
 
 function parseSettings(raw: string | null): Record<string, unknown> {
@@ -100,7 +104,7 @@ export function weeklyTargetOf(raw: number | null | undefined): number {
 export function useProfile(client: SyncClient): Profile {
   const rows = useRows<ProfileRow>(
     client.database,
-    'SELECT timezone, settings, display_name, created_at, home_layout, world, intensity, weekly_target FROM profiles WHERE id = ?',
+    'SELECT timezone, settings, display_name, created_at, home_layout, world, intensity, weekly_target, adaptation_mode FROM profiles WHERE id = ?',
     [client.session.userId],
   );
   const row = rows[0];
@@ -118,6 +122,7 @@ export function useProfile(client: SyncClient): Profile {
       world: worldOf(row?.world),
       intensity: intensityOf(row?.intensity),
       weeklyTarget: weeklyTargetOf(row?.weekly_target),
+      adaptationMode: adaptationModeOf(row?.adaptation_mode),
     };
   }, [row]);
 }
@@ -168,6 +173,7 @@ export interface ProfileChanges {
   readonly world?: World | null;
   readonly intensity?: Intensity | null;
   readonly weekly_target?: number | null;
+  readonly adaptation_mode?: AdaptationMode | null;
 }
 
 /**

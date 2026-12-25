@@ -128,6 +128,7 @@ describe('Raster speichern', () => {
     world: 'yoru',
     intensity: 'subtle',
     weeklyTarget: 5,
+    adaptationMode: 'suggest',
   });
 
   it('schreibt in die eigene Spalte, legt ein fehlendes Profil an und setzt mit null zurück', async () => {

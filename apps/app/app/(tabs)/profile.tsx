@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { World } from '@shinka/ui';
 import { useAccount } from '../../src/account/account';
+import type { AdaptationMode } from '../../src/adapt/adapt';
+import { ADAPTATION_MODE_VIEWS, AdaptationLog, AdaptationModePicker } from '../../src/adapt/parts';
 import { displayNameOf, saveProfile, useProfile, type Intensity, type ProfileChanges } from '../../src/account/profile';
 import { SignOut } from '../../src/account/sign-out';
 import { DeleteAccount, DevicesSection, ExportSection, SyncStatus } from '../../src/profile/account-sections';
@@ -36,7 +38,8 @@ function loginName(sessionName: string): string {
  * Profil (Roadmap-Schritt 8, Teil 2; ADR 0030): Wie soll sich die App verhalten? Name, Welt, Intensität der
  * Gamification, Wochenziel und Konto. Jede Einstellung steht in ihrer eigenen Spalte des Profils und gilt
  * auf allen Geräten; die Welt auf einem Gerät ab dessen nächstem Start. Teil 3 (ADR 0031) bringt Stand
- * des Abgleichs, Export, Geräte und das Löschen des Kontos.
+ * des Abgleichs, Export, Geräte und das Löschen des Kontos, Teil 5 (ADR 0033) die Einstellung „Anpassung
+ * durch die App“ und das Anpassungs-Log.
  */
 export default function ProfileScreen() {
   const account = useAccount();
@@ -112,6 +115,15 @@ function ProfileView({ client }: { client: SyncClient }) {
     [chosenWorld, save, show],
   );
 
+  const pickAdaptationMode = useCallback(
+    (mode: AdaptationMode) => {
+      if (mode !== profile.adaptationMode) {
+        void save({ adaptation_mode: mode }, `Anpassung durch die App: ${ADAPTATION_MODE_VIEWS[mode].label}`);
+      }
+    },
+    [profile.adaptationMode, save],
+  );
+
   const pickIntensity = useCallback(
     (intensity: Intensity) => {
       if (intensity !== profile.intensity) {
@@ -174,6 +186,14 @@ function ProfileView({ client }: { client: SyncClient }) {
             busy={busy}
             onChange={(target) => void save({ weekly_target: target }, `Wochenziel: ${targetLabel(target)}`)}
           />
+        </Section>
+
+        <Section title="Anpassung durch die App" testID="profile-adapt">
+          <AdaptationModePicker chosen={profile.adaptationMode} busy={busy} onPick={pickAdaptationMode} />
+        </Section>
+
+        <Section title="Anpassungs-Log">
+          <AdaptationLog client={client} today={today} timeZone={profile.timeZone} onMessage={show} />
         </Section>
 
         <Section title="Daten und Sync" testID="profile-sync">

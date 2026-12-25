@@ -88,9 +88,11 @@ describe('Einstellungen im Profil', () => {
       world: 'yoru',
       intensity: 'subtle',
       weeklyTarget: 5,
+      adaptationMode: 'suggest',
     });
     await saveProfile(client, profile(true), { intensity: 'off' });
     await saveProfile(client, profile(false), { world: 'asa', weekly_target: 3 });
+    await saveProfile(client, profile(true), { adaptation_mode: 'hint' });
     expect(calls).toEqual([
       ['update', 'profiles', 'u1', { intensity: 'off' }],
       [
@@ -99,6 +101,7 @@ describe('Einstellungen im Profil', () => {
         { timezone: 'Europe/Berlin', app_locale: 'de', settings: { captureVocabulary: { hantel: 'fitness' } }, world: 'asa', weekly_target: 3 },
         { id: 'u1' },
       ],
+      ['update', 'profiles', 'u1', { adaptation_mode: 'hint' }],
     ]);
   });
 

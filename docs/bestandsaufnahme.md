@@ -1,6 +1,6 @@
 # Technische Bestandsaufnahme
 
-- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24. und 25. Dezember 2026 (Abschnitte 13 bis 32). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1`, Abschnitt 30 auf `schritt-8-teil-2`, Abschnitt 31 auf `schritt-8-teil-3` und Abschnitt 32 auf `schritt-8-teil-4`
+- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24. und 25. Dezember 2026 (Abschnitte 13 bis 33). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1`, Abschnitt 30 auf `schritt-8-teil-2`, Abschnitt 31 auf `schritt-8-teil-3`, Abschnitt 32 auf `schritt-8-teil-4` und Abschnitt 33 auf `schritt-8-teil-5`
 - Grundlage: der Code in diesem Repository und die tatsächlich ausgeführten Prüfungen, nicht die Beschreibungen im Konzept
 
 ## 1. Was es gibt
@@ -1539,4 +1539,83 @@ Lokal, einmalig:
 
 - Die Karte zeigt höchstens 24 Sterne; weitere Themen nennt sie als Zahl.
 - Die Beschriftungen naher Sterne können sich überdecken.
+- iOS wird weiterhin nicht gebaut.
+
+## 33. Roadmap-Schritt 8, Teil 5: Anpassungen
+
+Begonnen am 25. Dezember 2026, entschieden nach Hasans Anweisung, jeweils die empfohlene Möglichkeit zu nehmen (ADR 0033, E30). Die wichtigsten Punkte:
+
+- Zwei Regeln lesen vorhandene Daten: eine Quest, die man in mindestens drei der letzten vier Wochen neu angelegt hat, und eine Sprache, deren Tagesziel trotz Übung kaum erreicht wird. Die übrigen Signale aus dem Konzept brauchen eine lokale Aufzeichnung der Nutzung, die es noch nicht gibt.
+- Die Regeln laufen lokal nach dem ersten Abgleich: beim Start der App, an jedem neuen Tag und nach einem Wechsel der Einstellung, erst ab 14 Tagen Daten und nie bei „Aus“.
+- „Nur vorschlagen“ ist der Standard. Bei „Automatisch mit Hinweis“ greift eine Anpassung sofort; der Hinweis ist die Markierung am Element und der Eintrag im Log.
+- Version 1 hat jetzt sieben Teile: Herausforderungen mit Combo-Zähler und Wochen-Arcs folgen in Teil 6, Widgets, Live Activities und Benachrichtigungen in Teil 7.
+
+Pull Request #17 bringt Teil 5.
+
+### Umgesetzt
+
+| Bereich | Inhalt |
+| --- | --- |
+| Datenbank | Migration V7: Tabelle `adaptations` mit Regel, Ziel, Status, Titel, Grund, Datenbasis, Änderung, angeheftet und entschieden am, Löschvermerken wie alle Tabellen (ADR 0015); Spalte `profiles.adaptation_mode` mit `suggest`, `hint` und `off` |
+| Synchronisierung | `adaptations` im lokalen Schema, im Sync Stream und in der Publikation von PowerSync samt Leserecht; die Sync-Regel `fields-lww` stand seit Schritt 1 fest, der Server lernt die Spalten aus der Datenbank |
+| App | `src/adapt`: Regeln, Leitplanken und Zusammenfassen gleicher Einträge (`adapt.ts`), Lesen, Anlegen und Entscheiden (`store.ts`), der Durchlauf im Hintergrund der Tabs (`runner.tsx`), Log und Markierung (`parts.tsx`); im Profil „Anpassung durch die App“ und das Anpassungs-Log; „Warum sehe ich das?“ in den Details einer Quest beim Termin und in der Sprach-Lens |
+| Tests | Vitest für beide Regeln, Leitplanken, Log und Wirkung (`adapt.test.ts`, 22 Tests) und für Durchlauf und Entscheidungen gegen eine Datenbank im Speicher, die jede Spalte gegen das lokale Schema prüft (`adapt-store.test.ts`, 11 Tests); SQL-Prüfung `v7_adaptations.sql`; Browser-Test `e2e/adaptations.mjs` mit Daten aus `e2e/adaptations-seed.mjs`; im Android-Ablauf „Automatisch mit Hinweis“ im Profil, in `run.sh` die Spalte beim Server |
+
+### Tests und wo sie gelaufen sind
+
+| Prüfung | Lokal | GitHub-CI |
+| --- | --- | --- |
+| `pnpm verify` | Grün: Lint, Typen, 56 Testdateien mit 979 Tests, davon 201 für die App, Verträge und Architekturregeln | Grün, dieselben 979 Tests |
+| Anpassungen, 8 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Grün im ersten Lauf gegen die echte API, PostgreSQL 17 und PowerSync 1.31.1 |
+| Die sechzehn Browser-Tests aus den Schritten 3 bis 8, Teil 4 | Alle grün gegen die Nachbildung der API, mit dem Durchlauf der Regeln in jedem Test | Alle grün gegen die echte API |
+| Datenbank | V1 bis V7 und alle neun SQL-Prüfungen grün gegen PostgreSQL 16 | Grün gegen PostgreSQL 17 |
+| Backend | Domäne 95 und Datenbankzugriff 33 Testfälle grün mit JUnit ohne Maven, darunter die Kontolöschung über alle Tabellen samt `adaptations` | Grün: Domäne 95, Datenbankzugriff 33 und Spring-Anwendung 239 Testfälle, wie vorher |
+| Android-Bau und Emulator | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün im zweiten Versuch: „Automatisch mit Hinweis“ im Profil und `hint` in `profiles.adaptation_mode` beim Server; im ersten Versuch rot in der Fitness-Lens, lange vor dem neuen Schritt (siehe unten) |
+| CI-Workflow und Skripte | actionlint und shellcheck ohne Befund | Im Lauf 51721666408 alle sechs Jobs grün, der Emulator-Job im zweiten Versuch |
+| iOS | Nicht gebaut | Nicht gebaut |
+
+### Was beim Bauen auffiel
+
+- Die erste Fassung las die Sprache einer Karte aus einer Spalte `cards.language_id`, die es lokal nicht gibt; Karten kennen ihre Sprache über den Eintrag. Der Durchlauf scheiterte still, weil er Fehler nicht meldet, damit sie die App nicht stören, und schlug nichts vor. Der Browser-Test fand es. Vitest fand es nicht, weil die Datenbank im Speicher die Spalte ebenfalls hatte. Jetzt liest die App Karten und Einträge getrennt, und die Datenbank im Speicher lehnt jede Spalte ab, die das lokale Schema nicht kennt; mit der alten Abfrage werden 9 der 11 Tests rot.
+- Bei „Automatisch mit Hinweis“ rechnen beide Geräte die Regeln und legen je einen Eintrag an. Das Log zeigt sie als einen, und jede Entscheidung gilt für beide; in der Datenbank stehen danach zwei Zeilen mit derselben Entscheidung.
+- Hat ein Gerät entschieden, bevor der doppelte Vorschlag des anderen ankam, zeigte die erste Fassung wieder den Vorschlag, weil er neuer war. Jetzt zeigt das Log die jüngste Entscheidung, sonst den neuesten Vorschlag (ADR 0033, Punkt 5).
+- Rückgängig darf einen Termin nicht ohne Tag lassen, wenn man ihm inzwischen eine Uhrzeit gegeben hat; die Datenbank verlangt zur Uhrzeit einen Tag (V1). Dann bleibt der Tag, und der Eintrag sagt, dass die eigene Änderung geblieben ist.
+
+### Die Läufe in der CI
+
+| Lauf | Commit | Ergebnis | Ursache |
+| --- | --- | --- | --- |
+| 51721666408 | e23f327 | Alle siebzehn Browser-Tests, Datenbank, Backend, TypeScript und der Android-Bau grün, der Emulator rot | In der Fitness-Lens fand Maestro „Zurück“ nach dem Wischen nach oben nicht, drei Minuten vor dem Profil. Derselbe Ablauf ist seit Teil 4 unverändert; die Markierung der Anpassungen zeigt ohne Eintrag nichts. Ein Tipp oder Wischen in den Details, der im langsamen Emulator nicht wirkt, wie in Abschnitt 28 |
+| 51721666408, zweiter Versuch | e23f327 | Grün | Nur der Emulator-Job neu gestartet |
+
+### Bestehende Tests, die angepasst wurden
+
+Keine Prüfung wurde entfernt oder abgeschwächt.
+
+- `db/tests/v1_sync.sql` erwartet 13 statt 12 synchronisierte Tabellen mit Löschvermerken; V7 bringt `adaptations` dazu.
+- `AccountData.fillEveryTable` legt eine Zeile in `adaptations` an. Ohne sie schlägt `loeschtAlleDatenDesKontosInJederTabelleUndNichtsVonAnderen` an, weil die Prüfung in jeder Tabelle mit `user_id` Daten verlangt.
+- `apps/app/test/profile.test.ts` und `home-layout.test.ts` bauen Profile mit der neuen Einstellung; `profile.test.ts` prüft zusätzlich, dass sie in ihre eigene Spalte geschrieben wird.
+- `e2e/explore-seed.mjs` gibt `uuidV7` für die Testdaten der Anpassungen frei.
+- `e2e/android/quest-erfassen-und-abhaken.yaml` stellt im Profil „Automatisch mit Hinweis“ ein, `e2e/android/run.sh` prüft die Spalte beim Server.
+- `.github/workflows/ci.yml` führt `e2e/adaptations.mjs` nach Explore aus.
+
+### Aussagekraft
+
+Lokal, einmalig:
+
+- Der Browser-Test erkennt alle acht eingebauten Fehler: Regeln laufen nie, Markierung fehlt, Log ohne Zusammenfassen und Ordnen, „Automatisch mit Hinweis“ legt nur Vorschläge an, ein Wechsel der Einstellung startet keinen Durchlauf, Rückgängig überschreibt einen eigenen Termin, Anheften ohne Wirkung, „Aus“ wird übergangen.
+- Vitest erkennt 19 von 20 eingebauten Fehlern in Regeln und Wirkung: ohne 14 Tage, zwei Wochen reichen, schon wiederkehrende noch einmal, erledigte als Ziel, immer der Tag des Anlegens, ohne Termin kein Beginn, heute zählt mit, dreimal erreicht reicht, angeheftet egal, nach dem Ablehnen sofort wieder, Rückgängig überschreibt, Uhrzeit verliert ihren Tag, neuester Vorschlag statt Entscheidung, Entscheidung nur für einen Eintrag, „Automatisch mit Hinweis“ ohne Wirkung, „Aus“ läuft trotzdem, alter Wert aus dem Vorschlag statt von direkt davor, Zurücksetzen ohne angeheftete, bleibt angeheftet nach Rückgängig. Nicht erkannt: „mindestens eine Karte“ entfernt. Der Fehler ändert nichts, weil die Regel erst ab zwei Karten am Tag gilt und zwei Drittel davon gerundet immer mindestens eins sind.
+- Die SQL-Prüfungen erkennen alle sieben eingebauten Fehler in V7: Einstellung, Status, Regel und Grund ohne Prüfung, Datenbasis als Liste, kein Löschvermerk, Wiederanlegen nach dem Löschen.
+
+### Offene Punkte
+
+- **Weitere Signale** wie Ansichtswahl, Fokuszeiten, Verschiebungen und Funktionsnutzung brauchen eine lokale Aufzeichnung, verdichtet zu Wochenwerten (Konzept, „Datenschutz“).
+- **Doppelte Zeilen** zweier Geräte bleiben in der Tabelle; das Log zeigt sie als eine.
+- **XP in Meldungen bei „Dezent“** bleibt für Hasan offen (ADR 0030, Punkt 8).
+
+### Bewusste Grenzen von Teil 5
+
+- Zwei Regeln; eine neue Regel braucht ein Update der App.
+- Ein Muster, das im Lauf des Tages entsteht, erscheint erst beim nächsten Start, am nächsten Tag oder nach einem Wechsel der Einstellung.
+- Die Zielerreichung zählt die sieben Tage bis gestern; heute ist noch nicht vorbei.
 - iOS wird weiterhin nicht gebaut.
