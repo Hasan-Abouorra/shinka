@@ -1565,13 +1565,13 @@ Pull Request #17 bringt Teil 5.
 
 | Prüfung | Lokal | GitHub-CI |
 | --- | --- | --- |
-| `pnpm verify` | Grün: Lint, Typen, 56 Testdateien mit 979 Tests, davon 201 für die App, Verträge und Architekturregeln | Steht aus |
-| Anpassungen, 8 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Steht aus |
-| Die sechzehn Browser-Tests aus den Schritten 3 bis 8, Teil 4 | Alle grün gegen die Nachbildung der API, mit dem Durchlauf der Regeln in jedem Test | Steht aus |
-| Datenbank | V1 bis V7 und alle neun SQL-Prüfungen grün gegen PostgreSQL 16 | Steht aus |
-| Backend | Domäne 95 und Datenbankzugriff 33 Testfälle grün mit JUnit ohne Maven, darunter die Kontolöschung über alle Tabellen samt `adaptations` | Steht aus, dazu die Spring-Anwendung |
-| Android-Bau und Emulator | Nicht ausgeführt: Hier gibt es kein Android SDK | Steht aus |
-| CI-Workflow und Skripte | actionlint und shellcheck ohne Befund | Steht aus |
+| `pnpm verify` | Grün: Lint, Typen, 56 Testdateien mit 979 Tests, davon 201 für die App, Verträge und Architekturregeln | Grün, dieselben 979 Tests |
+| Anpassungen, 8 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Grün im ersten Lauf gegen die echte API, PostgreSQL 17 und PowerSync 1.31.1 |
+| Die sechzehn Browser-Tests aus den Schritten 3 bis 8, Teil 4 | Alle grün gegen die Nachbildung der API, mit dem Durchlauf der Regeln in jedem Test | Alle grün gegen die echte API |
+| Datenbank | V1 bis V7 und alle neun SQL-Prüfungen grün gegen PostgreSQL 16 | Grün gegen PostgreSQL 17 |
+| Backend | Domäne 95 und Datenbankzugriff 33 Testfälle grün mit JUnit ohne Maven, darunter die Kontolöschung über alle Tabellen samt `adaptations` | Grün: Domäne 95, Datenbankzugriff 33 und Spring-Anwendung 239 Testfälle, wie vorher |
+| Android-Bau und Emulator | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün im zweiten Versuch: „Automatisch mit Hinweis“ im Profil und `hint` in `profiles.adaptation_mode` beim Server; im ersten Versuch rot in der Fitness-Lens, lange vor dem neuen Schritt (siehe unten) |
+| CI-Workflow und Skripte | actionlint und shellcheck ohne Befund | Im Lauf 51721666408 alle sechs Jobs grün, der Emulator-Job im zweiten Versuch |
 | iOS | Nicht gebaut | Nicht gebaut |
 
 ### Was beim Bauen auffiel
@@ -1580,6 +1580,13 @@ Pull Request #17 bringt Teil 5.
 - Bei „Automatisch mit Hinweis“ rechnen beide Geräte die Regeln und legen je einen Eintrag an. Das Log zeigt sie als einen, und jede Entscheidung gilt für beide; in der Datenbank stehen danach zwei Zeilen mit derselben Entscheidung.
 - Hat ein Gerät entschieden, bevor der doppelte Vorschlag des anderen ankam, zeigte die erste Fassung wieder den Vorschlag, weil er neuer war. Jetzt zeigt das Log die jüngste Entscheidung, sonst den neuesten Vorschlag (ADR 0033, Punkt 5).
 - Rückgängig darf einen Termin nicht ohne Tag lassen, wenn man ihm inzwischen eine Uhrzeit gegeben hat; die Datenbank verlangt zur Uhrzeit einen Tag (V1). Dann bleibt der Tag, und der Eintrag sagt, dass die eigene Änderung geblieben ist.
+
+### Die Läufe in der CI
+
+| Lauf | Commit | Ergebnis | Ursache |
+| --- | --- | --- | --- |
+| 51721666408 | e23f327 | Alle siebzehn Browser-Tests, Datenbank, Backend, TypeScript und der Android-Bau grün, der Emulator rot | In der Fitness-Lens fand Maestro „Zurück“ nach dem Wischen nach oben nicht, drei Minuten vor dem Profil. Derselbe Ablauf ist seit Teil 4 unverändert; die Markierung der Anpassungen zeigt ohne Eintrag nichts. Ein Tipp oder Wischen in den Details, der im langsamen Emulator nicht wirkt, wie in Abschnitt 28 |
+| 51721666408, zweiter Versuch | e23f327 | Grün | Nur der Emulator-Job neu gestartet |
 
 ### Bestehende Tests, die angepasst wurden
 
