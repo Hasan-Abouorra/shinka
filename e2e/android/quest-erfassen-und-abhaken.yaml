@@ -362,15 +362,20 @@ name: Quest erfassen und abhaken
     timeout: 15000
 # Wie bei der Sprach-Lens: erst warten, bis nichts mehr scrollt, dann tippen und prüfen, dass die Details zu
 # sind. In einem Lauf für Pull Request #12 fand der Ablauf danach die Zeile mit „2 von 3 Sätzen“ nicht
-# (Bestandsaufnahme, Abschnitt 28).
+# (Bestandsaufnahme, Abschnitt 28). Für Pull Request #17 und zweimal nach dem Zusammenführen von #19 blieben die
+# Details nach dem Tippen offen, während die Dauer des Trainings tickte; deshalb ein zweiter Versuch, wenn die
+# Details nach 15 Sekunden noch offen sind (Abschnitt 36).
 - waitForAnimationToEnd:
     timeout: 5000
-- tapOn:
-    id: detail-back
-- extendedWaitUntil:
-    notVisible:
-      id: detail-back
-    timeout: 15000
+- retry:
+    maxRetries: 1
+    commands:
+      - tapOn:
+          id: detail-back
+      - extendedWaitUntil:
+          notVisible:
+            id: detail-back
+          timeout: 15000
 - extendedWaitUntil:
     visible: ".*2 von 3 Sätzen.*"
     timeout: 15000
@@ -914,6 +919,57 @@ name: Quest erfassen und abhaken
       id: profile-notify-next
       text: "Nächste Erinnerung: „Erinnerung von Android“, morgen 09:00"
     timeout: 20000
+# Schritt 8, Teil 7, zweiter Pull Request (ADR 0035, Punkte 8 und 9): Der Schalter für den Timer auf dem
+# Sperrbildschirm steht im Profil. Eine Fokus-Session läuft weiter, während der Ablauf endet; run.sh findet ihren
+# Timer bei den Benachrichtigungen und den Stand des Widgets „Heute“ und prüft, dass beides nach dem Abmelden weg ist.
+- scrollUntilVisible:
+    element:
+      id: profile-notify-timer
+    direction: UP
+    timeout: 15000
+- tapOn:
+    id: tab-quests
+# Die Liste kann vom letzten Besuch gescrollt sein; erst nach oben zum Umschalter, dann nach unten zur Quest.
+- scrollUntilVisible:
+    element:
+      id: view-list
+    direction: UP
+    timeout: 15000
+- tapOn:
+    id: view-list
+- scrollUntilVisible:
+    element:
+      text: "feature/android-login mergen"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    text: "feature/android-login mergen"
+- extendedWaitUntil:
+    visible:
+      id: dev-lens
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: focus-start-25
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    id: focus-start-25
+- extendedWaitUntil:
+    visible:
+      id: focus-clock
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: detail-back
+    direction: UP
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    id: detail-back
 - openLink: shinka://sync
 - extendedWaitUntil:
     visible:

@@ -116,6 +116,13 @@ export const focusStore = {
       set({ ...state, finished: null });
     }
   },
+  /** Beim Abmelden (ADR 0012): Die Session gehört zum Konto und endet ohne Ereignis und ohne Vibration. */
+  discard(): void {
+    record = null;
+    if (state.session !== null || state.finished !== null) {
+      set({ session: null, finished: null });
+    }
+  },
   subscribe(listener: () => void): () => void {
     listeners.add(listener);
     return () => listeners.delete(listener);

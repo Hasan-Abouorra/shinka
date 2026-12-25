@@ -10,9 +10,11 @@ import { instantOf } from '../home/episode';
 export interface NotifySettings {
   readonly reminders: boolean;
   readonly weekly: boolean;
+  /** Timer auf dem Sperrbildschirm, bisher nur auf Android (Punkt 9). */
+  readonly timer: boolean;
 }
 
-export const DEFAULT_NOTIFY_SETTINGS: NotifySettings = { reminders: true, weekly: true };
+export const DEFAULT_NOTIFY_SETTINGS: NotifySettings = { reminders: true, weekly: true, timer: true };
 
 /** Ruhezeit von 22 bis 7 Uhr (Punkt 3). */
 export const QUIET_FROM = 22;
@@ -30,6 +32,7 @@ export function notifySettingsOf(raw: string | null | undefined): NotifySettings
     return {
       reminders: typeof value.reminders === 'boolean' ? value.reminders : DEFAULT_NOTIFY_SETTINGS.reminders,
       weekly: typeof value.weekly === 'boolean' ? value.weekly : DEFAULT_NOTIFY_SETTINGS.weekly,
+      timer: typeof value.timer === 'boolean' ? value.timer : DEFAULT_NOTIFY_SETTINGS.timer,
     };
   } catch {
     return DEFAULT_NOTIFY_SETTINGS;

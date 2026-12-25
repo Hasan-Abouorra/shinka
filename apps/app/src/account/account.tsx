@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 import type { AccountDeletion, ApiProblem, ChangeSet } from '@shinka/sync';
+import { focusStore } from '../focus/focus-store';
+import { restStore } from '../lenses/fitness/rest-store';
 import { syncConfig, type SyncConfig } from '../sync/config';
 import { restartToFinishWipe } from '../sync/restart';
 import { SyncClient, prepareStart, type Session } from '../sync/sync-client';
@@ -141,6 +143,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
 
   const signedOut = useCallback(
     (message: string | null, incomplete: boolean) => {
+      // Laufende Timer gehören zum Konto (ADR 0012); sonst liefen sie, auch auf dem Sperrbildschirm, ins nächste Konto.
+      focusStore.discard();
+      restStore.skip();
       // Bleibt im Browser etwas zurück, beendet ein Neuladen das Löschen (restart.web.ts).
       if (incomplete && restartToFinishWipe(message)) {
         return;

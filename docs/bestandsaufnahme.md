@@ -1,6 +1,6 @@
 # Technische Bestandsaufnahme
 
-- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24. und 25. Dezember 2026 (Abschnitte 13 bis 35). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1`, Abschnitt 30 auf `schritt-8-teil-2`, Abschnitt 31 auf `schritt-8-teil-3`, Abschnitt 32 auf `schritt-8-teil-4`, Abschnitt 33 auf `schritt-8-teil-5`, Abschnitt 34 auf `schritt-8-teil-6` und Abschnitt 35 auf `schritt-8-teil-7a`
+- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24. und 25. Dezember 2026 (Abschnitte 13 bis 36). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1`, Abschnitt 30 auf `schritt-8-teil-2`, Abschnitt 31 auf `schritt-8-teil-3`, Abschnitt 32 auf `schritt-8-teil-4`, Abschnitt 33 auf `schritt-8-teil-5`, Abschnitt 34 auf `schritt-8-teil-6`, Abschnitt 35 auf `schritt-8-teil-7a` und Abschnitt 36 auf `schritt-8-teil-7b`
 - Grundlage: der Code in diesem Repository und die tatsächlich ausgeführten Prüfungen, nicht die Beschreibungen im Konzept
 
 ## 1. Was es gibt
@@ -1739,3 +1739,64 @@ Lokal, einmalig:
 - Erinnerungen kommen nur auf Geräten mit installierter App; jedes Gerät plant für sich.
 - Wird eine Quest auf einem anderen Gerät erledigt, kommt ihre Erinnerung trotzdem, solange die App auf diesem Gerät nicht lief; beim nächsten Start plant sie neu.
 - iOS wird weiterhin nicht gebaut; der Code für iOS ist derselbe wie für Android, aber ungeprüft.
+
+## 36. Roadmap-Schritt 8, Teil 7: Widget „Heute“ und Timer auf dem Sperrbildschirm
+
+Begonnen am 25. Dezember 2026 nach ADR 0035, Punkte 8 und 9 (E32); dieser Abschnitt beschreibt den zweiten Pull Request von Teil 7. Die wichtigsten Punkte:
+
+- Das Widget „Heute“ gibt es für Android, gebaut mit `expo-widgets`: Datum, Fortschritt des Tages mit Balken und die Hauptquest, berechnet wie auf Home. Die App schreibt den Stand, wenn sich Quests, das Abhaken von heute oder der Tag ändern; Antippen öffnet die App.
+- Der Timer auf dem Sperrbildschirm zeigt eine laufende Pause zwischen Sätzen und eine Fokus-Session als dauerhafte Benachrichtigung mit Restzeit und Ende als Uhrzeit, ohne Titel von Quests oder Übungen. Die Pause zählt in Schritten von 5 Sekunden, die Fokus-Session in Minuten. Antippen öffnet die Quest. Der Schalter dafür steht im Profil und ist an.
+- Beim Abmelden zeigt das Widget wieder den Stand ohne Konto, und der Timer verschwindet (ADR 0012); bis ein Konto wieder angemeldet ist, schreibt die App nichts. Laufende Pausen und Fokus-Sessions enden beim Abmelden jetzt ohne Ereignis; vorher liefen sie im Speicher weiter und wären mit dem Timer im nächsten Konto wieder aufgetaucht.
+- Vom Plugin von `expo-widgets` nutzt die App nur den Teil für Android. Das ganze Plugin legte auch für iOS ein Widget-Ziel samt App Group an; iOS-Widgets und Live Activities warten auf ein Konto bei Apple.
+
+Pull Request #20 bringt den zweiten Teil.
+
+### Umgesetzt
+
+| Bereich | Inhalt |
+| --- | --- |
+| App | `src/widget/today.ts` berechnet den Stand aus Quests und dem Abhaken von heute; `today-widget.tsx` ist das Layout mit der Anweisung `widget`; `surface.android.ts` schreibt mit `updateSnapshot`, auf iOS und im Browser `surface.ts` ohne Wirkung; `updater.tsx` schreibt erst, wenn beide Abfragen geantwortet haben, und nur Änderungen. `src/lock/timer.ts` rechnet Text, Anteil, Ende und den nächsten Wechsel; `timer-layout.tsx` ist das Layout der Benachrichtigung; `notification.android.ts` zeigt sie mit `expo-widgets` im leisen Kanal „Timer auf dem Sperrbildschirm“; `updater.tsx` reiht die Durchläufe und fragt beim ersten Timer nach der Erlaubnis. Im Profil der Schalter „Timer auf dem Sperrbildschirm“, nur auf Android. Beim Abmelden beendet `account.tsx` laufende Pause und Fokus-Session (`focusStore.discard`, `restStore.skip`) |
+| Synchronisierung | `NativeStorage.clearWidgets` beim Löschen nach dem Abmelden; `cancelNotifications` entfernt auch die Timer |
+| Android | `app.config.ts` wendet nur den Android-Teil des Plugins an: Empfänger `HeuteProvider`, `heute_info.xml`, 3 × 2 Zellen, `initialLayout`, damit das Widget schon vor dem ersten Start etwas zeigt; neue Abhängigkeiten `expo-widgets` und `@expo/ui` |
+| Tests | Vitest für Stand, Schreiben und Timer (`widget.test.ts`, 9 Tests); `e2e/android/widget-layouts.mjs` zeichnet beide Layouts in der Laufzeit von `expo-widgets`, in der CI im Android-Bau vor dem Bau; im Android-Ablauf der Schalter und am Ende eine Fokus-Session, die weiterläuft; in `run.sh` Empfänger, Stand mit Hauptquest und Timer vor dem Abmelden, danach Stand ohne Konto und kein Timer |
+
+### Tests und wo sie gelaufen sind
+
+| Prüfung | Lokal | GitHub-CI |
+| --- | --- | --- |
+| `pnpm verify` | Grün: Lint, Typen, 59 Testdateien mit 1012 Tests, davon 234 für die App und 56 für `@shinka/sync`, Verträge und Architekturregeln | Steht aus |
+| Layouts von Widget und Timer, 5 Schritte | Grün | Steht aus |
+| Die neunzehn Browser-Tests aus den Schritten 3 bis 8, Teil 7 | Grün nach einem Neustart des eigenen Stacks: im Lauf 18 von 19, `home` las die nächsten Termine einmal, bevor der vierte Eintrag stand, und war danach allein zweimal grün. Davor scheiterten Läufe an der eigenen PowerSync, die nach vielen Läufen Sync-Ströme verzögerte und dann mit 429 ablehnte; der Test der Herausforderungen scheiterte dabei an Wartezeiten und war mit demselben Bau danach viermal in Folge grün | Steht aus |
+| Android-Bau und Emulator mit Widget und Timer | Nicht ausgeführt: Hier gibt es kein Android SDK. Lokal geprüft: `expo prebuild` erzeugt Empfänger, Widget-Info und den Eintrag im Manifest; die Skripte von `expo-widgets` bauen die Laufzeit und das Verzeichnis der Layouts samt dem Widget „Heute“ | Steht aus |
+| CI-Workflow und Skripte | actionlint und shellcheck ohne Befund | Steht aus |
+| iOS | Nicht gebaut | Nicht gebaut |
+
+### Bestehende Tests, die angepasst wurden
+
+Keine Prüfung wurde entfernt oder abgeschwächt.
+
+- `apps/app/test/notify.test.ts` erwartet den neuen Schalter `timer` und prüft zusätzlich, dass Schalter aus dem ersten Pull Request weiter gelten und den Timer an lassen; zwei Aufrufe bauen ihre Schalter aus den Standardwerten statt aus festen Objekten.
+- `packages/sync/test/native-local-data.test.ts` erwartet beim Abmelden nach den Benachrichtigungen das Zurücksetzen der Widgets.
+- `e2e/android/quest-erfassen-und-abhaken.yaml` prüft am Ende den Schalter und startet eine Fokus-Session, die weiterläuft; `run.sh` prüft Widget und Timer vor und nach dem Abmelden.
+- Derselbe Ablauf tippt in der Fitness-Lens ein zweites Mal auf „Zurück“, wenn die Details nach 15 Sekunden noch offen sind. Dort blieben sie in drei Läufen offen, während die Dauer des Trainings tickte: für Pull Request #17 und zweimal nach dem Zusammenführen von #19, jeweils im nächsten Versuch grün. Was danach geprüft wird, bleibt gleich: Die Details sind zu, und die Liste zeigt „2 von 3 Sätzen“.
+- `.github/workflows/ci.yml` prüft im Android-Bau vor dem Bau die Layouts.
+
+### Aussagekraft
+
+Lokal, einmalig:
+
+- Vitest erkennt alle 22 eingebauten Fehler: Hauptquest, Fortschritt, Balken, Datum und Farben der Welt falsch, „Für heute ist alles erledigt.“ fehlt, Schreiben ohne Änderung, Schreiben nach dem Abmelden, kein Schreiben nach der Wiederaufnahme; Pause abgerundet, mit Übung, ohne Ende, zu späte Aktualisierung; Fokus mit Titel, pausiert mit Ende, abgerundet; Schalter ohne Wirkung, ungültige Zone ohne Ersatz, späterer statt früherer Wechsel; Timer standardmäßig aus, alte Schalter ohne Timer; Widget bleibt beim Abmelden.
+- Die Prüfung der Layouts erkennt alle 10 eingebauten Fehler: ein Baustein, den Android nicht zeichnet, ein Modifier, den es übergeht, die fehlende Anweisung `widget`, Antippen ohne Ziel, die Hauptquest in einer Zeile, ein Balken ohne Farbe, „Hauptquest“ ohne Konto, ein Timer ohne `collapsed`, eine Schriftfarbe für hell und dunkel, ein Balken ohne Restzeit.
+
+### Offene Punkte
+
+- **Wie das Widget auf einem Homescreen aussieht**, prüft kein automatischer Test: Android hat keinen Befehl, der ein Widget auf den Homescreen des Emulators legt. Geprüft sind der Empfänger, der abgelegte Stand und das Layout in der Laufzeit von `expo-widgets`.
+- **iOS-Widgets und Live Activities** warten auf das Konto bei Apple; dann kommt der iOS-Teil des Plugins dazu.
+- **Ob ein Tippen auf „Zurück“ in der Fitness-Lens auch auf echten Geräten verloren geht**, ist offen; bisher fiel es nur im Emulator auf.
+- **XP in Meldungen bei „Dezent“** bleibt für Hasan offen (ADR 0030, Punkt 8).
+
+### Bewusste Grenzen
+
+- Das Widget ändert sich nur, wenn die App läuft. Startet sie an einem Tag nicht, zeigt es den Stand des letzten Tages samt dessen Datum; Android kennt keine Zeitleiste wie iOS.
+- Die Restzeit springt in Schritten und kann hinterherhinken, wenn das Gerät schläft. Das Ende als Uhrzeit stimmt immer, und zu diesem Zeitpunkt entfernt das System den Timer selbst.
+- Blendet das Gerät Inhalte auf dem Sperrbildschirm aus, verbirgt Android auch den Text des Timers; Titel enthält er ohnehin nicht.

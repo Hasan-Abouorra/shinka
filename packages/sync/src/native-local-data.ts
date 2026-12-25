@@ -17,6 +17,8 @@ export interface NativeStorage {
   deleteProviderSession(): Promise<void>;
   /** Geplante und angezeigte Benachrichtigungen entfernen; sie enthalten Titel von Quests (ADR 0035, Punkt 7). */
   cancelNotifications(): Promise<void>;
+  /** Widgets auf den Stand ohne Konto setzen; das Widget „Heute“ zeigt die Hauptquest (ADR 0035, Punkt 8). */
+  clearWidgets(): Promise<void>;
 }
 
 export interface NativeLocalDataOptions {
@@ -56,6 +58,7 @@ export function createNativeLocalData(options: NativeLocalDataOptions): LocalDat
     'app-cache': async () => {
       await options.native.clearCache();
       await options.native.cancelNotifications();
+      await options.native.clearWidgets();
       await options.store.remove(STORAGE_KEYS.world);
       await options.store.remove(STORAGE_KEYS.notifications);
     },

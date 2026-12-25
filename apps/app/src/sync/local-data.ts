@@ -1,7 +1,9 @@
 import { createNativeLocalData, type LocalDataAdapters, type OpenDatabase } from '@shinka/sync';
 import { deleteProviderSession } from '../auth/provider-storage';
+import { cancelLockTimers } from '../lock/notification';
 import { cancelAll } from '../notify/notifier';
 import { forgetNotifySettings } from '../notify/settings';
+import { clearToday } from '../widget/surface';
 import { deleteDatabaseKey } from './database-key';
 import { clearCache, deleteDatabaseFiles, deleteTempFiles } from './files';
 import { rescueStore } from './rescue';
@@ -21,8 +23,10 @@ export function localDataAdapters(database: () => OpenDatabase | null): LocalDat
       deleteProviderSession,
       cancelNotifications: async () => {
         await cancelAll();
+        await cancelLockTimers();
         forgetNotifySettings();
       },
+      clearWidgets: async () => clearToday(),
     },
   });
 }

@@ -4,6 +4,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAccount } from '../../src/account/account';
 import { AdaptationRunner } from '../../src/adapt/runner';
+import { lockTimersAvailable } from '../../src/lock/notification';
+import { LockTimerUpdater } from '../../src/lock/updater';
 import { NotificationScheduler } from '../../src/notify/scheduler';
 import { EventDataProvider } from '../../src/home/event-data';
 import { SideNav } from '../../src/nav/side-nav';
@@ -15,12 +17,15 @@ import { Icon } from '../../src/ui/icons';
 import { hasKeyboardShortcuts, useLayout, type Layout } from '../../src/ui/layout';
 import { useShortcuts } from '../../src/ui/shortcuts';
 import { colors, fonts, scale } from '../../src/ui/theme';
+import { widgetAvailable } from '../../src/widget/surface';
+import { TodayWidgetUpdater } from '../../src/widget/updater';
 
 /**
  * Hauptnavigation (Konzept: „UX auf Mobile, Tablet und Desktop“): auf dem Smartphone die Tab-Leiste
  * unten, auf dem Tablet eine schmale Leiste und auf dem Desktop eine Seitenleiste links (ADR 0021).
  * Seit Schritt 8 gibt es Progress (ADR 0029), das Profil (ADR 0030) und Explore (ADR 0032) zwischen beiden;
- * die Regeln der Anpassungen (ADR 0033) laufen hier, solange ein Konto angemeldet ist.
+ * die Regeln der Anpassungen (ADR 0033), die Benachrichtigungen, das Widget „Heute“ und der Timer auf dem
+ * Sperrbildschirm (ADR 0035) laufen hier, solange ein Konto angemeldet ist.
  * Im Browser öffnet Strg+K bzw. ⌘K überall die Befehlspalette.
  */
 export default function TabsLayout() {
@@ -50,6 +55,8 @@ export default function TabsLayout() {
         <EventDataProvider client={account.client}>
           <AdaptationRunner client={account.client} />
           <NotificationScheduler client={account.client} />
+          {widgetAvailable && <TodayWidgetUpdater client={account.client} />}
+          {lockTimersAvailable && <LockTimerUpdater client={account.client} />}
           <Workspace client={account.client} layout={layout} bottomInset={insets.bottom} />
         </EventDataProvider>
       </QuestDataProvider>
