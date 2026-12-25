@@ -1,6 +1,6 @@
 # Technische Bestandsaufnahme
 
-- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24. und 25. Dezember 2026 (Abschnitte 13 bis 41). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1`, Abschnitt 30 auf `schritt-8-teil-2`, Abschnitt 31 auf `schritt-8-teil-3`, Abschnitt 32 auf `schritt-8-teil-4`, Abschnitt 33 auf `schritt-8-teil-5`, Abschnitt 34 auf `schritt-8-teil-6`, Abschnitt 35 auf `schritt-8-teil-7a`, Abschnitt 36 auf `schritt-8-teil-7b`, Abschnitt 37 auf `schritt-9-xp-meldungen`, Abschnitt 38 auf `schritt-9-kampagnen`, Abschnitt 39 auf `schritt-9-ziele`, Abschnitt 40 auf `schritt-9-arcs` und Abschnitt 41 auf `schritt-9-belohnungen`
+- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24. und 25. Dezember 2026 (Abschnitte 13 bis 42). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1`, Abschnitt 30 auf `schritt-8-teil-2`, Abschnitt 31 auf `schritt-8-teil-3`, Abschnitt 32 auf `schritt-8-teil-4`, Abschnitt 33 auf `schritt-8-teil-5`, Abschnitt 34 auf `schritt-8-teil-6`, Abschnitt 35 auf `schritt-8-teil-7a`, Abschnitt 36 auf `schritt-8-teil-7b`, Abschnitt 37 auf `schritt-9-xp-meldungen`, Abschnitt 38 auf `schritt-9-kampagnen`, Abschnitt 39 auf `schritt-9-ziele`, Abschnitt 40 auf `schritt-9-arcs`, Abschnitt 41 auf `schritt-9-belohnungen` und Abschnitt 42 auf `schritt-10-kaltstart`
 - Grundlage: der Code in diesem Repository und die tatsächlich ausgeführten Prüfungen, nicht die Beschreibungen im Konzept
 
 ## 1. Was es gibt
@@ -2081,3 +2081,55 @@ Lokal, einmalig:
 - Freischaltungen werden nicht gespeichert: Wer eine Kampagne wieder öffnet oder löscht, verliert ihre Belohnungen, bis sie wieder abgeschlossen ist.
 - Die Titel sind wie „Der Beständige“ grammatisch männlich.
 - Das Lichtmotiv liegt nur auf Home; andere Screens und die Welten selbst bleiben unverändert.
+
+## 42. Roadmap-Schritt 10: Kaltstart mit Onboarding
+
+Begonnen am 25. Dezember 2026 nach ADR 0041 (E38), entschieden nach Hasans Anweisung, ohne Rückfrage jeweils die empfohlene Möglichkeit zu nehmen. Die Roadmap endete mit Schritt 9; vom Konzept fehlte, was ohne Hasans Konten geht, nur noch der Kaltstart:
+
+- Ein neues Konto sieht oben auf Home die Karte „Willkommen“ mit „In einer Minute einrichten“ und „Später“. Neu ist ein Konto, solange sein Profil keine Antwort zum Kaltstart hat und es keine Quest gibt; das prüft die App erst nach dem ersten Abgleich.
+- Das Einrichten fragt in vier Schritten nach Interessen, Wochenrhythmus, Intensität und Welt und schlägt dann je Interesse Starter-Quests vor, jede abwählbar: Push-Pull-Legs, eine Sprache mit 20 neuen Karten am Tag, eine Leseliste, ein eigenes Projekt und Meditation. Sie entstehen aus festen Sätzen über die Typerkennung; eine neue Sprache führt wie in der Schnellerfassung zu ihrem Formular.
+- „Fertig“ speichert die Antworten wie das Profil und vermerkt `done`, „Später“ und „Überspringen“ vermerken `later` (V11). Eine andere Welt gilt im Browser sofort.
+
+Pull Request #26 bringt diesen Schritt. Vorher liefen auf main nach dem Zusammenführen von Pull Request #25 alle sechs CI-Jobs im ersten Versuch grün, auch der Emulator-Job mit dem geteilten Android-Ablauf aus Abschnitt 41.
+
+### Umgesetzt
+
+| Bereich | Inhalt |
+| --- | --- |
+| Datenbank | V11: `profiles.onboarding` mit `done` und `later`, mit Prüfung; NULL heißt noch keine Antwort |
+| Sync und Server | Die Spalte in der Tabelle `profiles` des Clients; Server, Sync Streams und Export bleiben unverändert |
+| App | `src/onboarding/onboarding.ts` mit der Erkennung eines neuen Kontos, den Vorschlägen und ihrem Weg durch die Typerkennung; `welcome-card.tsx` auf Home; `onboarding-screen.tsx` und die Route `/onboarding`; die Auswahl von Welt, Intensität und Wochenziel aus dem Profil, mit eigenen Kennungen (`idPrefix`); `applyWorld` lädt im Browser auf Wunsch eine bestimmte Seite |
+| CI | Die Zeitgrenze des Browser-Jobs steigt von 25 auf 30 Minuten; für Pull Request #25 brauchte er mit 23 Tests schon 18 Minuten |
+| Tests | Vitest in `test/onboarding.test.ts`; SQL-Prüfung `v11_onboarding.sql`; Browser-Test `e2e/onboarding.mjs`; im Android-Ablauf keine Karte für ein Konto mit Quests |
+
+### Tests und wo sie gelaufen sind
+
+| Prüfung | Lokal | GitHub-CI |
+| --- | --- | --- |
+| `pnpm verify` | Grün: Lint, Typen, 64 Testdateien mit 1083 Tests, davon 305 für die App, Verträge und Architekturregeln; dazu die bekannte Warnung zu OpenAPI | Ausstehend |
+| SQL-Prüfungen V1 bis V11 | Grün, alle dreizehn gegen PostgreSQL 16 | Ausstehend |
+| Java: Domäne und Datenbankzugriff | Grün, 103 und 34 Tests, der Datenbankzugriff mit V11 | Ausstehend, dazu die Spring-Anwendung |
+| Browser-Test des Kaltstarts | Grün, 5 Schritte und die Prüfung der Konsolen, gegen die Nachbildung der API | Ausstehend |
+| Die übrigen dreiundzwanzig Browser-Tests | Grün: alle 24 Browser-Tests in einem Durchgang nach einem Neustart des Aufbaus | Ausstehend |
+| Android-Ablauf ohne Karte | Nicht ausgeführt: Hier gibt es kein Android SDK | Ausstehend |
+| iOS | Nicht gebaut | Nicht gebaut |
+
+### Bestehende Tests, die angepasst wurden
+
+Keine Prüfung wurde entfernt oder abgeschwächt.
+
+- Die Vorlagen für `Profile` in `test/profile.test.ts` und `test/home-layout.test.ts` bekommen `onboarding`.
+
+### Aussagekraft
+
+Lokal, einmalig:
+
+- Vitest erkennt alle 7 eingebauten Fehler: Karte vor dem ersten Abgleich, Karte trotz Quests, ein Vorschlag für Sprachen ohne Namen, die Sprache als gewöhnliche Quest, eine vorhandene Sprache führt trotzdem zum Formular, falscher Tag für „Pull“, ein Name ohne Putzen.
+- Die SQL-Prüfung erkennt beide eingebauten Fehler in V11: ohne Prüfung, mit „skipped“.
+- Der Browser-Test erkennt alle 5 eingebauten Fehler: Karte trotz Antwort, Karte trotz Quests, Intensität nicht gespeichert, Abwahl eines Vorschlags ohne Wirkung, die Welt gilt im Browser erst beim nächsten Start.
+
+### Bewusste Grenzen
+
+- Die Interessen werden nicht gespeichert; sie wählen nur die Vorschläge. Explore und die Herausforderungen kennen sie deshalb nicht.
+- Wer „Später“ gewählt hat, findet das Einrichten nicht wieder; alles darin geht auch im Profil und mit der Schnellerfassung.
+- Auf iOS und Android gilt eine im Kaltstart gewählte Welt wie im Profil erst ab dem nächsten Start der App.

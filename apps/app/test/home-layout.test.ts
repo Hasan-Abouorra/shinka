@@ -132,6 +132,7 @@ describe('Raster speichern', () => {
     xpToasts: false,
     titleKey: null,
     lightKey: null,
+    onboarding: null,
   });
 
   it('schreibt in die eigene Spalte, legt ein fehlendes Profil an und setzt mit null zurück', async () => {

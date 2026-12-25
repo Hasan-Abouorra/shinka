@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { xpByStat } from '@shinka/core';
 import { useAccount } from '../../src/account/account';
-import { saveHomeLayout, useProfile } from '../../src/account/profile';
+import { saveHomeLayout, saveProfile, useProfile } from '../../src/account/profile';
 import { RescuePanel } from '../../src/account/rescue-panel';
 import { CAMPAIGNS, type CampaignRow } from '../../src/campaigns/data';
 import { chosenLight, unlockedStats } from '../../src/campaigns/rewards';
@@ -29,6 +29,8 @@ import {
   type WidgetKey,
 } from '../../src/home/layout';
 import { LightMotif } from '../../src/home/light-motif';
+import { showsWelcome } from '../../src/onboarding/onboarding';
+import { WelcomeCard } from '../../src/onboarding/welcome-card';
 import { setRestDay } from '../../src/home/rest-day';
 import { activeDaysOf, restDaysFrom, rhythmView, upcomingQuests, weekActiveDays, weekBalance } from '../../src/home/week';
 import {
@@ -50,7 +52,7 @@ import { COMPLETION_EVENTS_TODAY, todayProgress, type CompletionEventRow } from 
 import type { QuestRow } from '../../src/quests/rows';
 import { useToday } from '../../src/quests/today';
 import { useWorkspace } from '../../src/quests/workspace';
-import { useRows } from '../../src/sync/hooks';
+import { useRows, useRowsState, useSyncState } from '../../src/sync/hooks';
 import type { SyncClient } from '../../src/sync/sync-client';
 import { Icon } from '../../src/ui/icons';
 import { hasKeyboardShortcuts, useLayout } from '../../src/ui/layout';
@@ -122,6 +124,19 @@ function Home({ client }: { client: SyncClient }) {
   // Lichtmotiv (ADR 0040, Punkt 4): das gewählte, solange eine abgeschlossene Kampagne seines Bereichs es freischaltet.
   const campaigns = useRows<CampaignRow>(client.database, CAMPAIGNS);
   const light = useMemo(() => chosenLight(profile.lightKey, unlockedStats(campaigns)), [profile.lightKey, campaigns]);
+  // Kaltstart (ADR 0041, Punkt 2): die Karte „Willkommen“ nur für ein neues Konto, erst nach dem ersten Abgleich.
+  const syncState = useSyncState(client.database);
+  const questCount = useRowsState<{ n: number }>(client.database, 'SELECT COUNT(*) AS n FROM quests');
+  const welcome = questCount.loaded && showsWelcome({ answer: profile.onboarding, quests: Number(questCount.rows[0]?.n ?? 0), hasSynced: syncState.hasSynced });
+  const [welcomeBusy, setWelcomeBusy] = useState(false);
+  const later = useCallback(async () => {
+    setWelcomeBusy(true);
+    try {
+      await saveProfile(client, profile, { onboarding: 'later' });
+    } finally {
+      setWelcomeBusy(false);
+    }
+  }, [client, profile]);
   const rhythm = useMemo(
     () => rhythmView({ today, activeDays: activeDaysOf(events), restDays, target: profile.weeklyTarget }),
     [today, events, restDays, profile.weeklyTarget],
@@ -312,6 +327,7 @@ function Home({ client }: { client: SyncClient }) {
     <View style={styles.screen}>
       <ScrollView style={styles.screen} contentContainerStyle={[styles.page, { maxWidth: HOME_MAX_WIDTH[columns] }]} onLayout={onLayout} testID="home">
         <LightMotif stat={light} />
+        {welcome && <WelcomeCard busy={welcomeBusy} onStart={() => router.push('/onboarding')} onLater={() => void later()} />}
         <View style={styles.headerRow}>
           <View style={styles.headerText}>
             <EpisodeHeader episode={episodeNumber(firstDay, today)} date={dateLabel(today)} title={showsXp ? title : null} greeting={greeting} />

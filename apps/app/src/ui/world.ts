@@ -11,8 +11,12 @@ export function rememberWorld(world: World): void {
   deviceStorage.set(STORAGE_KEYS.world, world);
 }
 
-/** Gibt zurück, ob die App neu lädt; auf iOS und Android nicht. */
-export function applyWorld(world: World): boolean {
+/**
+ * Gibt zurück, ob die App neu lädt; auf iOS und Android nicht. `path` nennt im Browser die Seite, mit der sie neu lädt
+ * (ADR 0041); hier zählt er nicht.
+ */
+export function applyWorld(world: World, path?: string): boolean {
+  void path;
   rememberWorld(world);
   return false;
 }

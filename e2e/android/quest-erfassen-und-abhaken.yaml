@@ -5,7 +5,7 @@
 # Schritt 5 (ADR 0022): die Fitness-Lens mit Stepper, Satz abschließen, Pausentimer und Trainingsmodus; ADR 0023: die
 # Dev-Lens. Schritt 9, Teil 3 (ADR 0038): eine Kampagne mit Ziel, deren Abschnitt in der Fitness-Lens die Bestleistung
 # zeigt; Teil 4 (ADR 0039): der Abschnitt „Arc der Woche“ in Explore bei „Voll“; Teil 5 (ADR 0040): die Embleme in
-# Progress. Der Ablauf endet in der Quest-Liste; sprache-wissen-kampagnen.yaml macht dort weiter. Zwei Abläufe statt
+# Progress; Schritt 10 (ADR 0041): keine Karte „Willkommen“ für ein Konto mit Quests. Der Ablauf endet in der Quest-Liste; sprache-wissen-kampagnen.yaml macht dort weiter. Zwei Abläufe statt
 # einem, weil Maestro seinen Treiber im Emulator nach gut zehn Minuten verlor (Bestandsaufnahme, Abschnitt 41).
 # Eingaben bleiben ohne Umlaute, weil Maestro sie unter Android nicht sicher tippt.
 appId: app.shinka
@@ -56,6 +56,9 @@ name: Quest erfassen und abhaken
       id: home-episode
       text: "第1話"
     timeout: 15000
+# Schritt 10 (ADR 0041): Das Konto hat schon Quests, also keine Karte „Willkommen“.
+- assertNotVisible:
+    id: home-welcome
 - scrollUntilVisible:
     element:
       id: home-xp-FIT

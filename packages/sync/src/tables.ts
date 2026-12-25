@@ -28,6 +28,8 @@ export const SYNCED_TABLES = {
     // V10 (ADR 0040): gewählter Titel und gewähltes Lichtmotiv.
     title_key: 'text',
     light_key: 'text',
+    // V11 (ADR 0041): Antwort auf den Kaltstart.
+    onboarding: 'text',
     field_versions: 'json',
     created_at: 'text',
     updated_at: 'text',

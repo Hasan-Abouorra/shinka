@@ -7,9 +7,16 @@ export function rememberWorld(world: World): void {
   deviceStorage.set(STORAGE_KEYS.world, world);
 }
 
-/** Im Browser gilt eine neue Welt sofort: Die Seite lädt neu, und die Farben stehen beim Laden fest. */
-export function applyWorld(world: World): boolean {
+/**
+ * Im Browser gilt eine neue Welt sofort: Die Seite lädt neu, und die Farben stehen beim Laden fest. Mit `path` lädt sie
+ * diese Seite statt der aktuellen, etwa nach dem Kaltstart Home oder das Formular einer Sprache (ADR 0041).
+ */
+export function applyWorld(world: World, path?: string): boolean {
   rememberWorld(world);
-  globalThis.location.reload();
+  if (path === undefined) {
+    globalThis.location.reload();
+  } else {
+    globalThis.location.assign(path);
+  }
   return true;
 }

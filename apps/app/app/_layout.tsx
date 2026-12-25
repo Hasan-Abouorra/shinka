@@ -33,6 +33,7 @@ export default function RootLayout() {
             <Stack.Screen name="campaigns/new" options={{ presentation: 'modal' }} />
             <Stack.Screen name="campaigns/[id]" />
             <Stack.Screen name="missions/[id]" />
+            <Stack.Screen name="onboarding" />
             <Stack.Screen name="sign-in" />
             <Stack.Screen name="sync" />
           </Stack>

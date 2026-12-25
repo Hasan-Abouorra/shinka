@@ -114,6 +114,7 @@ describe('Einstellungen im Profil', () => {
       xpToasts: false,
       titleKey: null,
       lightKey: null,
+      onboarding: null,
     });
     await saveProfile(client, profile(true), { intensity: 'off' });
     await saveProfile(client, profile(false), { world: 'asa', weekly_target: 3 });
