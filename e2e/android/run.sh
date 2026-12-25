@@ -170,6 +170,19 @@ if [ "$campaign" != "1" ]; then
   exit 1
 fi
 report "Kampagnen auf Android: „Halbmarathon laufen“ mit der Mission „Grundlagenausdauer“ und der Quest daraus liegen in PostgreSQL"
+# Ziele der Kampagnen (ADR 0038): „Rudern 60 kg“ mit dem Ziel 60 kg Rudern ab 40 kg; die Fitness-Lens zeigte den
+# Abschnitt dieser Kampagne mit der Bestleistung aus den Sätzen.
+goal=""
+for _ in $(seq 1 30); do
+  goal=$(docker exec postgres psql -U shinka -d shinka -tAc "SELECT count(*) FROM campaigns WHERE title = 'Rudern 60 kg' AND stat = 'FIT' AND status = 'active' AND goal = '{\"v\": 1, \"kind\": \"weight\", \"exercise\": \"Rudern\", \"start\": 40, \"target\": 60}'::jsonb")
+  [ "$goal" = "1" ] && break
+  sleep 2
+done
+if [ "$goal" != "1" ]; then
+  echo "::error::Die Kampagne „Rudern 60 kg“ mit ihrem Ziel fehlt beim Server (gefunden: $goal)"
+  exit 1
+fi
+report "Kampagnenziel auf Android: „Rudern 60 kg“ mit dem Ziel 60 kg Rudern ab 40 kg liegt in PostgreSQL; die Fitness-Lens zeigte dazu „Bestleistung 42,5 kg“"
 # Home (ADR 0027): der Rasttag von heute als Ereignis ohne fachlichen Schlüssel, für den Tag des Ereignisses.
 # ADR 0028: dazu die Quest, die auf Home abgehakt wurde, erledigt und mit ihrem Ereignis.
 home=""

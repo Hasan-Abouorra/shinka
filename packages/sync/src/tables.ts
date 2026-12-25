@@ -41,6 +41,9 @@ export const SYNCED_TABLES = {
     user_id: 'text',
     title: 'text',
     stat: 'text',
+    // V9 (ADR 0038): messbares Ziel als ein Feld, Abschluss als Status.
+    goal: 'json',
+    status: 'text',
     field_versions: 'json',
     created_at: 'text',
     updated_at: 'text',

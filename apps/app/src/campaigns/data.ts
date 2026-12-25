@@ -3,11 +3,15 @@ import type { LensId } from '@shinka/lenses';
 import { dayLabel } from '../quests/labels';
 import { QUEST_COLUMNS } from '../quests/rows';
 
-/** Eine Kampagne, wie die Screens sie lesen (ADR 0037). */
+/** Eine Kampagne, wie die Screens sie lesen (ADR 0037); Ziel und Status seit V9 (ADR 0038). */
 export interface CampaignRow {
   readonly id: string;
   readonly title: string;
   readonly stat: string | null;
+  /** JSON-Text des Ziels oder `null`; `goalOf` liest es. */
+  readonly goal?: string | null;
+  /** `active` oder `done`; fehlt bei Zeilen von vor V9 und heißt dann aktiv. */
+  readonly status?: string | null;
   readonly created_at: string | null;
 }
 
@@ -29,7 +33,18 @@ export interface MissionCount {
   readonly done: number;
 }
 
-export const CAMPAIGNS = 'SELECT id, title, stat, created_at FROM campaigns';
+export const CAMPAIGNS = 'SELECT id, title, stat, goal, status, created_at FROM campaigns';
+
+/** Ob eine Kampagne abgeschlossen ist (ADR 0038, Punkt 5). */
+export function isDone(campaign: Pick<CampaignRow, 'status'>): boolean {
+  return campaign.status === 'done';
+}
+
+/** Einträge je Sprache mit einer Karte, die nicht mehr neu ist, also mindestens einmal bewertet (ADR 0038, Punkt 1). */
+export const LEARNED_WORDS = `SELECT e.language_id AS language_id, COUNT(DISTINCT e.id) AS learned
+FROM vocab_entries e JOIN cards c ON c.entry_id = e.id
+WHERE EXISTS (SELECT 1 FROM review_logs r WHERE r.card_id = c.id)
+GROUP BY e.language_id`;
 export const MISSIONS = 'SELECT id, campaign_id, title, status, due_on, created_at FROM missions';
 
 /**
@@ -79,9 +94,12 @@ function byCreation<T extends { readonly id: string; readonly created_at: string
   return a === b ? left.id.localeCompare(right.id) : a.localeCompare(b);
 }
 
-/** Kampagnen in der Reihenfolge des Anlegens, auf allen Geräten gleich (Punkt 2). */
+/**
+ * Kampagnen in der Reihenfolge des Anlegens, auf allen Geräten gleich (Punkt 2); abgeschlossene stehen hinter den
+ * aktiven (ADR 0038, Punkt 5).
+ */
 export function orderCampaigns(campaigns: readonly CampaignRow[]): CampaignRow[] {
-  return [...campaigns].sort(byCreation);
+  return [...campaigns].sort((left, right) => Number(isDone(left)) - Number(isDone(right)) || byCreation(left, right));
 }
 
 /**
