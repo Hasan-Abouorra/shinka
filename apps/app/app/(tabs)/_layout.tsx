@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAccount } from '../../src/account/account';
 import { AdaptationRunner } from '../../src/adapt/runner';
+import { NotificationScheduler } from '../../src/notify/scheduler';
 import { EventDataProvider } from '../../src/home/event-data';
 import { SideNav } from '../../src/nav/side-nav';
 import { CommandPalette } from '../../src/quests/command-palette';
@@ -48,6 +49,7 @@ export default function TabsLayout() {
       <QuestDataProvider client={account.client}>
         <EventDataProvider client={account.client}>
           <AdaptationRunner client={account.client} />
+          <NotificationScheduler client={account.client} />
           <Workspace client={account.client} layout={layout} bottomInset={insets.bottom} />
         </EventDataProvider>
       </QuestDataProvider>

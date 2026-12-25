@@ -15,6 +15,8 @@ export interface NativeStorage {
   deleteRescueBundle(): Promise<void>;
   /** Sitzung beim Anmeldedienst entfernen; sie liegt verschlüsselt in einer Datei, weil sie groß werden kann. */
   deleteProviderSession(): Promise<void>;
+  /** Geplante und angezeigte Benachrichtigungen entfernen; sie enthalten Titel von Quests (ADR 0035, Punkt 7). */
+  cancelNotifications(): Promise<void>;
 }
 
 export interface NativeLocalDataOptions {
@@ -53,7 +55,9 @@ export function createNativeLocalData(options: NativeLocalDataOptions): LocalDat
     },
     'app-cache': async () => {
       await options.native.clearCache();
+      await options.native.cancelNotifications();
       await options.store.remove(STORAGE_KEYS.world);
+      await options.store.remove(STORAGE_KEYS.notifications);
     },
     'temp-files': () => options.native.deleteTempFiles(),
     'rescue-bundle': () => options.native.deleteRescueBundle(),

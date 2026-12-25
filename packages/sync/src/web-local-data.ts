@@ -62,6 +62,7 @@ export function createWebLocalData(options: WebLocalDataOptions): LocalDataAdapt
     },
     'app-cache': async () => {
       await options.store.remove(STORAGE_KEYS.world);
+      await options.store.remove(STORAGE_KEYS.notifications);
       const caches = options.browser.caches;
       if (caches !== undefined) {
         for (const name of await caches.keys()) {

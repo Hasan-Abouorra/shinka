@@ -203,6 +203,14 @@ if [ "$before" = "0" ]; then
   exit 1
 fi
 
+# Benachrichtigungen (ADR 0035, Punkt 7): expo-notifications hält geplante Erinnerungen in den SharedPreferences,
+# je Kennung ein Schlüssel. Vor dem Abmelden muss die Erinnerung da sein, sonst wäre die Prüfung danach wertlos.
+planned=$(adb shell "cat $DATA/shared_prefs/*.xml 2>/dev/null" | tr -d '\r' | grep -c 'notification_request-quest:' || true)
+if [ "$planned" = "0" ]; then
+  echo "::error::Die App hat keine Erinnerung geplant; die Prüfung nach dem Abmelden wäre wertlos"
+  exit 1
+fi
+
 node e2e/android/second-device.mjs "$ACCOUNT" "Quest vom zweiten Geraet"
 maestro test --format junit --output "$LOGS/maestro-2.xml" e2e/android/abgleich-und-abmelden.yaml
 report "Quest des zweiten Geräts ist auf dem Android-Gerät angekommen; Abmelden zeigt die Anmeldung"
@@ -216,3 +224,9 @@ if [ "$left" != "0" ] || [ "$prefs" != "0" ]; then
   exit 1
 fi
 report "Nach dem Abmelden: keine Datenbankdatei und kein Wert der App mehr auf dem Gerät (vorher $before Werte)"
+reminders=$(adb shell "cat $DATA/shared_prefs/*.xml 2>/dev/null" | tr -d '\r' | grep -c 'notification_request-' || true)
+if [ "$reminders" != "0" ]; then
+  echo "::error::Nach dem Abmelden sind noch $reminders Benachrichtigungen geplant"
+  exit 1
+fi
+report "Benachrichtigungen auf Android: vorher $planned geplante Erinnerung, nach dem Abmelden keine geplante Benachrichtigung mehr"
