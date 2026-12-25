@@ -73,6 +73,9 @@ fi
 report "Quest vom Android-Gerät liegt in PostgreSQL"
 
 maestro test --format junit --output "$LOGS/maestro-quests.xml" e2e/android/quest-erfassen-und-abhaken.yaml
+# Der zweite Teil macht in der Quest-Liste weiter. Zwei Aufrufe statt einem, weil Maestro seinen Treiber nach gut
+# zehn Minuten in einem Ablauf verlor (Bestandsaufnahme, Abschnitt 41).
+maestro test --format junit --output "$LOGS/maestro-quests-2.xml" e2e/android/sprache-wissen-kampagnen.yaml
 # Abhaken schreibt ein Ereignis und erledigt die Quest; beides lädt die App im Hintergrund hoch.
 completed=0
 for _ in $(seq 1 30); do

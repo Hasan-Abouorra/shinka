@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
-import { DEFAULT_ACTIVE_DAYS_TARGET, isTimeZone, localDayOf } from '@shinka/core';
+import { DEFAULT_ACTIVE_DAYS_TARGET, isTimeZone, localDayOf, type StatId } from '@shinka/core';
 import { LENSES, MAX_VOCABULARY_SIZE, type CaptureVocabulary, type LensId } from '@shinka/lenses';
 import { WORLDS, type World } from '@shinka/ui';
 import { adaptationModeOf, type AdaptationMode } from '../adapt/adapt';
+import { lightKeyOf, titleKeyOf, type TitleKey } from '../campaigns/rewards';
 import { parseLayout, serializeLayout, type HomeLayout } from '../home/layout';
 import { useRows } from '../sync/hooks';
 import type { SyncClient } from '../sync/sync-client';
@@ -51,6 +52,10 @@ export interface Profile {
   readonly adaptationMode: AdaptationMode;
   /** „XP in Meldungen“ bei „Dezent“ (ADR 0036); standardmäßig aus. */
   readonly xpToasts: boolean;
+  /** Gewählter Titel (ADR 0040); `null` heißt „Automatisch“. Ob er freigeschaltet ist, prüft, wer ihn zeigt. */
+  readonly titleKey: TitleKey | null;
+  /** Gewähltes Lichtmotiv (ADR 0040); `null` heißt keins. */
+  readonly lightKey: StatId | null;
 }
 
 interface ProfileRow {
@@ -64,6 +69,8 @@ interface ProfileRow {
   readonly weekly_target: number | null;
   readonly adaptation_mode: string | null;
   readonly xp_toasts: number | null;
+  readonly title_key: string | null;
+  readonly light_key: string | null;
 }
 
 function parseSettings(raw: string | null): Record<string, unknown> {
@@ -120,7 +127,7 @@ export function showsXpInMessages(intensity: Intensity, xpToasts: boolean): bool
 export function useProfile(client: SyncClient): Profile {
   const rows = useRows<ProfileRow>(
     client.database,
-    'SELECT timezone, settings, display_name, created_at, home_layout, world, intensity, weekly_target, adaptation_mode, xp_toasts FROM profiles WHERE id = ?',
+    'SELECT timezone, settings, display_name, created_at, home_layout, world, intensity, weekly_target, adaptation_mode, xp_toasts, title_key, light_key FROM profiles WHERE id = ?',
     [client.session.userId],
   );
   const row = rows[0];
@@ -140,6 +147,8 @@ export function useProfile(client: SyncClient): Profile {
       weeklyTarget: weeklyTargetOf(row?.weekly_target),
       adaptationMode: adaptationModeOf(row?.adaptation_mode),
       xpToasts: xpToastsOf(row?.xp_toasts),
+      titleKey: titleKeyOf(row?.title_key),
+      lightKey: lightKeyOf(row?.light_key),
     };
   }, [row]);
 }
@@ -192,6 +201,8 @@ export interface ProfileChanges {
   readonly weekly_target?: number | null;
   readonly adaptation_mode?: AdaptationMode | null;
   readonly xp_toasts?: boolean | null;
+  readonly title_key?: TitleKey | null;
+  readonly light_key?: StatId | null;
 }
 
 /**

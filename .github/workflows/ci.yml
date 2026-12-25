@@ -218,6 +218,9 @@ jobs:
       - name: Wochen-Arcs testen und aufnehmen
         if: ${{ !cancelled() }}
         run: E2E_CHROME="$(command -v google-chrome)" node e2e/arcs.mjs 2>&1 | tee "$LOGS/e2e-arcs.log"
+      - name: Belohnungen aus Kampagnen testen und aufnehmen
+        if: ${{ !cancelled() }}
+        run: E2E_CHROME="$(command -v google-chrome)" node e2e/rewards.mjs 2>&1 | tee "$LOGS/e2e-belohnungen.log"
       - name: Protokolle der Dienste sichern
         if: always()
         run: |
@@ -225,7 +228,7 @@ jobs:
           docker logs postgres > "$LOGS/postgres.log" 2>&1 || true
       - name: Fehler als Hinweise zeigen
         if: failure()
-        run: node e2e/report-failure.mjs "$LOGS" e2e/out/zwei-geraete-konsole.log e2e/out/abmelden-konsole.log e2e/out/e-mail-anmeldung-konsole.log e2e/out/quests-konsole.log e2e/out/board-konsole.log e2e/out/fitness-konsole.log e2e/out/dev-konsole.log e2e/out/language-konsole.log e2e/out/knowledge-konsole.log e2e/out/language-exercises-konsole.log e2e/out/home-konsole.log e2e/out/home-layout-konsole.log e2e/out/progress-konsole.log e2e/out/profile-konsole.log e2e/out/account-data-konsole.log e2e/out/explore-konsole.log e2e/out/adaptations-konsole.log e2e/out/challenges-konsole.log e2e/out/notifications-konsole.log e2e/out/campaigns-konsole.log e2e/out/goals-konsole.log e2e/out/arcs-konsole.log
+        run: node e2e/report-failure.mjs "$LOGS" e2e/out/zwei-geraete-konsole.log e2e/out/abmelden-konsole.log e2e/out/e-mail-anmeldung-konsole.log e2e/out/quests-konsole.log e2e/out/board-konsole.log e2e/out/fitness-konsole.log e2e/out/dev-konsole.log e2e/out/language-konsole.log e2e/out/knowledge-konsole.log e2e/out/language-exercises-konsole.log e2e/out/home-konsole.log e2e/out/home-layout-konsole.log e2e/out/progress-konsole.log e2e/out/profile-konsole.log e2e/out/account-data-konsole.log e2e/out/explore-konsole.log e2e/out/adaptations-konsole.log e2e/out/challenges-konsole.log e2e/out/notifications-konsole.log e2e/out/campaigns-konsole.log e2e/out/goals-konsole.log e2e/out/arcs-konsole.log e2e/out/rewards-konsole.log
       - name: Video, Bericht und Protokolle bereitstellen
         if: always()
         uses: actions/upload-artifact@v7

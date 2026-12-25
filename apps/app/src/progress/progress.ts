@@ -437,6 +437,15 @@ export function achievementsOf(input: ProgressInput & { readonly activeDays: Rea
   ];
 }
 
+/**
+ * Ist „Der Beständige“ freigeschaltet? Dieselbe Regel wie beim Erfolg (Punkt 8), für das Profil, das die Titel zur
+ * Wahl stellt, ohne alle Erfolge zu rechnen (ADR 0040, Punkt 5).
+ */
+export function steadyUnlocked(events: readonly AnyDomainEvent[], target = DEFAULT_ACTIVE_DAYS_TARGET): boolean {
+  const kept = dedupeEvents(events).kept;
+  return longestRhythmRun(activeDaysOf(kept), restDaysFrom(kept), target) >= STEADY_WEEKS;
+}
+
 export function titleOf(achievements: readonly Achievement[]): string | null {
   return achievements.some((achievement) => achievement.id === 'steady' && achievement.got) ? STEADY_TITLE : null;
 }

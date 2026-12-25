@@ -6,10 +6,12 @@ import type { LoggedSet } from '@shinka/lenses';
 import { useAccount } from '../../src/account/account';
 import { useShowsXp } from '../../src/account/preferences';
 import { useProfile } from '../../src/account/profile';
+import { CAMPAIGNS, type CampaignRow } from '../../src/campaigns/data';
+import { chosenTitle, emblemsOf, titleOptions, unlockedStats } from '../../src/campaigns/rewards';
 import { useEvents } from '../../src/home/event-data';
 import { loggedSetOf } from '../../src/lenses/fitness/data';
 import { sourcesOf, type KnowledgeItemRow } from '../../src/lenses/knowledge/data';
-import { Achievements, ActivityList, HistoryCard, RestNote, StatsList, StatusWindow } from '../../src/progress/parts';
+import { Achievements, ActivityList, Emblems, HistoryCard, RestNote, StatsList, StatusWindow } from '../../src/progress/parts';
 import { barsOf, historyFinding, identityLine, progressOf, type AchievementId } from '../../src/progress/progress';
 import { useToday } from '../../src/quests/today';
 import { useRowsWhile } from '../../src/sync/hooks';
@@ -63,6 +65,13 @@ function Progress({ client }: { client: SyncClient }) {
   const sources = useMemo(() => sourcesOf(items).map((source) => source.payload), [items]);
   const target = profile.weeklyTarget;
   const view = useMemo(() => progressOf({ events, sets, sources, today, target }), [events, sets, sources, today, target]);
+  // Belohnungen aus abgeschlossenen Kampagnen (ADR 0040): Embleme und der gewählte Titel im Statusfenster.
+  const campaigns = useRowsWhile<CampaignRow>(focused, client.database, CAMPAIGNS);
+  const emblems = useMemo(() => emblemsOf(campaigns), [campaigns]);
+  const title = useMemo(
+    () => chosenTitle(profile.titleKey, titleOptions(view.title !== null, unlockedStats(campaigns))),
+    [profile.titleKey, view.title, campaigns],
+  );
   // Intensität „Aus“ (ADR 0030): aktive Tage statt XP und Stufen.
   const showsXp = useShowsXp();
   const unit = showsXp ? 'xp' : 'days';
@@ -75,7 +84,7 @@ function Progress({ client }: { client: SyncClient }) {
 
   const left = (
     <>
-      <StatusWindow name={name} identity={showsXp ? view.identity : identityLine(view.klass, view.title, false)} overall={view.overall} radar={view.radar} showsLevels={showsXp} />
+      <StatusWindow name={name} identity={identityLine(view.klass, title, showsXp)} overall={view.overall} radar={view.radar} showsLevels={showsXp} />
       {showsXp ? (
         <StatsList lines={view.stats} selected={selected} onSelect={setSelected} />
       ) : (
@@ -87,6 +96,7 @@ function Progress({ client }: { client: SyncClient }) {
     <>
       <HistoryCard stat={selected} bars={bars} finding={finding} unit={unit} />
       <Achievements achievements={view.achievements} selected={achievement} onSelect={setAchievement} columns={3} />
+      <Emblems emblems={emblems} />
       <RestNote text={view.restNote} />
     </>
   );

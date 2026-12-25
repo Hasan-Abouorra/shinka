@@ -53,8 +53,12 @@ export function useLanguageData(client: SyncClient, languageId: string | null, t
   const { rows, loaded } = useRowsState<LanguageRow>(client.database, LANGUAGE_BY_ID, [id]);
   const templates = useRows<{ id: string; payload: string | null }>(client.database, TEMPLATE_OF_LANGUAGE, [id]);
   const entryRows = useRows<EntryRow>(client.database, ENTRIES_OF_LANGUAGE, [id]);
-  const cards = useRows<CardRow>(client.database, CARDS_OF_LANGUAGE, [id]);
-  const reviews = useRows<ReviewRow>(client.database, REVIEWS_OF_LANGUAGE, [id]);
+  // Karten und Bewertungen gehören zum Geladenen: Ohne sie zeigte die Lens kurz „0 von 3“ und hielte schon
+  // wiederholte Karten für neu, bis die Bewertungen nachkommen.
+  const cardState = useRowsState<CardRow>(client.database, CARDS_OF_LANGUAGE, [id]);
+  const reviewState = useRowsState<ReviewRow>(client.database, REVIEWS_OF_LANGUAGE, [id]);
+  const cards = cardState.rows;
+  const reviews = reviewState.rows;
   const recognitions = useRows<RecognitionRow>(client.database, RECOGNITIONS_OF_DAY, [today]);
   const language = useMemo(() => (rows[0] === undefined ? null : languageOf(rows[0])), [rows]);
   const template = useMemo(
@@ -63,7 +67,7 @@ export function useLanguageData(client: SyncClient, languageId: string | null, t
   );
   const entries = useMemo(() => entryRows.map(entryOf), [entryRows]);
   return {
-    loaded,
+    loaded: loaded && cardState.loaded && reviewState.loaded,
     language,
     templateId: templates[0]?.id ?? null,
     template,
