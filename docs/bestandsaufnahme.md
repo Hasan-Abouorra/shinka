@@ -1494,11 +1494,11 @@ Pull Request #16 bringt Teil 4.
 
 | Prüfung | Lokal | GitHub-CI |
 | --- | --- | --- |
-| `pnpm verify` | Grün: Lint, Typen, 54 Testdateien mit 946 Tests, davon 168 für die App, Verträge und Architekturregeln | Ausstehend |
-| Explore, 6 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Ausstehend |
-| Die fünfzehn Browser-Tests aus den Schritten 3 bis 8, Teil 3 | Alle grün gegen die Nachbildung der API | Ausstehend |
-| Android-Bau und Emulator | Nicht ausgeführt: Hier gibt es kein Android SDK | Ausstehend |
-| CI-Workflow und Skripte | actionlint ohne Befund | Ausstehend |
+| `pnpm verify` | Grün: Lint, Typen, 54 Testdateien mit 946 Tests, davon 168 für die App, Verträge und Architekturregeln | Grün, dieselben 946 Tests |
+| Explore, 6 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Im ersten Lauf rot, im zweiten grün gegen die echte API (siehe unten) |
+| Die fünfzehn Browser-Tests aus den Schritten 3 bis 8, Teil 3 | Alle grün gegen die Nachbildung der API | Alle grün gegen die echte API, in beiden Läufen |
+| Android-Bau und Emulator | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün im ersten Lauf mit Explore und „Kniebeugen“; im zweiten Lauf erst im zweiten Versuch (siehe unten) |
+| CI-Workflow und Skripte | actionlint ohne Befund | Im Lauf 51711158990 alle sechs Jobs grün, der Emulator-Job im zweiten Versuch |
 | iOS | Nicht gebaut | Nicht gebaut |
 
 ### Was beim Bauen auffiel
@@ -1506,6 +1506,14 @@ Pull Request #16 bringt Teil 4.
 - Die erste Fassung wählte ohne Antippen den ersten Stern der Karte statt des aktivsten Themas, denn die Karte ordnet nach Sektoren. Der Browser-Test fand das.
 - Welche Schreibweise eines Tags in einer Linie steht, hing von der Reihenfolge der Zeilen in der Datenbank ab. Jetzt liest Explore Quests, Erkenntnisse und Einträge nach ID, also nach Anlegen; auf jedem Gerät gilt dieselbe erste Schreibweise.
 - Nach „am 24.12.“ stand ein doppelter Punkt. Der Punkt des Datums schließt jetzt den Satz; Vitest prüft beides.
+
+### Die Läufe in der CI
+
+| Lauf | Commit | Ergebnis | Ursache |
+| --- | --- | --- | --- |
+| 51708175286 | c5bae23 | Explore rot, alles andere grün, auch der Emulator mit Explore | Die echte API lehnte einen Satz aus den Testdaten ab: Ihm fehlte der fachliche Schlüssel `fitness.set_logged:{itemId}`. Die Nachbildung prüfte den Schlüssel nicht; jetzt tut sie es wie die API |
+| 51711158990 | 1633cad | Alle sechzehn Browser-Tests grün, der Emulator rot | Der bekannte Wackler bei `dev-bug-0` (Abschnitt 28); dieselbe App lief im ersten Lauf durch |
+| 51711158990, zweiter Versuch | 1633cad | Grün | Nur der Emulator-Job neu gestartet |
 
 ### Bestehende Tests, die angepasst wurden
 
