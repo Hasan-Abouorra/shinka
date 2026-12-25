@@ -6,7 +6,7 @@
 # und eine bewertete Karte, ADR 0026: dazu die Übungsform Hören; ADR 0025: eine Recherche mit Quelle,
 # Teilfrage und Erkenntnis. Schritt 9, Teil 2 (ADR 0037): eine Kampagne mit Mission und Quest; Teil 3 (ADR 0038):
 # eine Kampagne mit Ziel, deren Abschnitt in der Fitness-Lens die Bestleistung zeigt; Teil 4 (ADR 0039): der
-# Abschnitt „Arc der Woche“ in Explore bei „Voll“. Danach zurück
+# Abschnitt „Arc der Woche“ in Explore bei „Voll“; Teil 5 (ADR 0040): die Embleme in Progress. Danach zurück
 # zur Sync-Testansicht, auf der Teil 2 weiterläuft. Eingaben
 # bleiben ohne Umlaute, weil Maestro sie unter Android nicht sicher tippt.
 appId: app.shinka
@@ -134,6 +134,15 @@ name: Quest erfassen und abhaken
     timeout: 15000
 - assertVisible:
     id: progress-overall
+# Schritt 9, Teil 5 (ADR 0040): Unter den Erfolgen stehen die Embleme; ohne abgeschlossene Kampagne sagt der
+# Abschnitt, wie man eines bekommt.
+- scrollUntilVisible:
+    element:
+      id: progress-emblems-empty
+      text: "Schließ eine Kampagne ab;.*"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
 # Schritt 8, Teil 2 (ADR 0030): das Profil mit Name und Konto; Abmelden steht dort statt auf Home.
 - tapOn:
     id: tab-profile

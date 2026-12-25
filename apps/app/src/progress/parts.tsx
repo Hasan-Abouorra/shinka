@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { StatId } from '@shinka/core';
+import type { Emblem } from '../campaigns/rewards';
 import { STAT_VIEWS } from '../home/widgets';
 import { Icon } from '../ui/icons';
 import { colors, fonts, scale, sigilFont, tint } from '../ui/theme';
@@ -266,6 +267,48 @@ export function Achievements({
         <Text style={styles.detail} testID="progress-achievement-detail" accessibilityLiveRegion="polite">
           {chosen.detail}
         </Text>
+      )}
+    </View>
+  );
+}
+
+/**
+ * Embleme (ADR 0040, Punkt 2): eines je abgeschlossener Kampagne, mit dem Siegel ihres Bereichs; ohne Abschluss sagt
+ * der Abschnitt, wie man eines bekommt.
+ */
+export function Emblems({ emblems }: { emblems: readonly Emblem[] }) {
+  return (
+    <View style={styles.section} role="region" accessibilityLabel="Embleme" testID="progress-emblems">
+      <View style={styles.cardHead}>
+        <Text style={styles.cardTitle} role="heading" aria-level={2}>
+          Embleme
+        </Text>
+        <Text style={styles.smallMuted} testID="progress-emblems-count">
+          {emblems.length}
+        </Text>
+      </View>
+      {emblems.length === 0 ? (
+        <Text style={styles.smallMuted} testID="progress-emblems-empty">
+          Schließ eine Kampagne ab; ihr Emblem erscheint hier, dazu ein Titel und ein Lichtmotiv im Profil.
+        </Text>
+      ) : (
+        <View style={styles.gems}>
+          {emblems.map((emblem) => {
+            const color = emblem.stat === null ? colors.ink : STAT_VIEWS[emblem.stat].color;
+            return (
+              <View key={emblem.campaignId} style={[styles.gem, { width: '33.333%' }]} testID={`progress-emblem-${emblem.campaignId}`}>
+                <View style={[styles.gemInner, { borderColor: tint(color, 0.45) }]}>
+                  <View style={[styles.gemShape, { backgroundColor: color }]}>
+                    <Text style={[styles.gemSigil, { color: colors.bg }]}>{emblem.stat === null ? '◇' : STAT_SIGILS[emblem.stat]}</Text>
+                  </View>
+                  <Text style={styles.gemName} numberOfLines={2} testID={`progress-emblem-name-${emblem.campaignId}`}>
+                    {emblem.title}
+                  </Text>
+                </View>
+              </View>
+            );
+          })}
+        </View>
       )}
     </View>
   );

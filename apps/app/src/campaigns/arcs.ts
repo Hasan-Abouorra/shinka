@@ -88,7 +88,7 @@ export function createdDayOf(campaign: Pick<CampaignRow, 'id' | 'created_at'>, t
 }
 
 /** Reihenfolge des Anlegens nach dem Zeitpunkt, nicht nach dem Text von `created_at`: Gerät und Server schreiben ihn verschieden. */
-function byCreatedTime(left: CampaignRow, right: CampaignRow): number {
+export function byCreatedTime(left: CampaignRow, right: CampaignRow): number {
   const a = createdMs(left) ?? 0;
   const b = createdMs(right) ?? 0;
   return a === b ? left.id.localeCompare(right.id) : a - b;

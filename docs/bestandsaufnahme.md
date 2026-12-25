@@ -1,6 +1,6 @@
 # Technische Bestandsaufnahme
 
-- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24. und 25. Dezember 2026 (Abschnitte 13 bis 40). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1`, Abschnitt 30 auf `schritt-8-teil-2`, Abschnitt 31 auf `schritt-8-teil-3`, Abschnitt 32 auf `schritt-8-teil-4`, Abschnitt 33 auf `schritt-8-teil-5`, Abschnitt 34 auf `schritt-8-teil-6`, Abschnitt 35 auf `schritt-8-teil-7a`, Abschnitt 36 auf `schritt-8-teil-7b`, Abschnitt 37 auf `schritt-9-xp-meldungen`, Abschnitt 38 auf `schritt-9-kampagnen`, Abschnitt 39 auf `schritt-9-ziele` und Abschnitt 40 auf `schritt-9-arcs`
+- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24. und 25. Dezember 2026 (Abschnitte 13 bis 41). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1`, Abschnitt 30 auf `schritt-8-teil-2`, Abschnitt 31 auf `schritt-8-teil-3`, Abschnitt 32 auf `schritt-8-teil-4`, Abschnitt 33 auf `schritt-8-teil-5`, Abschnitt 34 auf `schritt-8-teil-6`, Abschnitt 35 auf `schritt-8-teil-7a`, Abschnitt 36 auf `schritt-8-teil-7b`, Abschnitt 37 auf `schritt-9-xp-meldungen`, Abschnitt 38 auf `schritt-9-kampagnen`, Abschnitt 39 auf `schritt-9-ziele`, Abschnitt 40 auf `schritt-9-arcs` und Abschnitt 41 auf `schritt-9-belohnungen`
 - Grundlage: der Code in diesem Repository und die tatsächlich ausgeführten Prüfungen, nicht die Beschreibungen im Konzept
 
 ## 1. Was es gibt
@@ -2019,3 +2019,63 @@ Lokal, einmalig:
 - Der Arc lässt sich nicht tauschen oder überspringen; wer ihn nicht will, wählt „Dezent“.
 - Ein Arc bringt keine XP und keine Belohnung; Belohnungen kommen in Teil 5.
 - Wird eine Kampagne gelöscht, rücken die übrigen in der Reihe nach, und der Arc der laufenden Woche kann wechseln.
+
+## 41. Roadmap-Schritt 9, Teil 5: Belohnungen aus Kampagnen
+
+Begonnen am 25. Dezember 2026 nach ADR 0040 (E37), entschieden nach Hasans Anweisung, ohne Rückfrage jeweils die empfohlene Möglichkeit zu nehmen. Das Konzept nennt als kosmetische Belohnungen von Kampagnen ein Emblem, ein Lichtmotiv für das Theme und einen Titel:
+
+- Jede abgeschlossene Kampagne ergibt ein Emblem; Progress zeigt sie unter den Erfolgen.
+- Die erste abgeschlossene Kampagne eines Bereichs schaltet seinen Titel frei („Der Baumeister“, „Der Unermüdliche“, „Der Vielsprachige“, „Der Gelehrte“, „Der Gefestigte“) und sein Licht, einen weichen Schein oben auf Home.
+- Im Profil wählt man unter „Belohnungen“ Titel („Automatisch“ oder ein freigeschalteter) und Lichtmotiv („Keins“ oder ein freigeschaltetes). Gespeichert wird nur die Wahl, in `profiles.title_key` und `profiles.light_key` (V10); was freigeschaltet ist, rechnet die App aus dem Status der Kampagnen. Ist eine gewählte Belohnung nicht mehr freigeschaltet, gilt der Standard.
+
+Pull Request #25 bringt diesen Teil. Damit ist Schritt 9 abgeschlossen.
+
+### Umgesetzt
+
+| Bereich | Inhalt |
+| --- | --- |
+| Datenbank | V10: `profiles.title_key` mit `steady` und den fünf Bereichen, `profiles.light_key` mit den fünf Bereichen, je mit Prüfung; NULL heißt der Standard |
+| Sync und Server | Die zwei Spalten in der Tabelle `profiles` des Clients; Server, Sync Streams und Export bleiben unverändert |
+| Sprach-Lens | `useLanguageData` meldet „geladen“ erst mit Karten und Bewertungen (siehe „Was die CI fand“) |
+| App | `src/campaigns/rewards.ts` mit Emblemen, freigeschalteten Titeln und Lichtern und der Wahl mit Rückfall auf den Standard; `steadyUnlocked` in `progress.ts` mit der Regel des Erfolgs „Der Beständige“; in Progress der Abschnitt „Embleme“ und der gewählte Titel im Statusfenster; im Profil der Abschnitt „Belohnungen“ (`src/profile/rewards-parts.tsx`); auf Home das Lichtmotiv (`src/home/light-motif.tsx`) |
+| Tests | Vitest in `test/rewards.test.ts`; SQL-Prüfung `v10_rewards.sql`; Browser-Test `e2e/rewards.mjs`; im Android-Ablauf die Embleme in Progress |
+
+### Tests und wo sie gelaufen sind
+
+| Prüfung | Lokal | GitHub-CI |
+| --- | --- | --- |
+| `pnpm verify` | Grün: Lint, Typen, 63 Testdateien mit 1076 Tests, davon 298 für die App, Verträge und Architekturregeln; dazu die bekannte Warnung zu OpenAPI | Ausstehend |
+| SQL-Prüfungen V1 bis V10 | Grün, alle zwölf gegen PostgreSQL 16 | Ausstehend |
+| Java: Domäne und Datenbankzugriff | Grün, 103 und 34 Tests, der Datenbankzugriff mit V10 | Ausstehend, dazu die Spring-Anwendung |
+| Browser-Test der Belohnungen | Grün, 5 Schritte und die Prüfung der Konsolen, gegen die Nachbildung der API | Ausstehend |
+| Die übrigen zweiundzwanzig Browser-Tests | Grün: alle 23 Browser-Tests in einem Durchgang nach einem Neustart des Aufbaus, mit der geänderten Sprach-Lens | Ausstehend |
+| Android-Ablauf mit den Emblemen in Progress | Nicht ausgeführt: Hier gibt es kein Android SDK | Ausstehend |
+| iOS | Nicht gebaut | Nicht gebaut |
+
+### Bestehende Tests, die angepasst wurden
+
+Keine Prüfung wurde entfernt oder abgeschwächt.
+
+- Die Vorlagen für `Profile` in `test/profile.test.ts` und `test/home-layout.test.ts` bekommen `titleKey` und `lightKey`.
+
+### Aussagekraft
+
+Lokal, einmalig:
+
+- Vitest erkennt alle 9 eingebauten Fehler: Embleme auch aktiver Kampagnen, Embleme ohne Reihenfolge des Anlegens, Bereiche aus allen Kampagnen, „Der Beständige“ hinter den Titeln der Bereiche, Titel ohne Freischaltung, Licht ohne Freischaltung, kleingeschriebene Schlüssel, „Der Beständige“ schon nach sieben Wochen, ein Titel als Licht.
+- Die SQL-Prüfung erkennt alle 4 eingebauten Fehler in V10: Titel ohne Prüfung, „steady“ als Licht, kleingeschriebene Bereiche, Licht ohne Prüfung.
+- Der Browser-Test erkennt alle 5 eingebauten Fehler: Embleme auch aktiver Kampagnen, Licht ohne Freischaltung, Titel nicht gespeichert, Progress zeigt immer den automatischen Titel, Home zeigt das erste freigeschaltete Licht statt des gewählten.
+
+### Was die CI fand
+
+- Nach dem Zusammenführen von Pull Request #24 scheiterte auf main der Test der Herausforderungen an „b zählt die Bewertung“, wie schon zweimal bei Pull Request #21 (Abschnitt 37). Die Ursache liegt in der App, nicht im Test: Die Sprach-Lens galt als geladen, sobald die Sprache da war, Karten und Bewertungen kamen erst danach. In dieser Zeit zeigte der Ring „0 von 3“, und schon wiederholte Karten galten als neu. Las der Test den Stand in diesem Moment, stimmte die Zählung danach nicht. Jetzt wartet `useLanguageData`, bis auch Karten und Bewertungen geladen sind; der Test bleibt, wie er ist.
+
+### Was beim Testen auffiel
+
+- Wählt man im Profil schnell nacheinander Titel und Licht, bleibt der zweite Tipp ohne Wirkung, solange das Speichern des ersten läuft; die Knöpfe sind in der Zeit gesperrt. Der Browser-Test wartet deshalb, bis die erste Wahl angezeigt wird.
+
+### Bewusste Grenzen
+
+- Freischaltungen werden nicht gespeichert: Wer eine Kampagne wieder öffnet oder löscht, verliert ihre Belohnungen, bis sie wieder abgeschlossen ist.
+- Die Titel sind wie „Der Beständige“ grammatisch männlich.
+- Das Lichtmotiv liegt nur auf Home; andere Screens und die Welten selbst bleiben unverändert.

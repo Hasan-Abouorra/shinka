@@ -7,6 +7,10 @@ import { ADAPTATION_MODE_VIEWS, AdaptationLog, AdaptationModePicker } from '../.
 import { NotificationSection } from '../../src/notify/parts';
 import { displayNameOf, saveProfile, useProfile, type Intensity, type ProfileChanges } from '../../src/account/profile';
 import { SignOut } from '../../src/account/sign-out';
+import { CAMPAIGNS, type CampaignRow } from '../../src/campaigns/data';
+import { LIGHT_NAMES, chosenTitle, titleOptions, unlockedStats, type TitleKey } from '../../src/campaigns/rewards';
+import { steadyUnlocked } from '../../src/progress/progress';
+import { RewardsPicker } from '../../src/profile/rewards-parts';
 import { DeleteAccount, DevicesSection, ExportSection, SyncStatus } from '../../src/profile/account-sections';
 import { messageOf } from '../../src/account/text';
 import { FIRST_QUEST, episodeNumber, firstDayOf } from '../../src/home/episode';
@@ -126,6 +130,19 @@ function ProfileView({ client }: { client: SyncClient }) {
     [profile.adaptationMode, save],
   );
 
+  // Belohnungen (ADR 0040): freigeschaltet ist, was abgeschlossene Kampagnen und „Der Beständige“ hergeben.
+  const campaigns = useRows<CampaignRow>(client.database, CAMPAIGNS);
+  const stats = useMemo(() => unlockedStats(campaigns), [campaigns]);
+  const steady = useMemo(() => steadyUnlocked(events, profile.weeklyTarget), [events, profile.weeklyTarget]);
+  const titles = useMemo(() => titleOptions(steady, stats), [steady, stats]);
+  const pickTitle = useCallback(
+    (key: TitleKey | null) => {
+      const label = key === null ? 'Automatisch' : (titles.find((option) => option.key === key)?.title ?? key);
+      void save({ title_key: key }, `Titel: ${label}`);
+    },
+    [save, titles],
+  );
+
   const pickIntensity = useCallback(
     (intensity: Intensity) => {
       if (intensity !== profile.intensity) {
@@ -187,6 +204,19 @@ function ProfileView({ client }: { client: SyncClient }) {
               onChange={(value) => void save({ xp_toasts: value }, value ? 'XP in Meldungen: an' : 'XP in Meldungen: aus')}
             />
           )}
+        </Section>
+
+        <Section title="Belohnungen" testID="profile-rewards">
+          <RewardsPicker
+            titles={titles}
+            titleKey={profile.titleKey}
+            current={chosenTitle(profile.titleKey, titles)}
+            lights={stats}
+            lightKey={profile.lightKey}
+            busy={busy}
+            onTitle={pickTitle}
+            onLight={(key) => void save({ light_key: key }, `Lichtmotiv: ${key === null ? 'Keins' : LIGHT_NAMES[key]}`)}
+          />
         </Section>
 
         <Section title="Wochenziel">

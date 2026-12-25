@@ -5,6 +5,8 @@ import { xpByStat } from '@shinka/core';
 import { useAccount } from '../../src/account/account';
 import { saveHomeLayout, useProfile } from '../../src/account/profile';
 import { RescuePanel } from '../../src/account/rescue-panel';
+import { CAMPAIGNS, type CampaignRow } from '../../src/campaigns/data';
+import { chosenLight, unlockedStats } from '../../src/campaigns/rewards';
 import { messageOf } from '../../src/account/text';
 import { startFocusFor } from '../../src/focus/focus-panel';
 import { focusStore } from '../../src/focus/focus-store';
@@ -26,6 +28,7 @@ import {
   type HomeLayout,
   type WidgetKey,
 } from '../../src/home/layout';
+import { LightMotif } from '../../src/home/light-motif';
 import { setRestDay } from '../../src/home/rest-day';
 import { activeDaysOf, restDaysFrom, rhythmView, upcomingQuests, weekActiveDays, weekBalance } from '../../src/home/week';
 import {
@@ -116,6 +119,9 @@ function Home({ client }: { client: SyncClient }) {
   const restDays = useMemo(() => restDaysFrom(events), [events]);
   // Intensität „Aus“ (ADR 0030): keine XP und keine Stufen; die Balance zählt aktive Tage, der Titel entfällt.
   const showsXp = profile.intensity !== 'off';
+  // Lichtmotiv (ADR 0040, Punkt 4): das gewählte, solange eine abgeschlossene Kampagne seines Bereichs es freischaltet.
+  const campaigns = useRows<CampaignRow>(client.database, CAMPAIGNS);
+  const light = useMemo(() => chosenLight(profile.lightKey, unlockedStats(campaigns)), [profile.lightKey, campaigns]);
   const rhythm = useMemo(
     () => rhythmView({ today, activeDays: activeDaysOf(events), restDays, target: profile.weeklyTarget }),
     [today, events, restDays, profile.weeklyTarget],
@@ -305,6 +311,7 @@ function Home({ client }: { client: SyncClient }) {
   return (
     <View style={styles.screen}>
       <ScrollView style={styles.screen} contentContainerStyle={[styles.page, { maxWidth: HOME_MAX_WIDTH[columns] }]} onLayout={onLayout} testID="home">
+        <LightMotif stat={light} />
         <View style={styles.headerRow}>
           <View style={styles.headerText}>
             <EpisodeHeader episode={episodeNumber(firstDay, today)} date={dateLabel(today)} title={showsXp ? title : null} greeting={greeting} />

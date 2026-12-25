@@ -25,6 +25,9 @@ export const SYNCED_TABLES = {
     adaptation_mode: 'text',
     // V8 (ADR 0036): XP in Meldungen bei „Dezent“.
     xp_toasts: 'boolean',
+    // V10 (ADR 0040): gewählter Titel und gewähltes Lichtmotiv.
+    title_key: 'text',
+    light_key: 'text',
     field_versions: 'json',
     created_at: 'text',
     updated_at: 'text',
