@@ -25,6 +25,10 @@ export interface ColorTokens {
   readonly buttonText: string;
   readonly critical: string;
   readonly positive: string;
+  /** Bewertung „Schwer“ in der Sprach-Lens (ADR 0030; vorher fest im Code für Yoru). */
+  readonly caution: string;
+  /** Bewertung „Leicht“ in der Sprach-Lens. */
+  readonly calm: string;
 }
 
 export const COLORS: { readonly [K in World]: ColorTokens } = {
@@ -46,6 +50,8 @@ export const COLORS: { readonly [K in World]: ColorTokens } = {
     buttonText: '#0C1430',
     critical: '#FF8A80',
     positive: '#5CD39A',
+    caution: '#F2B35B',
+    calm: '#8FD3FF',
   },
   /** 朝 kühles Morgenlicht; Bereichsfarben dunkler gesetzt. */
   asa: {
@@ -65,6 +71,8 @@ export const COLORS: { readonly [K in World]: ColorTokens } = {
     buttonText: '#FFFFFF',
     critical: '#C62828',
     positive: '#17803D',
+    caution: '#8F5F00',
+    calm: '#1F65A8',
   },
   /** 墨 Tusche auf Papier; nur Erfolge bekommen den roten Stempel. */
   sumi: {
@@ -84,6 +92,8 @@ export const COLORS: { readonly [K in World]: ColorTokens } = {
     buttonText: '#FFFFFF',
     critical: '#C8322B',
     positive: '#111111',
+    caution: '#5A5A5A',
+    calm: '#2B2B2B',
   },
 };
 

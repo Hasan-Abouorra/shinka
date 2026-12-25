@@ -17,6 +17,10 @@ export const SYNCED_TABLES = {
     app_locale: 'text',
     settings: 'json',
     home_layout: 'json',
+    // V6 (ADR 0030): Welt, Intensität und Wochenziel, je eine eigene Spalte.
+    world: 'text',
+    intensity: 'text',
+    weekly_target: 'integer',
     field_versions: 'json',
     created_at: 'text',
     updated_at: 'text',

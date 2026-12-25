@@ -28,6 +28,9 @@ function utcOf(day: string): number {
 }
 
 /** „Donnerstag, 24. Dezember“. */
+/** Erste Quest als Zeitpunkt; die Datenbank liefert ihn mit Leerzeichen, das Gerät mit „T“. */
+export const FIRST_QUEST = "SELECT MIN(replace(created_at, ' ', 'T')) AS stamp FROM quests";
+
 export function dateLabel(day: string): string {
   const utc = new Date(utcOf(day));
   return `${WEEKDAYS[utc.getUTCDay()]}, ${utc.getUTCDate()}. ${MONTHS[utc.getUTCMonth()]}`;

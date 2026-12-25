@@ -1,8 +1,25 @@
 import { Platform } from 'react-native';
-import { COLORS, TYPOGRAPHY } from '@shinka/ui';
+import { STORAGE_KEYS } from '@shinka/sync';
+import { COLORS, TYPOGRAPHY, WORLDS, type World } from '@shinka/ui';
+import { deviceStorage } from '../sync/storage';
 
-/** Yoru ist die Standardwelt; die Wahl der Welt folgt mit den Einstellungen. */
-export const colors = COLORS.yoru;
+function startWorld(): World {
+  try {
+    const stored = deviceStorage.get(STORAGE_KEYS.world);
+    return (WORLDS as readonly string[]).includes(stored ?? '') ? (stored as World) : 'yoru';
+  } catch {
+    return 'yoru';
+  }
+}
+
+/**
+ * Welt dieser Sitzung (ADR 0030): das, was das Gerät beim Start kennt, sonst Yoru. Die Farben stehen beim
+ * Laden der Module fest; eine andere Welt gilt deshalb erst nach einem Neustart der App.
+ */
+export const world: World = startWorld();
+export const colors = COLORS[world];
+/** Helle Welten brauchen dunkle Symbole in der Statusleiste. */
+export const statusBarStyle: 'light' | 'dark' = world === 'yoru' ? 'light' : 'dark';
 export const scale = TYPOGRAPHY.scale;
 
 /**

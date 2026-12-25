@@ -66,6 +66,8 @@ describe('Löschadapter im Web', () => {
       [STORAGE_KEYS.authProvider]: '{"refresh_token":"…"}',
       [STORAGE_KEYS.localOwner]: USER,
       [STORAGE_KEYS.rescueBundle]: '{}',
+      // Die Welt für den Start der App gehört zum Cache und geht mit (ADR 0030).
+      [STORAGE_KEYS.world]: 'sumi',
     });
     const { indexedDB } = fakeIndexedDB([databaseFileName(USER)]);
     const cacheNames = ['bilder'];

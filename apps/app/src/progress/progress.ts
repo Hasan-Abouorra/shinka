@@ -18,7 +18,7 @@ import {
 } from '@shinka/core';
 import { addDays, exerciseKey, isBetter, isRecord, sourcePercent, type LoggedSet, type SetValues, type SourcePayload } from '@shinka/lenses';
 import { setLabel } from '../lenses/fitness/form';
-import { activeDaysOf, mondayOf, restDaysFrom } from '../home/week';
+import { activeDaysByStat, activeDaysOf, mondayOf, restDaysFrom } from '../home/week';
 
 /** So viele Wochen zeigt der Verlauf, wie im Prototyp. */
 export const HISTORY_WEEKS = 12;
@@ -113,6 +113,16 @@ export interface ProgressInput {
   readonly sets: readonly LoggedSet[];
   readonly sources: readonly Pick<SourcePayload, 'pagesTotal' | 'pagesRead' | 'percentRead'>[];
   readonly today: string;
+  /** Wochenziel aus dem Profil (ADR 0030); ohne Angabe fünf aktive Tage. */
+  readonly target?: number;
+}
+
+/** Bei der Intensität „Aus“: aktive Tage dieser Woche statt Stufen (ADR 0030). */
+export interface ActivityLine {
+  readonly stat: StatId;
+  readonly days: number;
+  /** Anteil am stärksten Bereich der Woche, 0 bis 1. */
+  readonly share: number;
 }
 
 export interface ProgressView {
@@ -127,6 +137,10 @@ export interface ProgressView {
   readonly firstDay: string | null;
   readonly achievements: readonly Achievement[];
   readonly restNote: string;
+  /** Aktive Tage je Bereich in dieser Woche, für die Intensität „Aus“. */
+  readonly activity: readonly ActivityLine[];
+  /** Aktive Tage je Bereich und Woche, wie `weeks`. */
+  readonly dayWeeks: readonly WeekTotals[];
 }
 
 function inWeek(event: AnyDomainEvent, monday: string, today: string): boolean {
@@ -211,6 +225,23 @@ export function weeklyTotals(events: readonly AnyDomainEvent[], today: string, w
   });
 }
 
+/** Aktive Tage je Bereich in den letzten Wochen, wie `weeklyTotals` (ADR 0030). */
+export function weeklyActiveDays(events: readonly AnyDomainEvent[], today: string, weeks = HISTORY_WEEKS): WeekTotals[] {
+  const first = addDays(mondayOf(today), -7 * (weeks - 1));
+  return Array.from({ length: weeks }, (_, index) => {
+    const monday = addDays(first, 7 * index);
+    const end = addDays(monday, 6) < today ? addDays(monday, 6) : today;
+    return { monday, totals: activeDaysByStat(events.filter((event) => event.localDay >= monday && event.localDay <= end)) };
+  });
+}
+
+export function activityLines(events: readonly AnyDomainEvent[], today: string): ActivityLine[] {
+  const monday = mondayOf(today);
+  const days = activeDaysByStat(events.filter((event) => inWeek(event, monday, today)));
+  const max = Math.max(...STATS.map((stat) => days[stat]));
+  return STATS.map((stat) => ({ stat, days: days[stat], share: max === 0 ? 0 : days[stat] / max }));
+}
+
 export function barsOf(weeks: readonly WeekTotals[], stat: StatId): WeekBar[] {
   return weeks.map((week) => ({ monday: week.monday, xp: week.totals[stat] }));
 }
@@ -223,10 +254,10 @@ function sum(bars: readonly WeekBar[]): number {
  * Ein Satz zum Verlauf: die letzten sechs Wochen gegen die sechs davor. Den Vergleich gibt es erst,
  * wenn das Konto alle zwölf Wochen abdeckt; vorher wären die frühen Wochen leer und der Anstieg erfunden.
  */
-export function historyFinding(stat: StatId, bars: readonly WeekBar[], firstDay: string | null): string {
+export function historyFinding(stat: StatId, bars: readonly WeekBar[], firstDay: string | null, unit: 'xp' | 'days' = 'xp'): string {
   const name = STAT_NAMES[stat];
   if (sum(bars) === 0) {
-    return `In den letzten zwölf Wochen noch keine XP in ${name}.`;
+    return unit === 'xp' ? `In den letzten zwölf Wochen noch keine XP in ${name}.` : `In den letzten zwölf Wochen noch kein aktiver Tag in ${name}.`;
   }
   const oldest = bars[0]?.monday ?? '';
   if (firstDay === null || firstDay > oldest) {
@@ -236,7 +267,7 @@ export function historyFinding(stat: StatId, bars: readonly WeekBar[], firstDay:
   const earlier = sum(bars.slice(0, half));
   const recent = sum(bars.slice(half));
   if (earlier === 0) {
-    return `In den sechs Wochen davor gab es in ${name} noch keine XP.`;
+    return unit === 'xp' ? `In den sechs Wochen davor gab es in ${name} noch keine XP.` : `In den sechs Wochen davor gab es in ${name} noch keinen aktiven Tag.`;
   }
   const change = Math.round((recent / earlier - 1) * 100);
   if (change === 0) {
@@ -255,7 +286,8 @@ export function classOf(totals: Readonly<Record<StatId, number>>): string | null
   return CLASS_NAMES[pair.join('+')] ?? null;
 }
 
-export function identityLine(klass: string | null, title: string | null): string {
+/** Ohne Klasse ein Satz, wie sie entsteht; bei der Intensität „Aus“ ohne das Wort XP (ADR 0030). */
+export function identityLine(klass: string | null, title: string | null, showsXp = true): string {
   if (klass !== null && title !== null) {
     return `Klasse ${klass}, Titel „${title}“`;
   }
@@ -265,7 +297,7 @@ export function identityLine(klass: string | null, title: string | null): string
   if (title !== null) {
     return `Titel „${title}“`;
   }
-  return 'Deine Klasse zeigt sich, sobald zwei Bereiche XP haben.';
+  return showsXp ? 'Deine Klasse zeigt sich, sobald zwei Bereiche XP haben.' : 'Deine Klasse zeigt sich, sobald du in zwei Bereichen vorankommst.';
 }
 
 /** Der erste Satz, der den bisher besten Satz seiner Übung übertraf; Übungen zählen nach Namen. */
@@ -328,11 +360,12 @@ function counted(count: number, goal: number, unit = ''): string {
 
 export function achievementsOf(input: ProgressInput & { readonly activeDays: ReadonlySet<string>; readonly restDays: ReadonlySet<string> }): Achievement[] {
   const { events, sets, sources, today, activeDays, restDays } = input;
+  const target = input.target ?? DEFAULT_ACTIVE_DAYS_TARGET;
   const steps = events.filter((event) => event.type === 'dev.step_completed').length;
   const cards = new Set(events.flatMap((event) => (event.type === 'language.card_reviewed' ? [event.payload.cardId] : []))).size;
   const read = sources.filter((source) => sourcePercent(source) === 100).length;
   const record = firstRecord(sets);
-  const run = longestRhythmRun(activeDays, restDays);
+  const run = longestRhythmRun(activeDays, restDays, target);
   const kept = keptRestDays(activeDays, restDays, today);
   const perMonth = new Map<string, number>();
   for (const day of kept) {
@@ -430,5 +463,7 @@ export function progressOf(input: ProgressInput): ProgressView {
     firstDay,
     achievements,
     restNote: restNote(keptRestDays(activeDays, restDays, input.today), input.today),
+    activity: activityLines(events, input.today),
+    dayWeeks: weeklyActiveDays(events, input.today),
   };
 }

@@ -5,6 +5,7 @@ import { messageOf } from '../../account/text';
 import type { QuestRow } from '../../quests/rows';
 import { useToday } from '../../quests/today';
 import { useRows } from '../../sync/hooks';
+import { useShowsXp } from '../../account/preferences';
 import type { SyncClient } from '../../sync/sync-client';
 import { colors, fonts, tint } from '../../ui/theme';
 import {
@@ -48,6 +49,7 @@ export function DevLens({ client, quest, timeZone }: { client: SyncClient; quest
   const bugs = useMemo(() => bugsOf(rows), [rows]);
   const today = useToday(timeZone);
   const meta = devMetaOf(quest);
+  const showsXp = useShowsXp();
 
   const [width, setWidth] = useState(0);
   const [tab, setTab] = useState<Tab>('steps');
@@ -84,6 +86,9 @@ export function DevLens({ client, quest, timeZone }: { client: SyncClient; quest
       if (step.done) {
         return 'Schritt wieder offen.';
       }
+      if (!showsXp) {
+        return 'Schritt erledigt.';
+      }
       return xp ? '+20 XP Development' : 'Schritt erledigt; seine XP gab es schon.';
     });
 
@@ -94,6 +99,7 @@ export function DevLens({ client, quest, timeZone }: { client: SyncClient; quest
     <StepsBox
       steps={steps}
       busy={busy}
+      showsXp={showsXp}
       onToggle={toggleStep}
       onAdd={(title) => run(async () => {
         await addStep(client.writer, quest.id, title, nextPosition(steps));
@@ -288,12 +294,14 @@ function MetaForm({ initial, onSave, onCancel }: { initial: MetaFields; onSave: 
 function StepsBox({
   steps,
   busy,
+  showsXp,
   onToggle,
   onAdd,
   onRemove,
 }: {
   steps: readonly Step[];
   busy: boolean;
+  showsXp: boolean;
   onToggle: (step: Step) => void;
   onAdd: (title: string) => Promise<void>;
   onRemove: (step: Step) => void;
@@ -310,7 +318,9 @@ function StepsBox({
   return (
     <View style={styles.box} testID="dev-steps">
       <Text style={styles.sectionTitle}>Schritte</Text>
-      {steps.length === 0 && <Text style={styles.muted}>Zerleg die Aufgabe in Schritte; jeder bringt beim ersten Abhaken 20 XP.</Text>}
+      {steps.length === 0 && (
+        <Text style={styles.muted}>{showsXp ? 'Zerleg die Aufgabe in Schritte; jeder bringt beim ersten Abhaken 20 XP.' : 'Zerleg die Aufgabe in Schritte.'}</Text>
+      )}
       {steps.map((step, index) => (
         <View key={step.id} style={styles.itemRow}>
           <Pressable

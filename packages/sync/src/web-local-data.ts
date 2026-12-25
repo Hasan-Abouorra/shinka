@@ -61,6 +61,7 @@ export function createWebLocalData(options: WebLocalDataOptions): LocalDataAdapt
       await options.store.remove(STORAGE_KEYS.authProvider);
     },
     'app-cache': async () => {
+      await options.store.remove(STORAGE_KEYS.world);
       const caches = options.browser.caches;
       if (caches !== undefined) {
         for (const name of await caches.keys()) {

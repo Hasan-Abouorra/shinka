@@ -196,6 +196,7 @@ export function InsightsBox({
   timeline,
   links,
   busy,
+  showsXp,
   onCapture,
   onUpdate,
   onRemove,
@@ -207,6 +208,7 @@ export function InsightsBox({
   timeline: readonly TimelineEntry[];
   links: Links;
   busy: boolean;
+  showsXp: boolean;
   onCapture: (draft: InsightDraft) => Promise<boolean>;
   onUpdate: (insight: Insight, draft: InsightDraft) => Promise<boolean>;
   onRemove: (insight: Insight) => void;
@@ -233,7 +235,7 @@ export function InsightsBox({
         onSave={onCapture}
       />
       {insights.length === 0 && (
-        <Text style={styles.muted}>Halte fest, was du beim Lesen verstehst; jede Erkenntnis bringt einmal 15 XP.</Text>
+        <Text style={styles.muted}>{showsXp ? 'Halte fest, was du beim Lesen verstehst; jede Erkenntnis bringt einmal 15 XP.' : 'Halte fest, was du beim Lesen verstehst.'}</Text>
       )}
       {insights.map((insight, index) => {
         const itemIds = [...(links.itemsOfNote.get(insight.id) ?? [])];

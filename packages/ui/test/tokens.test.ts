@@ -18,6 +18,14 @@ describe('Design-Tokens', () => {
     expect(contrastRatio(colors.buttonText, colors.button)).toBeGreaterThanOrEqual(4.5);
   });
 
+  it.each(WORLDS)('lassen in %s auch die Bewertungen „Schwer“ und „Leicht“ als Text lesbar', (world) => {
+    const colors = COLORS[world];
+    for (const background of [colors.bg, colors.surface, colors.surface2]) {
+      expect(contrastRatio(colors.caution, background)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(colors.calm, background)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it('berechnet bekannte Kontraste korrekt', () => {
     expect(contrastRatio('#000000', '#FFFFFF')).toBeCloseTo(21, 5);
     expect(contrastRatio('#FFFFFF', '#FFFFFF')).toBeCloseTo(1, 5);

@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { dueOf, dueToColumns } from '@shinka/core';
 import { BOARD_STATUSES, MAX_TITLE_LENGTH, parseWhen, type BoardStatus } from '@shinka/lenses';
 import { todayIn, useProfile } from '../account/profile';
+import { useShowsXp } from '../account/preferences';
 import { messageOf } from '../account/text';
 import { lensViewOf } from '../lens-views';
 import { FocusPanel } from '../focus/focus-panel';
@@ -47,6 +48,7 @@ export function QuestDetails({
   embedded?: boolean;
 }) {
   const profile = useProfile(client);
+  const showsXp = useShowsXp();
   const today = todayIn(profile.timeZone);
   const { rows, loaded } = useRowsState<QuestRow>(client.database, `SELECT ${QUEST_COLUMNS} FROM quests WHERE id = ?`, [id]);
   const items = useRows<ItemRow>(client.database, 'SELECT id, kind, done, payload FROM quest_items WHERE quest_id = ? ORDER BY position', [id]);
@@ -224,7 +226,9 @@ export function QuestDetails({
             )}
           </View>
           {confirmDelete && (
-            <Text style={styles.muted}>Die Quest verschwindet auf allen Geräten. Erledigte Termine bleiben im Verlauf und behalten ihre XP.</Text>
+            <Text style={styles.muted}>
+              Die Quest verschwindet auf allen Geräten. Erledigte Termine bleiben im Verlauf{showsXp ? ' und behalten ihre XP' : ''}.
+            </Text>
           )}
         </View>
       </ScrollView>

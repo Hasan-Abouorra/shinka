@@ -7,10 +7,11 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { AccountProvider } from '../src/account/account';
-import { colors } from '../src/ui/theme';
+import { PreferencesProvider } from '../src/account/preferences';
+import { colors, statusBarStyle } from '../src/ui/theme';
 
 /**
- * Wurzel der App: Schriften, Konto und Stapel der Screens. Tabs für Home und Quests, darüber die
+ * Wurzel der App: Schriften, Konto, Einstellungen und Stapel der Screens. Tabs für Home, Quests, Progress und Profil, darüber die
  * Schnellerfassung als Sheet und die Details einer Quest; die Sync-Testansicht bleibt unter /sync.
  */
 export default function RootLayout() {
@@ -20,18 +21,20 @@ export default function RootLayout() {
 
   return (
     <AccountProvider>
-      <StatusBar style="light" />
-      {ready && (
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="capture" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="quest/[id]" />
-          <Stack.Screen name="languages/new" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="languages/[id]" />
-          <Stack.Screen name="sign-in" />
-          <Stack.Screen name="sync" />
-        </Stack>
-      )}
+      <PreferencesProvider>
+        <StatusBar style={statusBarStyle} />
+        {ready && (
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="capture" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="quest/[id]" />
+            <Stack.Screen name="languages/new" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="languages/[id]" />
+            <Stack.Screen name="sign-in" />
+            <Stack.Screen name="sync" />
+          </Stack>
+        )}
+      </PreferencesProvider>
     </AccountProvider>
   );
 }

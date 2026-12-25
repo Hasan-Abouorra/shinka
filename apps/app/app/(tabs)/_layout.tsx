@@ -17,7 +17,7 @@ import { colors, fonts, scale } from '../../src/ui/theme';
 /**
  * Hauptnavigation (Konzept: „UX auf Mobile, Tablet und Desktop“): auf dem Smartphone die Tab-Leiste
  * unten, auf dem Tablet eine schmale Leiste und auf dem Desktop eine Seitenleiste links (ADR 0021).
- * Seit Schritt 8 gibt es Progress (ADR 0029); Explore und Profil kommen mit ihren Teilen.
+ * Seit Schritt 8 gibt es Progress (ADR 0029) und das Profil (ADR 0030); Explore kommt mit seinem Teil.
  * Im Browser öffnet Strg+K bzw. ⌘K überall die Befehlspalette.
  */
 export default function TabsLayout() {
@@ -81,6 +81,10 @@ function Workspace({ client, layout, bottomInset }: { client: SyncClient; layout
         <Tabs.Screen
           name="progress"
           options={{ title: 'Progress', tabBarButtonTestID: 'tab-progress', tabBarIcon: ({ color }) => <Icon name="progress" color={String(color)} /> }}
+        />
+        <Tabs.Screen
+          name="profile"
+          options={{ title: 'Profile', tabBarButtonTestID: 'tab-profile', tabBarIcon: ({ color }) => <Icon name="profile" color={String(color)} /> }}
         />
       </Tabs>
       {hasKeyboardShortcuts && workspace.paletteOpen && <CommandPalette client={client} />}

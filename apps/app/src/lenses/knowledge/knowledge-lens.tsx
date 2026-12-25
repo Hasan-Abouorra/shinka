@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { countsPages, readingProgress, stepProgress } from '@shinka/lenses';
+import { useShowsXp } from '../../account/preferences';
 import { messageOf } from '../../account/text';
 import type { QuestRow } from '../../quests/rows';
 import { useRows } from '../../sync/hooks';
@@ -59,6 +60,7 @@ const COLUMNS_FROM = 600;
  */
 export function KnowledgeLens({ client, quest, timeZone }: { client: SyncClient; quest: QuestRow; timeZone: string }) {
   const itemRows = useRows<KnowledgeItemRow>(client.database, ITEMS_OF_QUEST, [quest.id]);
+  const showsXp = useShowsXp();
   const noteRows = useRows<NoteRow>(client.database, NOTES_OF_QUEST, [quest.id]);
   const linkRows = useRows<LinkRow>(client.database, LINKS_OF_QUEST, [quest.id]);
   const sources = useMemo(() => sourcesOf(itemRows), [itemRows]);
@@ -117,10 +119,11 @@ export function KnowledgeLens({ client, quest, timeZone }: { client: SyncClient;
       timeline={timeline}
       links={links}
       busy={busy}
+      showsXp={showsXp}
       onCapture={(draft) =>
         run(async () => {
           const { xp } = await captureInsight(client, quest.id, draft, { now: new Date().toISOString(), timeZone });
-          return xp ? '+15 XP Knowledge' : 'Erkenntnis festgehalten.';
+          return xp && showsXp ? '+15 XP Knowledge' : 'Erkenntnis festgehalten.';
         })
       }
       onUpdate={(insight, draft) =>
@@ -132,7 +135,7 @@ export function KnowledgeLens({ client, quest, timeZone }: { client: SyncClient;
       onRemove={(insight) =>
         void run(async () => {
           await removeInsight(client.writer, insight.id, linkRows);
-          return 'Erkenntnis gelöscht; ihre XP bleiben.';
+          return showsXp ? 'Erkenntnis gelöscht; ihre XP bleiben.' : 'Erkenntnis gelöscht.';
         })
       }
     />

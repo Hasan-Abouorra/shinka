@@ -171,8 +171,11 @@ export function matchingRoundOf(input: {
   return matchingRound(candidates, input.seed);
 }
 
-/** XP-Zeile der Lens: 2 LNG je Bewertung, 1 LNG je wiedererkannter Karte (ADR 0024 und 0026). */
-export function xpLine(reviewed: number, recognized: number): string {
+/**
+ * XP-Zeile der Lens: 2 LNG je Bewertung, 1 LNG je wiedererkannter Karte (ADR 0024 und 0026). Bei der
+ * Intensität „Aus“ ohne XP (ADR 0030).
+ */
+export function xpLine(reviewed: number, recognized: number, showsXp = true): string {
   const parts: string[] = [];
   if (reviewed > 0) {
     parts.push(`${reviewed} ${reviewed === 1 ? 'Bewertung' : 'Bewertungen'} heute`);
@@ -180,7 +183,9 @@ export function xpLine(reviewed: number, recognized: number): string {
   if (recognized > 0) {
     parts.push(reviewed > 0 ? `${recognized} wiedererkannt` : `${recognized} wiedererkannt heute`);
   }
-  parts.push(`+${reviewed * 2 + recognized} XP Languages`);
+  if (showsXp) {
+    parts.push(`+${reviewed * 2 + recognized} XP Languages`);
+  }
   return parts.join(' · ');
 }
 

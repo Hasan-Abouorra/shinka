@@ -1,6 +1,6 @@
 # Technische Bestandsaufnahme
 
-- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22. und 24. Dezember 2026 (Abschnitte 13 bis 29). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2` und Abschnitt 29 auf `schritt-8-teil-1`
+- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24. und 25. Dezember 2026 (Abschnitte 13 bis 30). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1` und Abschnitt 30 auf `schritt-8-teil-2`
 - Grundlage: der Code in diesem Repository und die tatsächlich ausgeführten Prüfungen, nicht die Beschreibungen im Konzept
 
 ## 1. Was es gibt
@@ -1329,5 +1329,84 @@ Vitest erkannte zwölf weitere: Vergleich ohne zwölf Wochen, Radar ohne Stichta
 
 - Nur ein Titel; Kampagnen, Arcs und Belohnungen kommen mit Explore.
 - Kein Datum der Freischaltung und keine Meldung in dem Moment.
+- iOS wird weiterhin nicht gebaut.
+- Die lokalen Browser-Tests laufen gegen die Nachbildung der API, die in der CI gegen die echte.
+
+## 30. Roadmap-Schritt 8, Teil 2: Profil
+
+Begonnen am 25. Dezember 2026, entschieden nach Hasans Anweisung, jeweils die empfohlene Möglichkeit zu nehmen (ADR 0030, E27). Die wichtigsten Punkte:
+
+- Name, Welt, Intensität und Wochenziel stehen je in einer eigenen Spalte des Profils (Migration V6), nicht in den Einstellungen.
+- Die Farben stehen beim Laden fest. Eine Welt gilt im Browser nach dem Neuladen sofort, auf iOS und Android ab dem nächsten Start; jedes Gerät merkt sich die Welt des Profils dafür lokal, bis zum Abmelden.
+- „Aus“ blendet XP und Stufen aus und zählt aktive Tage; „Voll“ ist vorerst wie „Dezent“.
+- Abmelden zieht von Home ins Profil.
+- Offen für Hasan: Das Konzept zeigt XP in Meldungen erst bei „Voll“; ADR 0023 und 0025 legen sie für alle fest. Dieser Teil ändert das nicht.
+
+Pull Request #14 bringt Teil 2.
+
+### Umgesetzt
+
+| Bereich | Inhalt |
+| --- | --- |
+| Datenbank | Migration V6: `profiles.world`, `profiles.intensity` und `profiles.weekly_target`, jede mit Prüfung der erlaubten Werte |
+| Synchronisierung | Die Spalten in den Tabellen der App; die Welt als lokaler Wert `shinka.world`, den das Abmelden mit dem Cache der App entfernt |
+| App | Tab „Profile“ mit Name, „seit N Tagen dabei“, Welten Yoru, Asa und Sumi, Intensität Voll, Dezent und Aus, Wochenziel von 1 bis 7 und Konto mit Abmelden; ein Provider an der Wurzel liest die Einstellungen für alle Screens; Home, Progress und die Lenses folgen der Intensität; Home und „Der Beständige“ dem Wochenziel; die Farben der Bewertungen „Schwer“ und „Leicht“ als Tokens je Welt |
+| Tests | Vitest für Einstellungen, Namen, Speichern, aktive Tage, Progress bei „Aus“ und das Wochenziel; Kontrast der neuen Tokens; Löschen der Welt beim Abmelden; SQL-Prüfung für V6; Browser-Test `e2e/profile.mjs`; im Android-Ablauf das Profil |
+
+### Tests und wo sie gelaufen sind
+
+| Prüfung | Lokal | GitHub-CI |
+| --- | --- | --- |
+| `pnpm verify` | Grün: Lint, Typen, 52 Testdateien mit 925 Tests, davon 150 für die App und 8 für die Tokens, Verträge und Architekturregeln | Grün, dieselben 925 Tests |
+| Datenbank: V1 bis V6 in eine leere Datenbank, dann die SQL-Prüfungen samt `v6_profile_preferences.sql` | Grün gegen PostgreSQL 16 | Grün gegen PostgreSQL 17.12 |
+| Backend | Unverändert; Domäne 95 und Datenbankzugriff 33 Testfälle grün | Grün: Domäne 95, Datenbankzugriff 33 und Spring-Anwendung 239 Testfälle, keiner übersprungen |
+| Profil, 6 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Grün gegen die echte API; der Server nimmt die neuen Spalten an |
+| Die dreizehn Browser-Tests aus den Schritten 3 bis 8, Teil 1 | Alle grün gegen die Nachbildung der API; der Test der Dev-Lens scheiterte im Gesamtlauf einmal in Schritt 10 (siehe unten) und war einzeln gestartet grün | Alle grün gegen die echte API, in beiden Läufen |
+| Android-Bau | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün: APK 44 MB, SQLCipher eingebaut |
+| Emulator mit dem Profil | Nicht ausgeführt | Grün im dritten Versuch, vorher zweimal rot (siehe unten) |
+| CI-Workflow und Skripte | actionlint ohne Befund | Im Lauf 51686999513 alle sechs Jobs grün, der Emulator-Job im zweiten Versuch |
+| iOS | Nicht gebaut | Nicht gebaut |
+
+Für die lokalen Browser-Tests lief V6 auch in der Datenbank der Nachbildung. In der CI nahm der echte Server die neuen Spalten an, ohne Änderung am Code der API: Er liest die Spalten aus der Datenbank.
+
+Im Gesamtlauf der lokalen Browser-Tests fand der Test der Dev-Lens in Schritt 10 die Zeile „Heute im Fokus: 1 Min.“ nicht innerhalb von 5 Sekunden. Einzeln gestartet bestand er alle 12 Schritte. Die Zeile liest ihre eigene Abfrage auf `events`; dieser Teil ändert sie nicht. Der Fehler zählt deshalb als Ausreißer unter Last, bleibt aber zu beobachten. In der CI war der Test der Dev-Lens in beiden Läufen grün.
+
+### Der Emulator-Job
+
+| Lauf | Commit | Ergebnis im Emulator | Ursache |
+| --- | --- | --- | --- |
+| 51684967225 | 61b7f45 | Rot beim Wochenziel im Profil | Der neue Schritt prüfte `profile-target-value`, ohne dorthin zu scrollen; auf dem Smartphone liegt das Wochenziel unterhalb von Welt und Gamification |
+| 51686999513 | 92581f2 | Rot bei „Hören“ in der Sprach-Lens | Die Karte wurde um 23:50 UTC mit „Gut“ bewertet. Nach dem Lernschritt von 10 Minuten ist sie erst um 00:00:20 UTC wieder fällig, also am nächsten Tag, und das Tagespensum war damit leer. Der Ablauf hängt hier von der Uhrzeit ab; das Profil hat er bestanden |
+| 51686999513, zweiter Versuch | 92581f2 | Grün | Um 23:59 UTC neu gestartet; die Bewertung fiel nach Mitternacht |
+
+Der zweite Fehler hat mit diesem Teil nichts zu tun: Er tritt in jedem Lauf auf, der die Karte in den letzten 10 Minuten vor Mitternacht in der Zeitzone des Emulators bewertet. Mit FSRS selbst nachgerechnet: neue Karte um 23:50:20 UTC mit „Gut“ bewertet, fällig um 00:00:20 UTC.
+
+### Bestehende Tests, die angepasst wurden
+
+Keine Prüfung wurde entfernt oder abgeschwächt.
+
+- Die Löschtests in `packages/sync/test` legen zusätzlich die Welt an und prüfen, dass sie nach dem Abmelden fehlt.
+- `apps/app/test/home-layout.test.ts` bekommt die neuen Felder des Profils.
+- `e2e/android/quest-erfassen-und-abhaken.yaml` öffnet nach Progress das Profil und prüft das Wochenziel.
+- `.github/workflows/ci.yml` führt `e2e/profile.mjs` nach Progress aus.
+
+### Aussagekraft
+
+Lokal, einmalig:
+
+- Der Browser-Test erkennt alle acht eingebauten Fehler: Name nur auf dem Gerät gespeichert, Wochenziel ohne Wirkung auf Home, Stufen bei „Aus“, Balance bei „Aus“ in XP, Radar bei „Aus“, Welt im Browser ohne Neuladen, kein Hinweis auf dem anderen Gerät, Welt bleibt nach dem Abmelden im Browser.
+- Vitest erkennt 14 weitere: unbekannte Welt gilt, Wochenziel ohne Grenze, Name ohne Kürzen, Einstellungen in `settings` statt in eigenen Spalten, Fokus zählt als aktiver Tag, Tage doppelt gezählt, Woche ohne Ende bei heute, XP-Zeile bei „Aus“, Wochenziel bei „Der Beständige“ übergangen, Text bei „Aus“ mit XP, zu wenig Kontrast in Asa, Welt bleibt nach dem Abmelden im Browser und auf dem Gerät, Spalte fehlt in den Tabellen der App.
+- Die SQL-Prüfung erkennt eine V6 ohne Grenze für das Wochenziel.
+
+### Offene Punkte
+
+- **XP in Meldungen bei „Dezent“** (ADR 0030, Punkt 8): Entscheidung von Hasan nötig, weil sie E20 und E22 ändert.
+- **Welt auf iOS und Android** erst nach einem Neustart.
+- **„Voll“** bekommt Combo-Zähler und Wochen-Arcs erst mit Explore.
+- **Uhrzeit im Android-Ablauf:** Der Schritt „Hören“ scheitert, wenn die Bewertung davor in die letzten 10 Minuten vor Mitternacht fällt. Abhilfe wäre, die Zeitzone des Emulators je Lauf so zu wählen, dass er nicht über Mitternacht läuft.
+
+### Bewusste Grenzen von Teil 2
+
+- Export, Konto löschen, Geräte und Stand des Abgleichs kommen in Teil 3; Benachrichtigungen in Teil 6.
 - iOS wird weiterhin nicht gebaut.
 - Die lokalen Browser-Tests laufen gegen die Nachbildung der API, die in der CI gegen die echte.

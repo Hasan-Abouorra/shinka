@@ -9,7 +9,7 @@ import { dayLabel, dueLabel, priorityLabel, recurrenceLabel } from '../quests/la
 import { itemsLabel, type ItemCount, type QuestRow } from '../quests/rows';
 import { Icon } from '../ui/icons';
 import { colors, fonts, scale, sigilFont, tint } from '../ui/theme';
-import { dayMarkOf, type BalanceBar, type DayState, type RhythmView } from './week';
+import { dayMarkOf, type DayState, type RhythmView } from './week';
 
 /** Stats mit den Farben der Bereiche; Growth ist die Stat der Rituale. */
 export const STAT_VIEWS: Readonly<Record<StatId, { readonly label: string; readonly color: string }>> = {
@@ -29,7 +29,8 @@ export function EpisodeHeader({
 }: {
   episode: number;
   date: string;
-  title: string;
+  /** Ohne Titel bei der Intensität „Aus“ (Konzept: Episodentitel ab „Dezent“). */
+  title: string | null;
   greeting: string;
 }) {
   return (
@@ -42,9 +43,11 @@ export function EpisodeHeader({
           {date}
         </Text>
       </View>
-      <Text style={styles.episodeTitle} role="heading" aria-level={1} testID="home-episode-title">
-        {title}
-      </Text>
+      {title !== null && (
+        <Text style={styles.episodeTitle} role="heading" aria-level={1} testID="home-episode-title">
+          {title}
+        </Text>
+      )}
       <Text style={styles.muted} testID="home-greeting">
         {greeting}
       </Text>
@@ -410,16 +413,29 @@ export function RhythmCard({ view, busy, onToggleRest }: { view: RhythmView; bus
   );
 }
 
-/** XP je Bereich seit Montag, als Balken relativ zum größten Wert. */
-export function BalanceCard({ bars }: { bars: readonly BalanceBar[] }) {
-  const empty = bars.every((bar) => bar.xp === 0);
+export interface BalanceValue {
+  readonly stat: StatId;
+  readonly value: number;
+  readonly share: number;
+}
+
+function balanceLabel(value: number, unit: 'xp' | 'days'): string {
+  return unit === 'xp' ? `${value} XP` : value === 1 ? '1 Tag' : `${value} Tage`;
+}
+
+/**
+ * XP je Bereich seit Montag, als Balken relativ zum größten Wert; bei der Intensität „Aus“ aktive Tage statt
+ * XP (ADR 0030).
+ */
+export function BalanceCard({ bars, unit }: { bars: readonly BalanceValue[]; unit: 'xp' | 'days' }) {
+  const empty = bars.every((bar) => bar.value === 0);
   return (
     <View style={[styles.card, styles.padded]} testID="home-balance">
       <Text style={styles.cardTitle} role="heading" aria-level={2}>
         Balance der Woche
       </Text>
       {bars.map((bar) => (
-        <View key={bar.stat} style={styles.balanceRow} accessible accessibilityLabel={`${STAT_VIEWS[bar.stat].label}: ${bar.xp} XP diese Woche`}>
+        <View key={bar.stat} style={styles.balanceRow} accessible accessibilityLabel={`${STAT_VIEWS[bar.stat].label}: ${balanceLabel(bar.value, unit)} diese Woche`}>
           <View style={styles.balanceName}>
             <View style={[styles.square, { backgroundColor: STAT_VIEWS[bar.stat].color }]} />
             <Text style={styles.small} numberOfLines={1}>
@@ -432,11 +448,15 @@ export function BalanceCard({ bars }: { bars: readonly BalanceBar[] }) {
             )}
           </View>
           <Text style={styles.balanceValue} testID={`home-week-${bar.stat}`}>
-            {bar.xp} XP
+            {balanceLabel(bar.value, unit)}
           </Text>
         </View>
       ))}
-      {empty && <Text style={styles.smallMuted}>Diese Woche noch keine XP. Jede erledigte Quest zählt hier.</Text>}
+      {empty && (
+        <Text style={styles.smallMuted}>
+          {unit === 'xp' ? 'Diese Woche noch keine XP.' : 'Diese Woche noch kein aktiver Tag.'} Jede erledigte Quest zählt hier.
+        </Text>
+      )}
     </View>
   );
 }

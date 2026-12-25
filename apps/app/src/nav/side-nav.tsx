@@ -15,7 +15,7 @@ import { Icon, type IconName } from '../ui/icons';
 import { hasKeyboardShortcuts, paletteShortcut, type Layout } from '../ui/layout';
 import { colors, fonts, sigilFont } from '../ui/theme';
 
-const ICONS: Readonly<Record<string, IconName>> = { index: 'home', quests: 'quests', progress: 'progress' };
+const ICONS: Readonly<Record<string, IconName>> = { index: 'home', quests: 'quests', progress: 'progress', profile: 'profile' };
 
 /**
  * Navigation auf Tablet und Desktop (Konzept: „UX auf Mobile, Tablet und Desktop“): auf dem Tablet
