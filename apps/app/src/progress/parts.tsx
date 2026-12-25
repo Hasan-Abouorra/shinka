@@ -74,12 +74,11 @@ export function ActivityList({ lines, selected, onSelect }: { lines: readonly Ac
               key={line.stat}
               role="button"
               aria-pressed={chosen}
-              accessibilityLabel={`${STAT_NAMES[line.stat]}, ${daysLabel(line.days)} diese Woche`}
               onPress={() => onSelect(line.stat)}
               style={({ pressed }) => [styles.statRow, index > 0 && styles.rowBorder, chosen && styles.rowChosen, pressed && styles.pressed]}
               testID={`progress-stat-${line.stat}`}
             >
-              <View style={[styles.sigilBox, { backgroundColor: tint(color, 0.18) }]}>
+              <View style={[styles.sigilBox, { backgroundColor: tint(color, 0.18) }]} aria-hidden>
                 <Text style={[styles.sigil, { color }]}>{STAT_SIGILS[line.stat]}</Text>
               </View>
               <View style={styles.statText}>
@@ -122,12 +121,11 @@ export function StatsList({ lines, selected, onSelect }: { lines: readonly StatL
               key={line.stat}
               role="button"
               aria-pressed={chosen}
-              accessibilityLabel={`${STAT_NAMES[line.stat]}, Stufe ${line.level}`}
               onPress={() => onSelect(line.stat)}
               style={({ pressed }) => [styles.statRow, index > 0 && styles.rowBorder, chosen && styles.rowChosen, pressed && styles.pressed]}
               testID={`progress-stat-${line.stat}`}
             >
-              <View style={[styles.sigilBox, { backgroundColor: tint(color, 0.18) }]}>
+              <View style={[styles.sigilBox, { backgroundColor: tint(color, 0.18) }]} aria-hidden>
                 <Text style={[styles.sigil, { color }]}>{STAT_SIGILS[line.stat]}</Text>
               </View>
               <View style={styles.statText}>
@@ -236,7 +234,6 @@ export function Achievements({
               key={achievement.id}
               role="button"
               aria-pressed={active}
-              accessibilityLabel={`${achievement.name}, ${achievement.got ? 'freigeschaltet' : 'noch offen'}`}
               onPress={() => onSelect(active ? null : achievement.id)}
               style={({ pressed }) => [
                 styles.gem,
@@ -248,10 +245,11 @@ export function Achievements({
               <View
                 style={[
                   styles.gemInner,
-                  { borderColor: active ? colors.ink : achievement.got ? tint(color, 0.45) : colors.line, opacity: achievement.got ? 1 : 0.7 },
+                  { borderColor: active ? colors.ink : achievement.got ? tint(color, 0.45) : colors.line },
                 ]}
               >
-                <View style={[styles.gemShape, { backgroundColor: achievement.got ? color : colors.surface2 }]}>
+                {/* Nur das Zeichen wird für offene Erfolge blasser, die Texte behalten ihren Kontrast (ADR 0042). */}
+                <View style={[styles.gemShape, { backgroundColor: achievement.got ? color : colors.surface2, opacity: achievement.got ? 1 : 0.7 }]} aria-hidden>
                   <Text style={[styles.gemSigil, { color: achievement.got ? colors.bg : colors.muted }]}>{achievement.sigil}</Text>
                 </View>
                 <Text style={styles.gemName}>{achievement.name}</Text>

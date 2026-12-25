@@ -125,7 +125,7 @@ export function BoardView({
             }}
             style={[styles.column, wide ? styles.columnWide : styles.columnNarrow, hovered && styles.columnTarget, dragging?.from === column.status && styles.columnFront]}
             testID={`board-column-${column.status}`}
-            accessibilityRole="list"
+            role="group"
             accessibilityLabel={column.title}
           >
             <View style={styles.columnHeader}>
@@ -134,18 +134,23 @@ export function BoardView({
               </Text>
               <Text style={styles.columnCount}>{column.quests.length}</Text>
             </View>
-            {column.quests.map((quest) => (
-              <Card
-                key={quest.id}
-                quest={quest}
-                today={today}
-                items={itemsByQuest.get(quest.id)}
-                selected={quest.id === selectedId}
-                lifted={dragging?.id === quest.id}
-                drag={drag}
-                onOpen={() => open(quest.id)}
-              />
-            ))}
+            {/* Die Karten stehen in einer eigenen Liste, damit sie nur Listeneinträge enthält (ADR 0042). */}
+            {column.quests.length > 0 && (
+              <View role="list" style={styles.cards}>
+                {column.quests.map((quest) => (
+                  <Card
+                    key={quest.id}
+                    quest={quest}
+                    today={today}
+                    items={itemsByQuest.get(quest.id)}
+                    selected={quest.id === selectedId}
+                    lifted={dragging?.id === quest.id}
+                    drag={drag}
+                    onOpen={() => open(quest.id)}
+                  />
+                ))}
+              </View>
+            )}
             {column.quests.length === 0 && (
               <Text style={styles.empty} testID={`board-empty-${column.status}`}>
                 {column.status === 'done' ? 'In den letzten sieben Tagen noch nichts erledigt.' : 'Hier liegt gerade nichts.'}
@@ -213,13 +218,13 @@ function Card({
 
   return (
     <Animated.View
+      role="listitem"
       {...(enabled ? responder.panHandlers : {})}
       style={[lifted && styles.cardLifted, { transform: position.getTranslateTransform() }, enabled && NO_SELECT]}
     >
       <Pressable
         role="link"
         aria-current={selected ? 'true' : undefined}
-        accessibilityLabel={`${quest.title}, ${view.label}`}
         testID={`board-card-${quest.id}`}
         onPress={onOpen}
         style={({ pressed }) => [styles.card, selected && { borderColor: tint(color, 0.7) }, pressed && styles.cardPressed]}
@@ -285,6 +290,9 @@ const styles = StyleSheet.create({
   },
   columnFront: {
     zIndex: 2,
+  },
+  cards: {
+    gap: 8,
   },
   columnHeader: {
     flexDirection: 'row',

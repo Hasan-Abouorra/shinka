@@ -44,7 +44,8 @@ export function SideNav({ state, descriptors, emitter, navigateToTab, layout }: 
 
       <Pressable
         role="button"
-        accessibilityLabel="Quest erstellen"
+        // Mit sichtbarem Text kommt der Name aus dem Text, sonst wiche er von ihm ab (WCAG 2.5.3, ADR 0042).
+        accessibilityLabel={desktop ? undefined : 'Quest erstellen'}
         testID="sidebar-create"
         onPress={create}
         style={({ pressed }) => [desktop ? styles.create : styles.createRail, pressed && styles.pressed]}
@@ -58,7 +59,7 @@ export function SideNav({ state, descriptors, emitter, navigateToTab, layout }: 
         {desktop && hasKeyboardShortcuts && <Text style={styles.createKey}>{paletteShortcut()}</Text>}
       </Pressable>
 
-      <View style={styles.nav}>
+      <View style={styles.nav} role="tablist">
         {state.routes.map((route, index) => {
           const focused = state.index === index;
           const options = descriptors[route.key]?.options;

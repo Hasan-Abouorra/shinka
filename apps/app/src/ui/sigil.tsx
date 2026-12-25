@@ -8,6 +8,7 @@ export function Sigil({ lens, size = 38 }: { lens: string; size?: number }) {
   const color = colors[view.color];
   return (
     <View
+      aria-hidden
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       style={[styles.box, { width: size, height: size, borderRadius: Math.round(size * 0.29), backgroundColor: tint(color, 0.18) }]}

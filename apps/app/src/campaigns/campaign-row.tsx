@@ -59,7 +59,6 @@ export function CampaignRow({ client }: { client: SyncClient }) {
         <Pressable
           role="button"
           testID="campaign-new"
-          accessibilityLabel="Neue Kampagne"
           onPress={() => router.push('/campaigns/new')}
           style={[rowStyles.card, rowStyles.newCard, empty && rowStyles.newCardWide]}
         >
@@ -96,20 +95,24 @@ function Card({
   onPress: () => void;
 }) {
   const color = colors[lensViewOf(lens).color];
-  const percent = Math.round(ratio * 100);
   return (
     <Pressable
       role="button"
       testID={testID}
-      accessibilityLabel={`${title}, ${percent} Prozent, ${line}`}
+      // Der Name kommt aus dem sichtbaren Text (WCAG 2.5.3, ADR 0042); das Zeichen und der Balken sind ausgeblendet.
       onPress={onPress}
-      style={({ pressed }) => [rowStyles.card, done && rowStyles.done, pressed && rowStyles.pressed]}
+      style={({ pressed }) => [rowStyles.card, pressed && rowStyles.pressed]}
     >
-      <Sigil lens={lens} size={34} />
-      <Text style={rowStyles.title} numberOfLines={2}>
+      {/* Abgeschlossene Karten werden nur im Zeichen und im Balken blasser, die Texte behalten ihren Kontrast (ADR 0042). */}
+      <View style={done && rowStyles.done}>
+        <Sigil lens={lens} size={34} />
+      </View>
+      <Text style={rowStyles.title} numberOfLines={2} testID={testID.startsWith('campaign-card-') ? testID.replace('campaign-card-', 'campaign-name-') : `${testID}-name`}>
         {title}
       </Text>
-      <ProgressBar ratio={ratio} color={color} testID={`${testID}-bar`} />
+      <View style={done && rowStyles.done}>
+        <ProgressBar ratio={ratio} color={color} testID={`${testID}-bar`} hidden />
+      </View>
       <Text style={rowStyles.line} testID={`${testID}-line`}>
         {line}
       </Text>

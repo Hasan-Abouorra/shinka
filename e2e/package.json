@@ -8,6 +8,7 @@
     "two-devices": "node two-devices.mjs"
   },
   "devDependencies": {
+    "axe-core": "4.14.1",
     "playwright-core": "1.66.1"
   }
 }

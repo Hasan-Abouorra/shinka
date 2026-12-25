@@ -36,7 +36,6 @@ function ArcItem({ result }: { result: Extract<ArcResult, { arc: object }> }) {
   return (
     <Pressable
       role="button"
-      accessibilityLabel={`${arc.task}, ${arc.progressLine}, ${arc.timeLine}. Kampagne ${arc.campaign.title} öffnen`}
       onPress={() => router.push({ pathname: '/campaigns/[id]', params: { id: arc.campaign.id } })}
       style={({ pressed }) => [styles.item, pressed && styles.pressed]}
       testID="explore-arc-open"
@@ -54,7 +53,7 @@ function ArcItem({ result }: { result: Extract<ArcResult, { arc: object }> }) {
           </Text>
         </View>
       </View>
-      <ProgressBar ratio={arc.ratio} color={color} testID="explore-arc-bar" />
+      <ProgressBar ratio={arc.ratio} color={color} testID="explore-arc-bar" hidden />
       <View style={styles.foot}>
         <Text style={styles.line} testID="explore-arc-progress">
           {arc.progressLine}

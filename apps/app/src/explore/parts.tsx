@@ -12,6 +12,7 @@ import {
   daysLine,
   focusLine,
   readingLabel,
+  starHitSizes,
   type Collection,
   type Link,
   type PathView,
@@ -49,6 +50,7 @@ const HIT = 44;
 export function StarMapView({ map, selected, onSelect }: { map: StarMap; selected: string | null; onSelect: (id: string) => void }) {
   const [width, setWidth] = useState(0);
   const factor = width / MAP.width;
+  const hits = starHitSizes(map.stars, factor, HIT);
   const height = MAP.height * factor;
   const at = new Map(map.stars.map((star) => [star.topic.id, star]));
   return (
@@ -81,8 +83,9 @@ export function StarMapView({ map, selected, onSelect }: { map: StarMap; selecte
               return <Line key={`${link.a}:${link.b}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={colors.muted} strokeOpacity={0.5} strokeWidth={1.2} />;
             })}
           </Svg>
-          {map.stars.map((star) => {
+          {map.stars.map((star, index) => {
             const size = star.r * 2 * factor;
+            const hit = hits[index] ?? HIT;
             const color = STAT_VIEWS[star.topic.stat].color;
             const active = selected === star.topic.id;
             return (
@@ -93,7 +96,7 @@ export function StarMapView({ map, selected, onSelect }: { map: StarMap; selecte
                 accessibilityLabel={`${star.topic.title}, ${STAT_NAMES[star.topic.stat]}, ${star.topic.activeDays === 1 ? 'ein aktiver Tag' : `${star.topic.activeDays} aktive Tage`}`}
                 testID={`explore-star-${star.topic.id}`}
                 onPress={() => onSelect(star.topic.id)}
-                style={[styles.hit, { left: star.x * factor - HIT / 2, top: star.y * factor - HIT / 2 }]}
+                style={[styles.hit, { left: star.x * factor - hit / 2, top: star.y * factor - hit / 2, width: hit, height: hit }]}
               >
                 <View
                   style={[
@@ -223,7 +226,6 @@ export function PathsCard({ paths }: { paths: readonly PathView[] }) {
               key={path.questId}
               role="button"
               testID={`explore-path-${path.questId}`}
-              accessibilityLabel={`${path.title}, ${path.done} von ${path.total}`}
               style={({ pressed }) => [styles.row, pressed && styles.pressed]}
               onPress={() => openQuest(path.questId)}
             >

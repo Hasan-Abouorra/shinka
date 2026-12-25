@@ -12,6 +12,7 @@ import {
   questOfEvent,
   readingLabel,
   readingListOf,
+  starHitSizes,
   starMapOf,
   stepsByQuest,
   topicsOf,
@@ -153,6 +154,42 @@ describe('Karte (ADR 0032, Punkte 6 und 7)', () => {
     expect([map.stars.length, map.hidden]).toEqual([MAX_STARS, 3]);
     const places = new Set(map.stars.map((star) => `${star.x}:${star.y}`));
     expect(places.size).toBe(MAX_STARS);
+  });
+});
+
+describe('Tippbare Flächen der Sterne (ADR 0042)', () => {
+  /** Zwei Quadrate mit den Mittelpunkten der Sterne überlappen, wenn sie sich in beiden Richtungen überschneiden. */
+  function overlapping(map: ReturnType<typeof starMapOf>, factor: number, sizes: readonly number[]): string[] {
+    const found: string[] = [];
+    map.stars.forEach((a, i) => {
+      map.stars.forEach((b, j) => {
+        const reach = (sizes[i]! + sizes[j]!) / 2;
+        if (i < j && Math.abs(a.x - b.x) * factor < reach - 1e-9 && Math.abs(a.y - b.y) * factor < reach - 1e-9) {
+          found.push(`${a.topic.id}/${b.topic.id}`);
+        }
+      });
+    });
+    return found;
+  }
+
+  it('geben einzelnen und weit entfernten Sternen die volle Fläche von 44 Pixeln', () => {
+    expect(starHitSizes([{ x: 180, y: 150 }], 1, 44)).toEqual([44]);
+    expect(starHitSizes([{ x: 0, y: 0 }, { x: 100, y: 0 }], 1, 44)).toEqual([44, 44]);
+  });
+
+  it('verkleinern nahe Sterne so, dass sich keine Flächen überlappen, auch schräg und auf schmalen Bildschirmen', () => {
+    expect(starHitSizes([{ x: 0, y: 0 }, { x: 20, y: 20 }], 1, 44).map((size) => Math.round(size * 10) / 10)).toEqual([20, 20]);
+    const crowded = starMapOf(Array.from({ length: MAX_STARS }, (_, index) => topic(`t${index}`, index % 2 === 0 ? 'KNW' : 'FIT', 24 - index)));
+    for (const factor of [0.8, 0.92, 1, 1.6]) {
+      const sizes = starHitSizes(crowded.stars, factor, 44);
+      expect(overlapping(crowded, factor, sizes)).toEqual([]);
+      expect(Math.max(...sizes)).toBeLessThanOrEqual(44);
+    }
+    // Die Sterne des Browser-Tests von Explore: Fitness mit drei Themen, die sich bei 44 Pixeln überlappten.
+    const usual = starMapOf([topic('bank', 'FIT', 3), topic('rudern', 'FIT', 2), topic('knie', 'FIT', 1), topic('dev', 'DEV', 2)]);
+    const sizes = starHitSizes(usual.stars, 0.92, 44);
+    expect(overlapping(usual, 0.92, sizes)).toEqual([]);
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(20);
   });
 });
 

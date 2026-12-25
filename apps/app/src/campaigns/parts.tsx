@@ -42,10 +42,35 @@ export function AreaChips({ value, onPick, testPrefix }: { value: StatId | null;
 }
 
 /** Balken für den Fortschritt; `aria-valuenow` trägt die Prozent für Screenreader und Tests. */
-export function ProgressBar({ ratio, color, testID }: { ratio: number; color: string; testID?: string }) {
+/**
+ * Balken mit Rolle und Wert für Screenreader. `hidden`, wenn der Fortschritt schon im Namen des umgebenden Knopfs
+ * steht: Sonst käme „Fortschritt“ ein zweites Mal hinzu (ADR 0042).
+ */
+export function ProgressBar({
+  ratio,
+  color,
+  testID,
+  label = 'Fortschritt',
+  hidden = false,
+}: {
+  ratio: number;
+  color: string;
+  testID?: string;
+  label?: string;
+  hidden?: boolean;
+}) {
   const percent = Math.round(Math.min(1, Math.max(0, ratio)) * 100);
   return (
-    <View style={styles.bar} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} testID={testID}>
+    <View
+      style={styles.bar}
+      role="progressbar"
+      aria-label={label}
+      aria-hidden={hidden || undefined}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={percent}
+      testID={testID}
+    >
       <View style={[styles.barFill, { width: `${percent}%`, backgroundColor: color }]} />
     </View>
   );

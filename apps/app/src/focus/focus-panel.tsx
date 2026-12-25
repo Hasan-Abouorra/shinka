@@ -46,7 +46,6 @@ export function FocusPanel({ client, quest, timeZone, color }: { client: SyncCli
               key={minutes}
               role="button"
               testID={`focus-start-${minutes}`}
-              accessibilityLabel={`Fokus-Session mit ${minutes} Minuten starten`}
               style={[styles.button, styles.start, { borderColor: tint(color, 0.6) }]}
               onPress={() => startFocusFor(client, quest, minutes, timeZone)}
             >

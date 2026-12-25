@@ -110,7 +110,8 @@ export function CommandPalette({ client }: { client: SyncClient }) {
 
   return (
     <View style={styles.scrim}>
-      <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Befehlspalette schließen" onPress={workspace.closePalette} />
+      {/* Nur für die Maus: Schließen per Tastatur und Screenreader geht über „Esc“ (ADR 0042). */}
+      <Pressable style={StyleSheet.absoluteFill} aria-hidden focusable={false} onPress={workspace.closePalette} />
       <View style={styles.dialog} role="dialog" aria-modal aria-label="Befehlspalette" testID="palette">
         <View style={styles.inputRow}>
           <Icon name="search" color={colors.muted} />
@@ -131,7 +132,7 @@ export function CommandPalette({ client }: { client: SyncClient }) {
             placeholderTextColor={colors.muted}
             style={styles.input}
           />
-          <Pressable role="button" testID="palette-close" style={styles.esc} onPress={workspace.closePalette}>
+          <Pressable role="button" accessibilityLabel="Esc, Befehlspalette schließen" testID="palette-close" style={styles.esc} onPress={workspace.closePalette}>
             <Text style={styles.escText}>Esc</Text>
           </Pressable>
         </View>
@@ -192,7 +193,7 @@ function Entry({ entry, highlighted, onPress }: { entry: PaletteEntry; highlight
     <Pressable
       role="button"
       testID={`palette-item-${entry.key}`}
-      aria-selected={highlighted}
+      aria-current={highlighted ? 'true' : undefined}
       onPress={onPress}
       style={({ pressed }) => [styles.entry, (highlighted || pressed) && styles.entryHighlighted]}
     >
