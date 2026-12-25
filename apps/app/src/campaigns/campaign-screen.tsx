@@ -30,7 +30,7 @@ import {
   titleOf,
 } from './data';
 import { GoalForm } from './goal-form';
-import { useCampaignData, useGoalFactsAlone } from './hooks';
+import { useCampaignData, useEventsAlone, useGoalFacts, useWeeklyArc } from './hooks';
 import { AreaChips, back, InlineTitle, ProgressBar } from './parts';
 import { styles } from './styles';
 import { summarize } from './summary';
@@ -44,10 +44,13 @@ export const NO_CAMPAIGN = 'none';
  */
 export function CampaignScreen({ client, id }: { client: SyncClient; id: string }) {
   const data = useCampaignData(client);
-  const facts = useGoalFactsAlone(client);
+  const events = useEventsAlone(client);
+  const facts = useGoalFacts(client, events);
   const languages = useLanguages(client);
   const profile = useProfile(client);
   const today = todayIn(profile.timeZone);
+  // Trägt diese Kampagne den Arc der Woche, steht er unter dem Fortschritt (ADR 0039, Punkt 5).
+  const weekly = useWeeklyArc(client, events, today, true);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [missionTitle, setMissionTitle] = useState('');
@@ -151,6 +154,12 @@ export function CampaignScreen({ client, id }: { client: SyncClient; id: string 
           {summary !== null && summary.done && (
             <Text style={styles.muted} testID="campaign-done">
               Abgeschlossen. Ihre Missionen und Quests bleiben, wie sie sind.
+            </Text>
+          )}
+          {campaign !== null && weekly?.arc?.campaign.id === campaign.id && (
+            <Text style={styles.body} testID="campaign-arc">
+              Arc der Woche: {weekly.arc.task}, {weekly.arc.progressLine}
+              {weekly.arc.achieved ? ', geschafft' : ''}
             </Text>
           )}
         </View>

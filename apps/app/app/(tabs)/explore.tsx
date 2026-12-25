@@ -5,6 +5,8 @@ import { useAccount } from '../../src/account/account';
 import { useProfile } from '../../src/account/profile';
 import { groupAdaptations, isChallengeRule, type AdaptationRow } from '../../src/adapt/adapt';
 import { ADAPTATIONS } from '../../src/adapt/store';
+import { useWeeklyArc } from '../../src/campaigns/hooks';
+import { ArcCard } from '../../src/explore/arc-parts';
 import { ChallengesCard } from '../../src/explore/challenge-parts';
 import { dailyChallenges } from '../../src/explore/challenges';
 import {
@@ -45,7 +47,8 @@ const GAP = 18;
 
 /**
  * Explore (Roadmap-Schritt 8, Teil 4; ADR 0032): Was will ich als Nächstes lernen? Wissenskarte, Lernpfade,
- * Leseliste und Sammlungen aus vorhandenen Daten; seit Teil 6 (ADR 0034) dazu die Herausforderungen des Tages.
+ * Leseliste und Sammlungen aus vorhandenen Daten; seit Teil 6 (ADR 0034) dazu die Herausforderungen des Tages und seit
+ * Schritt 9, Teil 4 (ADR 0039) bei „Voll“ der Arc der Woche.
  * Die Abfragen laufen nur, solange Explore vorn ist.
  */
 export default function ExploreScreen() {
@@ -105,6 +108,8 @@ function Explore({ client }: { client: SyncClient }) {
     [off, today, profile.timeZone, topics, events, questOfCard, decisionRows],
   );
   const questStatus = useMemo(() => new Map(quests.map((quest) => [quest.id, quest.status])), [quests]);
+  // Der Arc der Woche steht nur bei „Voll“ über den Herausforderungen (ADR 0039, Punkt 4).
+  const arc = useWeeklyArc(client, events, today, focused);
 
   // Ohne Auswahl ist das aktivste Thema gewählt; verschwindet die Auswahl, gilt wieder das aktivste.
   const selected = map.stars.find((star) => star.topic.id === chosen)?.topic ?? topics[0] ?? null;
@@ -141,6 +146,7 @@ function Explore({ client }: { client: SyncClient }) {
   const right = (
     <>
       <PathsCard paths={paths} />
+      <ArcCard result={arc} />
       <ChallengesCard client={client} challenges={challenges} questStatus={questStatus} off={off} today={today} />
       <ReadingCard items={reading} />
       <CollectionsCard collections={collections} />

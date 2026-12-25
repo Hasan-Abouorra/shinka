@@ -1,6 +1,6 @@
 # Technische Bestandsaufnahme
 
-- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24. und 25. Dezember 2026 (Abschnitte 13 bis 39). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1`, Abschnitt 30 auf `schritt-8-teil-2`, Abschnitt 31 auf `schritt-8-teil-3`, Abschnitt 32 auf `schritt-8-teil-4`, Abschnitt 33 auf `schritt-8-teil-5`, Abschnitt 34 auf `schritt-8-teil-6`, Abschnitt 35 auf `schritt-8-teil-7a`, Abschnitt 36 auf `schritt-8-teil-7b`, Abschnitt 37 auf `schritt-9-xp-meldungen`, Abschnitt 38 auf `schritt-9-kampagnen` und Abschnitt 39 auf `schritt-9-ziele`
+- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24. und 25. Dezember 2026 (Abschnitte 13 bis 40). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1`, Abschnitt 30 auf `schritt-8-teil-2`, Abschnitt 31 auf `schritt-8-teil-3`, Abschnitt 32 auf `schritt-8-teil-4`, Abschnitt 33 auf `schritt-8-teil-5`, Abschnitt 34 auf `schritt-8-teil-6`, Abschnitt 35 auf `schritt-8-teil-7a`, Abschnitt 36 auf `schritt-8-teil-7b`, Abschnitt 37 auf `schritt-9-xp-meldungen`, Abschnitt 38 auf `schritt-9-kampagnen`, Abschnitt 39 auf `schritt-9-ziele` und Abschnitt 40 auf `schritt-9-arcs`
 - Grundlage: der Code in diesem Repository und die tatsächlich ausgeführten Prüfungen, nicht die Beschreibungen im Konzept
 
 ## 1. Was es gibt
@@ -1969,3 +1969,53 @@ Lokal, einmalig:
 - Die Bestleistung zählt eine Übung nach ihrem Namen wie „Letztes Mal“; „Bankdrücken“ und „Bankdrücken Kurzhantel“ sind zwei Übungen.
 - Setzen zwei Geräte zugleich ein Ziel, gewinnt eines als Ganzes nach dem Feldstempel (E9); Übung, Start und Ziel mischen sich nicht.
 - Meilensteine einer Sprache aus ihrem Ziel und Belohnungen kommen später, Wochen-Arcs in Teil 4.
+
+## 40. Roadmap-Schritt 9, Teil 4: Wochen-Arcs
+
+Begonnen am 25. Dezember 2026 nach ADR 0039 (E36), entschieden nach Hasans Anweisung, ohne Rückfrage jeweils die empfohlene Möglichkeit zu nehmen. Das Konzept verspricht neben den täglichen Herausforderungen einen wöchentlichen Arc aus den Kampagnen, sichtbar bei „Voll“:
+
+- Je Woche ein Arc, Montag bis Sonntag wie der Wochenrhythmus. Die Kampagne wechselt reihum unter denen, die vor dem Montag angelegt wurden; ist die an der Reihe abgeschlossen, folgt die nächste aktive. Den Zeitpunkt des Anlegens liest die App aus der UUIDv7 der Kampagne.
+- Die Aufgabe folgt dem Ziel: „An 2 Tagen <Übung> trainieren“, „<n> neue Wörter in <Sprache> lernen“ mit n = neue Karten am Tag × 5, „Das Wochenziel von <k> Tagen erreichen“ oder ohne messbares Ziel „3 Quests aus „<Titel>“ erledigen“.
+- Explore zeigt über den Herausforderungen den Abschnitt „Arc der Woche“ mit Stand, Balken und den Tagen bis Sonntag, der Screen der Kampagne dieselbe Aufgabe. Ohne Arc sagt der Abschnitt, wann der erste kommt.
+- Nichts wird gespeichert, es gibt keine XP und keine Migration.
+
+Pull Request #24 bringt diesen Teil.
+
+### Umgesetzt
+
+| Bereich | Inhalt |
+| --- | --- |
+| App | `src/campaigns/arcs.ts` mit Woche, Wahl der Kampagne, Aufgabe und Stand je Art und den Texten; `useWeeklyArc` in `hooks.ts` liest nur bei „Voll“ und, in Explore, nur solange der Tab vorn ist; `src/explore/arc-parts.tsx` mit dem Abschnitt „Arc der Woche“; im Screen der Kampagne die Zeile `campaign-arc`; im Profil nennt die Beschreibung von „Voll“ den Arc |
+| Datenbank, Server, Sync | Unverändert |
+| Tests | Vitest in `test/arcs.test.ts`, auch die Abfrage der ersten Bewertungen gegen SQLite; Browser-Test `e2e/arcs.mjs`; im Android-Ablauf der Abschnitt bei „Voll“ in Explore |
+
+### Tests und wo sie gelaufen sind
+
+| Prüfung | Lokal | GitHub-CI |
+| --- | --- | --- |
+| `pnpm verify` | Grün: Lint, Typen, 62 Testdateien mit 1069 Tests, davon 291 für die App, Verträge und Architekturregeln; dazu die bekannte Warnung zu OpenAPI | Grün im Lauf 51808586615: 62 Testdateien mit 1069 Tests |
+| SQL-Prüfungen V1 bis V9 | Unverändert; dieser Teil hat keine Migration | Grün gegen PostgreSQL 17 |
+| Java: Domäne und Datenbankzugriff | Unverändert | Grün, 103 und 34 Tests, dazu die Spring-Anwendung mit 239 |
+| Browser-Test der Arcs | Grün, 6 Schritte und die Prüfung der Konsolen, gegen die Nachbildung der API | Grün im ersten Versuch gegen die echte API, PostgreSQL 17 und PowerSync 1.31.1; die API nimmt Kampagnen mit einer UUIDv7 aus der Vorwoche an |
+| Die übrigen einundzwanzig Browser-Tests | Grün: alle 22 Browser-Tests in einem Durchgang nach einem Neustart des Aufbaus | Grün im ersten Versuch |
+| Android-Ablauf mit dem Abschnitt „Arc der Woche“ | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün im ersten Versuch; bei „Voll“ nannte Explore ohne Kampagne, wann der erste Arc kommt, danach lief der Ablauf bei „Dezent“ weiter |
+| iOS | Nicht gebaut | Nicht gebaut |
+
+### Bestehende Tests, die angepasst wurden
+
+Keine Prüfung wurde entfernt oder abgeschwächt.
+
+- Der Android-Ablauf stellt vor Explore „Voll“ ein und danach wieder „Dezent“, damit die Meldungen bleiben, wie die späteren Schritte sie erwarten.
+
+### Aussagekraft
+
+Lokal, einmalig:
+
+- Vitest erkennt alle 15 eingebauten Fehler: Abgeschlossene bleiben an der Reihe, neue Kampagnen sofort an der Reihe, Zeit ohne UUIDv7, Sätze jeder Übung zählen, Sätze statt Tage, Wörter ohne Grenze der Woche, Wörter für sieben statt fünf Tage, Quests fremder Missionen zählen, wiederkehrende Quests nur einmal, Woche ab Sonntag, Tage ohne heute, letzte statt erste Bewertung, „Geschafft“ erst über dem Ziel, Reihenfolge nach dem Text statt der Zeit, keine Rotation je Woche. Den vorletzten erkannte Vitest erst, nachdem der Test Zeitpunkte nahm, deren Reihenfolge als Text eine andere ist.
+- Der Browser-Test erkennt alle 5 eingebauten Fehler: Arc bei jeder Stufe, abgeschlossene Kampagne bleibt an der Reihe, Zeit ohne UUIDv7, Tippen auf den Arc ohne Wirkung, Arc im Screen jeder Kampagne. Den letzten erkannte er erst mit einem zusätzlichen Blick in den Screen einer Kampagne, die den Arc nicht trägt.
+
+### Bewusste Grenzen
+
+- Der Arc lässt sich nicht tauschen oder überspringen; wer ihn nicht will, wählt „Dezent“.
+- Ein Arc bringt keine XP und keine Belohnung; Belohnungen kommen in Teil 5.
+- Wird eine Kampagne gelöscht, rücken die übrigen in der Reihe nach, und der Arc der laufenden Woche kann wechseln.
