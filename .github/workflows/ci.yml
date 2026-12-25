@@ -363,6 +363,68 @@ jobs:
           path: /tmp/e2e-logs/
           retention-days: 14
 
+  ios:
+    # Schritt 12 (ADR 0044): ohne Konto bei Apple für den Simulator bauen, ohne Signatur, und dort starten. Für
+    # öffentliche Repositorys kosten die Mac-Runner von GitHub nichts.
+    name: iOS im Simulator bauen und starten
+    runs-on: macos-26
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: bash
+    env:
+      EXPO_NO_TELEMETRY: '1'
+      LOGS: /tmp/ios-logs
+      # Der Simulator erreicht Dienste des Mac über localhost; in diesem Job laufen keine.
+      EXPO_PUBLIC_SHINKA_API_URL: http://localhost:8080
+      EXPO_PUBLIC_SHINKA_POWERSYNC_URL: http://localhost:8090
+      EXPO_PUBLIC_SHINKA_TEST_LOGIN_URL: http://localhost:6061
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Xcode zeigen
+        run: |
+          mkdir -p "$LOGS"
+          echo "::notice title=iOS-Bau::$(xcodebuild -version | tr '\n' ' ')$(pod --version | sed 's/^/, CocoaPods /')"
+      - name: Natives Projekt erzeugen
+        working-directory: apps/app
+        run: pnpm exec expo prebuild --platform ios --no-install
+        env:
+          CI: '1'
+      - name: CocoaPods installieren
+        working-directory: apps/app/ios
+        run: pod install 2>&1 | tee "$LOGS/pod-install.log"
+      - name: Für den Simulator bauen
+        run: |
+          workspace=$(find apps/app/ios -maxdepth 1 -name '*.xcworkspace' | head -1)
+          scheme=$(basename "$workspace" .xcworkspace)
+          xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO build \
+            > "$LOGS/xcodebuild.log" 2>&1
+          app=$(find build/ios/Build/Products/Release-iphonesimulator -maxdepth 1 -name '*.app' | head -1)
+          echo "APP=$app" >> "$GITHUB_ENV"
+          echo "::notice title=iOS-Bau::$(basename "$app") gebaut, $(du -sh "$app" | cut -f1)"
+      - name: Fehler aus CocoaPods und xcodebuild als Hinweise zeigen
+        if: failure()
+        run: |
+          grep -hE 'error:|\*\* BUILD FAILED \*\*|\[!\]' "$LOGS/pod-install.log" "$LOGS/xcodebuild.log" 2> /dev/null | head -40 > /tmp/ios-fehler.log || true
+          tail -25 "$LOGS/xcodebuild.log" > /tmp/ios-ende.log 2> /dev/null || true
+          node e2e/report-failure.mjs /tmp/ios-fehler.log /tmp/ios-ende.log
+      - name: Im Simulator starten
+        run: bash e2e/ios/simulator.sh "$APP"
+      - name: Protokolle bereitstellen
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-simulator
+          path: /tmp/ios-logs/
+          retention-days: 14
+
   database:
     name: Migrationen und Zusagen der Datenbank
     runs-on: ubuntu-24.04
