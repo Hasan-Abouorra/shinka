@@ -1707,11 +1707,11 @@ Pull Request #19 bringt den ersten Teil.
 
 | Prüfung | Lokal | GitHub-CI |
 | --- | --- | --- |
-| `pnpm verify` | Grün: Lint, Typen, 58 Testdateien mit 1003 Tests, davon 225 für die App und 56 für `@shinka/sync`, Verträge und Architekturregeln | Steht aus |
-| Benachrichtigungen im Browser und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Steht aus |
-| Die achtzehn Browser-Tests aus den Schritten 3 bis 8, Teil 6 | Grün im zweiten Lauf. Im ersten scheiterten die Tests nach dem mit zwei Geräten an der eigenen PowerSync, die neue Sync-Ströme mit 429 ablehnte, weil Browser aus abgebrochenen Läufen noch verbunden waren; nach dem Neustart des Stacks alle grün | Steht aus |
-| Android-Bau und Emulator mit Erinnerung und Löschen beim Abmelden | Nicht ausgeführt: Hier gibt es kein Android SDK | Steht aus |
-| CI-Workflow und Skripte | actionlint und shellcheck ohne Befund | Steht aus |
+| `pnpm verify` | Grün: Lint, Typen, 58 Testdateien mit 1003 Tests, davon 225 für die App und 56 für `@shinka/sync`, Verträge und Architekturregeln | Grün, dieselben 1003 Tests |
+| Benachrichtigungen im Browser und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Grün im ersten Lauf gegen die echte API |
+| Die achtzehn Browser-Tests aus den Schritten 3 bis 8, Teil 6 | Grün im zweiten Lauf. Im ersten scheiterten die Tests nach dem mit zwei Geräten an der eigenen PowerSync, die neue Sync-Ströme mit 429 ablehnte, weil Browser aus abgebrochenen Läufen noch verbunden waren; nach dem Neustart des Stacks alle grün | Alle grün gegen die echte API |
+| Android-Bau und Emulator mit Erinnerung und Löschen beim Abmelden | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün im ersten Lauf: Bau mit `expo-notifications` (APK 45 MB), das Profil nennt „Nächste Erinnerung: „Erinnerung von Android“, morgen 09:00“, `run.sh` fand vorher 1 geplante Erinnerung und nach dem Abmelden keine geplante Benachrichtigung mehr |
+| CI-Workflow und Skripte | actionlint und shellcheck ohne Befund | Im Lauf 51745943438 alle sechs Jobs grün im ersten Versuch |
 | iOS | Nicht gebaut | Nicht gebaut |
 
 ### Bestehende Tests, die angepasst wurden

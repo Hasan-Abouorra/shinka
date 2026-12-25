@@ -31,7 +31,7 @@ Push vom Server braucht Zugänge bei Apple und Google, die es noch nicht gibt; i
 
 ### Tests
 
-10. Vitest für Planen, Ruhezeit, Grenzen und Texte; ein Browser-Test für die Schalter; im Android-Ablauf eine Quest mit Uhrzeit in zwei Minuten, deren Erinnerung `run.sh` im System findet, und nach dem Abmelden keine geplante Benachrichtigung mehr. Für Pull Request #20 entsprechend Widget und Timer.
+10. Vitest für Planen, Ruhezeit, Grenzen und Texte; ein Browser-Test, dass der Browser statt der Schalter einen Hinweis zeigt; im Android-Ablauf eine Quest für morgen um 9 Uhr, deren Erinnerung das Profil nennt, wie das System sie hält, und `run.sh` im System findet, und nach dem Abmelden keine geplante Benachrichtigung mehr. Für Pull Request #20 entsprechend Widget und Timer.
 
 ## Folgen
 
