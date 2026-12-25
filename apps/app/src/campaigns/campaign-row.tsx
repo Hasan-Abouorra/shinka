@@ -1,13 +1,15 @@
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEvents } from '../home/event-data';
 import { lensViewOf } from '../lens-views';
 import type { SyncClient } from '../sync/sync-client';
 import { Icon } from '../ui/icons';
 import { Sigil } from '../ui/sigil';
 import { colors, fonts } from '../ui/theme';
-import { campaignProgress, cardLine, lensOfCampaign, missionsOf, orphanMissions, ratioOf, type Progress } from './data';
-import { useCampaignData } from './hooks';
+import { campaignProgress, cardLine, orphanMissions, ratioOf } from './data';
+import { useCampaignData, useGoalFacts } from './hooks';
 import { ProgressBar } from './parts';
+import { summarize } from './summary';
 
 /**
  * Kampagnen oben im Tab Quests, wie im Prototyp (ADR 0037, Punkt 2): Karten zum Seitwärtsblättern in der
@@ -15,6 +17,8 @@ import { ProgressBar } from './parts';
  */
 export function CampaignRow({ client }: { client: SyncClient }) {
   const data = useCampaignData(client);
+  // Ziele messen Sätze, Wörter und die Serie; die Ereignisse dafür liest Home schon (ADR 0038).
+  const facts = useGoalFacts(client, useEvents());
   if (!data.loaded) {
     return <View style={rowStyles.placeholder} />;
   }
@@ -26,22 +30,29 @@ export function CampaignRow({ client }: { client: SyncClient }) {
         Kampagnen
       </Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={rowStyles.row}>
-        {data.campaigns.map((campaign) => (
-          <Card
-            key={campaign.id}
-            testID={`campaign-card-${campaign.id}`}
-            lens={lensOfCampaign(campaign)}
-            title={campaign.title}
-            progress={campaignProgress(missionsOf(campaign.id, data.missions), data.counts)}
-            onPress={() => router.push({ pathname: '/campaigns/[id]', params: { id: campaign.id } })}
-          />
-        ))}
+        {data.campaigns.map((campaign) => {
+          const summary = summarize(campaign, data.missions, data.counts, facts);
+          return (
+            <Card
+              key={campaign.id}
+              testID={`campaign-card-${campaign.id}`}
+              lens={summary.lens}
+              title={campaign.title}
+              ratio={summary.ratio}
+              line={summary.cardLine}
+              done={summary.done}
+              onPress={() => router.push({ pathname: '/campaigns/[id]', params: { id: campaign.id } })}
+            />
+          );
+        })}
         {orphans.length > 0 && (
           <Card
             testID="campaign-none"
             lens="general"
             title="Ohne Kampagne"
-            progress={campaignProgress(orphans, data.counts)}
+            ratio={ratioOf(campaignProgress(orphans, data.counts))}
+            line={cardLine(campaignProgress(orphans, data.counts))}
+            done={false}
             onPress={() => router.push({ pathname: '/campaigns/[id]', params: { id: 'none' } })}
           />
         )}
@@ -67,23 +78,38 @@ export function CampaignRow({ client }: { client: SyncClient }) {
   );
 }
 
-function Card({ testID, lens, title, progress, onPress }: { testID: string; lens: string; title: string; progress: Progress; onPress: () => void }) {
+function Card({
+  testID,
+  lens,
+  title,
+  ratio,
+  line,
+  done,
+  onPress,
+}: {
+  testID: string;
+  lens: string;
+  title: string;
+  ratio: number;
+  line: string;
+  done: boolean;
+  onPress: () => void;
+}) {
   const color = colors[lensViewOf(lens).color];
-  const percent = Math.round(ratioOf(progress) * 100);
-  const line = cardLine(progress);
+  const percent = Math.round(ratio * 100);
   return (
     <Pressable
       role="button"
       testID={testID}
       accessibilityLabel={`${title}, ${percent} Prozent, ${line}`}
       onPress={onPress}
-      style={({ pressed }) => [rowStyles.card, pressed && rowStyles.pressed]}
+      style={({ pressed }) => [rowStyles.card, done && rowStyles.done, pressed && rowStyles.pressed]}
     >
       <Sigil lens={lens} size={34} />
       <Text style={rowStyles.title} numberOfLines={2}>
         {title}
       </Text>
-      <ProgressBar ratio={ratioOf(progress)} color={color} testID={`${testID}-bar`} />
+      <ProgressBar ratio={ratio} color={color} testID={`${testID}-bar`} />
       <Text style={rowStyles.line} testID={`${testID}-line`}>
         {line}
       </Text>
@@ -119,6 +145,10 @@ const rowStyles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.8,
+  },
+  // Abgeschlossene Kampagnen stehen gedämpft hinter den aktiven (ADR 0038, Punkt 5).
+  done: {
+    opacity: 0.55,
   },
   newCard: {
     borderStyle: 'dashed',

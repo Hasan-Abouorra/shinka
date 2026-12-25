@@ -1,6 +1,7 @@
 import type { StatId } from '@shinka/core';
 import type { LocalWriter } from '@shinka/sync';
 import { titleOf, type MissionRow } from './data';
+import type { CampaignGoal } from './goals';
 
 /**
  * Schreiboperationen der Kampagnen und Missionen (ADR 0037). Wie alle Änderungen gehen sie über den Writer
@@ -23,8 +24,22 @@ export async function renameCampaign(writer: LocalWriter, id: string, title: str
   await writer.update('campaigns', id, { title: requireTitle(title) });
 }
 
-export async function setCampaignStat(writer: LocalWriter, id: string, stat: StatId): Promise<void> {
-  await writer.update('campaigns', id, { stat });
+/** Ein Wechsel des Bereichs entfernt das Ziel, weil es nicht mehr passt (ADR 0038, Punkt 3). */
+export async function setCampaignStat(writer: LocalWriter, id: string, stat: StatId, hasGoal = false): Promise<void> {
+  await writer.update('campaigns', id, hasGoal ? { stat, goal: null } : { stat });
+}
+
+/** Setzt das Ziel als ein Feld mit einem Stempel; `null` entfernt es (ADR 0038, Punkt 7). */
+export async function setCampaignGoal(writer: LocalWriter, id: string, goal: CampaignGoal | null): Promise<void> {
+  await writer.update('campaigns', id, { goal });
+}
+
+export async function completeCampaign(writer: LocalWriter, id: string): Promise<void> {
+  await writer.update('campaigns', id, { status: 'done' });
+}
+
+export async function reopenCampaign(writer: LocalWriter, id: string): Promise<void> {
+  await writer.update('campaigns', id, { status: 'active' });
 }
 
 /**

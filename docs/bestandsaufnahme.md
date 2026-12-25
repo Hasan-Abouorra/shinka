@@ -1,6 +1,6 @@
 # Technische Bestandsaufnahme
 
-- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24. und 25. Dezember 2026 (Abschnitte 13 bis 38). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1`, Abschnitt 30 auf `schritt-8-teil-2`, Abschnitt 31 auf `schritt-8-teil-3`, Abschnitt 32 auf `schritt-8-teil-4`, Abschnitt 33 auf `schritt-8-teil-5`, Abschnitt 34 auf `schritt-8-teil-6`, Abschnitt 35 auf `schritt-8-teil-7a`, Abschnitt 36 auf `schritt-8-teil-7b` Abschnitt 37 auf `schritt-9-xp-meldungen` und Abschnitt 38 auf `schritt-9-kampagnen`
+- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24. und 25. Dezember 2026 (Abschnitte 13 bis 39). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1`, Abschnitt 30 auf `schritt-8-teil-2`, Abschnitt 31 auf `schritt-8-teil-3`, Abschnitt 32 auf `schritt-8-teil-4`, Abschnitt 33 auf `schritt-8-teil-5`, Abschnitt 34 auf `schritt-8-teil-6`, Abschnitt 35 auf `schritt-8-teil-7a`, Abschnitt 36 auf `schritt-8-teil-7b`, Abschnitt 37 auf `schritt-9-xp-meldungen`, Abschnitt 38 auf `schritt-9-kampagnen` und Abschnitt 39 auf `schritt-9-ziele`
 - Grundlage: der Code in diesem Repository und die tatsächlich ausgeführten Prüfungen, nicht die Beschreibungen im Konzept
 
 ## 1. Was es gibt
@@ -1910,3 +1910,62 @@ Lokal, einmalig:
 - Kampagnen lassen sich nur löschen, nicht archivieren; ein Abschluss kommt mit den Zielen in Teil 3.
 - Die Karten zeigen noch keine Bestleistung oder Wortzahl wie im Prototyp, die Fitness-Lens kein Kampagnenziel; das bringt Teil 3.
 - Andere Verweise ins Leere lehnt der Server weiter ab, etwa eine Erkenntnis zu einer Quest, die ein anderes Gerät gelöscht hat, oder eine Verknüpfung zu einer entfernten Teilfrage (ADR 0025).
+
+## 39. Roadmap-Schritt 9, Teil 3: Ziele der Kampagnen
+
+Begonnen am 25. Dezember 2026 nach ADR 0038 (E35), entschieden nach Hasans Anweisung, ohne Rückfrage jeweils die empfohlene Möglichkeit zu nehmen. Dieser Teil macht Kampagnen messbar, wie der Prototyp sie zeigt:
+
+- Ein Ziel je Bereich: Fitness mit einer Übung, Start und Ziel in Kilogramm oder Wiederholungen; Sprachen mit einer Sprache und einer Zahl gelernter Wörter; Rituale mit Wochen in Serie. Entwicklung und Wissen behalten den Fortschritt aus den Quests.
+- Fortschritt und Zeile der Karte kommen aus den eigenen Daten, etwa „Bestleistung 80 kg“, „2 von 4 Wörtern“ oder „Serie seit 8 Wochen“; bei 100 % steht „Ziel erreicht“ davor.
+- Jede Kampagne lässt sich abschließen und wieder öffnen; abgeschlossene stehen hinten und gedämpft.
+- Die Fitness-Lens zeigt für eine Übung mit dem Ziel einer aktiven Fitness-Kampagne den Abschnitt „Kampagne: <Titel>“ mit Start, Bestleistung und Ziel.
+- Migration V9 legt `campaigns.goal` und `campaigns.status` an.
+
+Pull Request #23 bringt diesen Teil.
+
+### Umgesetzt
+
+| Bereich | Inhalt |
+| --- | --- |
+| Datenbank | V9: `campaigns.goal` als `jsonb` mit einer Prüfung der Form je Art (Schlüssel, Typen, Grenzen, ganze Zahlen; in `COALESCE`, weil eine Prüfung mit dem Ergebnis `NULL` als erfüllt gälte), `campaigns.status` mit `active` und `done`, Standard `active` |
+| Sync und Server | `goal` und `status` in der Tabelle `campaigns` des Clients; Server, Sync Streams und Export bleiben unverändert (ADR 0038, Punkt 8) |
+| App | `src/campaigns/goals.ts` mit dem Schema wie in V9, dem Stand je Art, den Zeilen und den Eingaben; `summary.ts` für Karte und Screen und die Zuordnung zur Fitness-Lens; `goal-form.tsx` für den Abschnitt „Ziel“, `fitness-goal.tsx` für den Abschnitt in der Fitness-Lens; `useGoalFacts` liest Sätze, gelernte Wörter und die Serie; der Screen der Kampagne mit Ziel, „Ziel erreicht“, Abschließen und Wieder öffnen; ein Wechsel des Bereichs entfernt das Ziel |
+| Tests | Vitest in `test/goals.test.ts`, auch die Abfrage der gelernten Wörter gegen SQLite; SQL-Prüfung `v9_campaign_goals.sql`; Browser-Test `e2e/goals.mjs`; im Android-Ablauf die Kampagne „Rudern 60 kg“ mit Ziel und ihr Abschnitt in der Fitness-Lens, `run.sh` prüft das Ziel in PostgreSQL |
+
+### Tests und wo sie gelaufen sind
+
+| Prüfung | Lokal | GitHub-CI |
+| --- | --- | --- |
+| `pnpm verify` | Grün: Lint, Typen, 61 Testdateien mit 1052 Tests, davon 274 für die App, Verträge und Architekturregeln; dazu die bekannte Warnung zu OpenAPI | Grün im Lauf 51801161233: 61 Testdateien mit 1052 Tests |
+| SQL-Prüfungen V1 bis V9 | Grün, alle elf gegen PostgreSQL 16 | Grün gegen PostgreSQL 17 |
+| Java: Domäne und Datenbankzugriff | Grün, 103 und 34 Tests, der Datenbankzugriff mit V9 | Grün, 103 und 34 Tests, dazu die Spring-Anwendung mit 239 |
+| Browser-Test der Ziele | Grün, 5 Schritte und die Prüfung der Konsolen, gegen die Nachbildung der API | Grün im ersten Versuch gegen die echte API, PostgreSQL 17 und PowerSync 1.31.1 |
+| Die übrigen zwanzig Browser-Tests | Grün: alle 21 Browser-Tests in einem Durchgang nach einem Neustart des Aufbaus, darunter der Test der Kampagnen mit dem neuen Abschnitt „Ziel“ im Screen | Grün im ersten Versuch |
+| Android-Ablauf mit Kampagnenziel | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün im zweiten Versuch; `run.sh` meldet „Rudern 60 kg“ mit dem Ziel 60 kg Rudern ab 40 kg in PostgreSQL, die Fitness-Lens zeigte „Bestleistung 42,5 kg“. Im ersten Versuch blieb die Sprach-Lens nach dem Tippen auf „Zurück“ offen, während das Testwerkzeug im Emulator abstürzte, lange vor den Kampagnen |
+| iOS | Nicht gebaut | Nicht gebaut |
+
+### Was die CI fand
+
+- Im ersten Lauf von Pull Request #23 scheiterte der Android-Ablauf in der Sprach-Lens: Das Tippen auf „Zurück“ schloss die Details nicht, und im Protokoll des Systems stürzte gleichzeitig die Instrumentierung von Maestro ab. Dieselbe Stelle blieb schon in den Abschnitten 25 und 26 hängen; der Schritt liegt vor allem, was dieser Teil ändert. Die Wiederholung des Jobs war grün.
+
+### Bestehende Tests, die angepasst wurden
+
+Keine Prüfung wurde entfernt oder abgeschwächt.
+
+- Im Screen einer Fitness-Kampagne steht jetzt das Ziel über den Missionen. Der Android-Ablauf aus Teil 2 scrollt deshalb zur Eingabe der Mission und danach zurück zu „Zurück“, statt beides ohne Scrollen zu erwarten; geprüft wird dasselbe.
+- Der Schritt „Fehler als Hinweise zeigen“ in der CI liest jetzt auch die Konsolen der Tests für Kampagnen und Ziele; die der Kampagnen fehlte dort seit Teil 2.
+
+### Aussagekraft
+
+Lokal, einmalig:
+
+- Vitest erkennt alle 11 eingebauten Fehler: Ziel unter dem Start gilt als gültig, Anteil ohne Start, Ziel gilt in jedem Bereich, Wörter mit zwei Karten doppelt gezählt, Wörter ohne Bewertung gezählt, Karte ohne „Ziel erreicht“, abgeschlossene Kampagnen vorn, Wechsel des Bereichs behält das Ziel, Fitness-Lens mit abgeschlossenen Kampagnen, Komma nicht gelesen, Eingabe mit Ziel gleich Start. Den letzten Fehler erkannte Vitest erst nach einem zusätzlichen Fall; vorher prüfte der Test nur ein Ziel unter dem Start.
+- Die SQL-Prüfung erkennt alle 6 eingebauten Fehler in V9: ohne `COALESCE`, Ziel gleich Start, Status `archived`, Sprache ohne UUID, fremde Schlüssel, Wiederholungen mit Komma.
+- Der Browser-Test erkennt alle 5 eingebauten Fehler: Fitness-Lens mit abgeschlossenen Kampagnen, Wechsel des Bereichs behält das Ziel beim Server, Wörter ohne Bewertung gezählt, abgeschlossene Kampagnen vorn, Ziel unter dem Start gespeichert.
+
+### Bewusste Grenzen
+
+- Gelernt heißt: Eine Karte des Eintrags wurde mindestens einmal bewertet. Ein Wort, das man danach wieder vergisst, zählt weiter.
+- Die Bestleistung zählt eine Übung nach ihrem Namen wie „Letztes Mal“; „Bankdrücken“ und „Bankdrücken Kurzhantel“ sind zwei Übungen.
+- Setzen zwei Geräte zugleich ein Ziel, gewinnt eines als Ganzes nach dem Feldstempel (E9); Übung, Start und Ziel mischen sich nicht.
+- Meilensteine einer Sprache aus ihrem Ziel und Belohnungen kommen später, Wochen-Arcs in Teil 4.

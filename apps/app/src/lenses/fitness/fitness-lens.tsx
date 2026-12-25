@@ -21,6 +21,7 @@ import { completeQuestRow } from '../../quests/actions';
 import { dayLabel } from '../../quests/labels';
 import type { QuestRow } from '../../quests/rows';
 import { useToday } from '../../quests/today';
+import { FitnessCampaignGoals } from '../../campaigns/fitness-goal';
 import { useRows } from '../../sync/hooks';
 import type { SyncClient } from '../../sync/sync-client';
 import { useLayout } from '../../ui/layout';
@@ -47,6 +48,7 @@ export function FitnessLens({ client, quest, timeZone }: { client: SyncClient; q
   // XP nennt die Meldung nur bei „Voll“ oder mit „XP in Meldungen“ (ADR 0036).
   const xpInMessages = useShowsXpInMessages();
   const plan = useMemo(() => planRows.map(plannedExerciseOf).filter(isPresent), [planRows]);
+  const exerciseNames = useMemo(() => plan.map((exercise) => exercise.name), [plan]);
   const sets = useMemo(() => setRows.map(loggedSetOf).filter(isPresent), [setRows]);
   const today = useToday(timeZone);
   const occurrence = occurrenceOf(quest, today);
@@ -242,6 +244,9 @@ export function FitnessLens({ client, quest, timeZone }: { client: SyncClient; q
       </View>
 
       <Compare workout={workout} />
+
+      {/* Kampagnenziel zu einer Übung dieser Quest, wie im Prototyp (ADR 0038, Punkt 6). */}
+      <FitnessCampaignGoals client={client} exercises={exerciseNames} sets={sets} />
 
       {!closed && workout.doneSets > 0 && !workout.planDone && (
         <Pressable role="button" testID="fitness-finish" disabled={busy} style={styles.secondary} onPress={finish}>

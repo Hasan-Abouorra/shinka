@@ -4,7 +4,8 @@
 # 0030): Progress mit Radar und das Profil; dann das Board und der Status in den Details. Schritt 5 (ADR 0022): die Fitness-Lens mit Stepper, Satz abschließen, Pausentimer und
 # Trainingsmodus; ADR 0023: die Dev-Lens. Schritt 6 (ADR 0024): eine Sprache aus der Schnellerfassung
 # und eine bewertete Karte, ADR 0026: dazu die Übungsform Hören; ADR 0025: eine Recherche mit Quelle,
-# Teilfrage und Erkenntnis. Schritt 9, Teil 2 (ADR 0037): eine Kampagne mit Mission und Quest. Danach zurück
+# Teilfrage und Erkenntnis. Schritt 9, Teil 2 (ADR 0037): eine Kampagne mit Mission und Quest; Teil 3 (ADR 0038):
+# eine Kampagne mit Ziel, deren Abschnitt in der Fitness-Lens die Bestleistung zeigt. Danach zurück
 # zur Sync-Testansicht, auf der Teil 2 weiterläuft. Eingaben
 # bleiben ohne Umlaute, weil Maestro sie unter Android nicht sicher tippt.
 appId: app.shinka
@@ -259,6 +260,95 @@ name: Quest erfassen und abhaken
 - extendedWaitUntil:
     visible: ".*0 von 3 Sätzen.*"
     timeout: 15000
+# Schritt 9, Teil 3 (ADR 0038): eine Kampagne „Rudern 60 kg“ mit dem Ziel 60 kg Rudern ab 40 kg, bevor die Lens
+# aufgeht. Die Felder des Ziels liegen auf kleinen Bildschirmen unter dem Rand; run.sh prüft das Ziel in PostgreSQL.
+- scrollUntilVisible:
+    element:
+      id: campaign-new
+    direction: UP
+    timeout: 15000
+- tapOn:
+    id: campaign-new
+- extendedWaitUntil:
+    visible:
+      id: campaign-form-title
+    timeout: 15000
+- tapOn:
+    id: campaign-form-title
+- inputText: Rudern 60 kg
+- hideKeyboard
+- tapOn:
+    id: campaign-form-area-FIT
+- tapOn:
+    id: campaign-form-submit
+- extendedWaitUntil:
+    visible:
+      id: campaign-back
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: goal-exercise
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    id: goal-exercise
+- inputText: Rudern
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: goal-start
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    id: goal-start
+- inputText: "40"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: goal-target
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    id: goal-target
+- inputText: "60"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: goal-save
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    id: goal-save
+- scrollUntilVisible:
+    element:
+      id: goal-current
+      text: "60 kg Rudern, Start 40 kg"
+    direction: UP
+    centerElement: true
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: campaign-progress
+      text: "Noch kein Satz, Start 40 kg"
+    direction: UP
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: campaign-back
+    direction: UP
+    timeout: 15000
+- tapOn:
+    id: campaign-back
+- scrollUntilVisible:
+    element:
+      text: ".*0 von 3 Sätzen.*"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
 - tapOn:
     text: "Rudern"
 - extendedWaitUntil:
@@ -355,6 +445,14 @@ name: Quest erfassen und abhaken
 - assertVisible:
     id: fitness-sets
     text: "2 von 3"
+# ADR 0038, Punkt 6: Der Abschnitt der Kampagne steht unter dem Vergleich und zeigt die Bestleistung aus den Sätzen.
+- scrollUntilVisible:
+    element:
+      id: "fitness-campaign-.*-best"
+      text: "Bestleistung 42[,.]5 kg"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
 - scrollUntilVisible:
     element:
       id: detail-back
@@ -944,9 +1042,16 @@ name: Quest erfassen und abhaken
     id: campaign-form-area-FIT
 - tapOn:
     id: campaign-form-submit
+# Seit Teil 3 (ADR 0038) steht das Ziel einer Fitness-Kampagne über den Missionen; die Eingabe liegt darunter.
 - extendedWaitUntil:
     visible:
+      id: campaign-back
+    timeout: 15000
+- scrollUntilVisible:
+    element:
       id: mission-new-input
+    direction: DOWN
+    centerElement: true
     timeout: 15000
 - tapOn:
     id: mission-new-input
@@ -990,9 +1095,10 @@ name: Quest erfassen und abhaken
     timeout: 15000
 - tapOn:
     id: mission-back
-- extendedWaitUntil:
-    visible:
+- scrollUntilVisible:
+    element:
       id: campaign-back
+    direction: UP
     timeout: 15000
 - tapOn:
     id: campaign-back

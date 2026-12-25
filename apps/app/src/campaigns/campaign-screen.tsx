@@ -8,10 +8,18 @@ import type { SyncClient } from '../sync/sync-client';
 import { Icon } from '../ui/icons';
 import { Sigil } from '../ui/sigil';
 import { colors } from '../ui/theme';
-import { createMission, deleteCampaign, renameCampaign, setCampaignStat } from './actions';
+import { useLanguages } from '../languages/hooks';
+import {
+  completeCampaign,
+  createMission,
+  deleteCampaign,
+  renameCampaign,
+  reopenCampaign,
+  setCampaignGoal,
+  setCampaignStat,
+} from './actions';
 import {
   campaignProgress,
-  lensOfCampaign,
   missionLine,
   missionProgress,
   missionsOf,
@@ -21,9 +29,11 @@ import {
   statOf,
   titleOf,
 } from './data';
-import { useCampaignData } from './hooks';
+import { GoalForm } from './goal-form';
+import { useCampaignData, useGoalFactsAlone } from './hooks';
 import { AreaChips, back, InlineTitle, ProgressBar } from './parts';
 import { styles } from './styles';
+import { summarize } from './summary';
 
 /** Kennung der Sammelseite für Missionen ohne Kampagne (ADR 0037, Punkt 12). */
 export const NO_CAMPAIGN = 'none';
@@ -34,6 +44,8 @@ export const NO_CAMPAIGN = 'none';
  */
 export function CampaignScreen({ client, id }: { client: SyncClient; id: string }) {
   const data = useCampaignData(client);
+  const facts = useGoalFactsAlone(client);
+  const languages = useLanguages(client);
   const profile = useProfile(client);
   const today = todayIn(profile.timeZone);
   const [message, setMessage] = useState<string | null>(null);
@@ -60,9 +72,12 @@ export function CampaignScreen({ client, id }: { client: SyncClient; id: string 
   }
 
   const missions = campaign === null ? orphanMissions(data.missions, data.campaigns) : missionsOf(campaign.id, data.missions);
-  const progress = campaignProgress(missions, data.counts);
-  const lens = campaign === null ? 'general' : lensOfCampaign(campaign);
+  // Mit Ziel misst die Kampagne das Ziel, sonst die Quests ihrer Missionen (ADR 0038, Punkt 2).
+  const summary = campaign === null ? null : summarize(campaign, data.missions, data.counts, facts);
+  const progress = summary?.progress ?? campaignProgress(missions, data.counts);
+  const lens = summary?.lens ?? 'general';
   const view = lensViewOf(lens);
+  const stat = campaign === null ? null : statOf(campaign.stat);
   const newTitle = titleOf(missionTitle);
 
   const run = async (action: () => Promise<string | null>) => {
@@ -124,10 +139,20 @@ export function CampaignScreen({ client, id }: { client: SyncClient; id: string 
         )}
 
         <View style={styles.section}>
-          <ProgressBar ratio={ratioOf(progress)} color={colors[view.color]} testID="campaign-progress-bar" />
+          <ProgressBar ratio={summary?.ratio ?? ratioOf(progress)} color={colors[view.color]} testID="campaign-progress-bar" />
           <Text style={styles.body} testID="campaign-progress">
-            {progressLine(progress)}
+            {summary?.progressLine ?? progressLine(progress)}
           </Text>
+          {summary !== null && summary.reached && !summary.done && (
+            <Text style={styles.message} testID="campaign-reached">
+              Ziel erreicht. Du kannst die Kampagne abschließen.
+            </Text>
+          )}
+          {summary !== null && summary.done && (
+            <Text style={styles.muted} testID="campaign-done">
+              Abgeschlossen. Ihre Missionen und Quests bleiben, wie sie sind.
+            </Text>
+          )}
         </View>
 
         {message !== null && (
@@ -140,14 +165,35 @@ export function CampaignScreen({ client, id }: { client: SyncClient; id: string 
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Bereich</Text>
             <AreaChips
-              value={statOf(campaign.stat)}
+              value={stat}
               testPrefix="campaign-area"
-              onPick={(stat) => void run(async () => {
-                await setCampaignStat(client.writer, campaign.id, stat);
-                return null;
-              })}
+              onPick={(next) => {
+                if (next === stat) {
+                  return;
+                }
+                void run(async () => {
+                  // Ein Wechsel des Bereichs entfernt das Ziel (ADR 0038, Punkt 3).
+                  const hasGoal = (campaign.goal ?? null) !== null;
+                  await setCampaignStat(client.writer, campaign.id, next, hasGoal);
+                  return hasGoal ? 'Bereich gewechselt; das Ziel passte nicht mehr und ist entfernt.' : null;
+                });
+              }}
             />
           </View>
+        )}
+
+        {campaign !== null && stat !== null && (
+          <GoalForm
+            key={`${stat}:${campaign.goal ?? ''}`}
+            stat={stat}
+            goal={summary?.goal ?? null}
+            languages={languages}
+            busy={busy}
+            onSave={(goal) => void run(async () => {
+              await setCampaignGoal(client.writer, campaign.id, goal);
+              return goal === null ? 'Ziel entfernt.' : 'Ziel gesetzt.';
+            })}
+          />
         )}
 
         <View style={styles.section}>
@@ -206,6 +252,34 @@ export function CampaignScreen({ client, id }: { client: SyncClient; id: string 
             </View>
           )}
         </View>
+
+        {campaign !== null && summary !== null && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Abschluss</Text>
+            <View style={styles.wrap}>
+              {summary.done ? (
+                <Pressable role="button" testID="campaign-reopen" style={styles.secondary} onPress={() => void run(async () => {
+                  await reopenCampaign(client.writer, campaign.id);
+                  return 'Wieder offen.';
+                })}>
+                  <Text style={styles.secondaryText}>Wieder öffnen</Text>
+                </Pressable>
+              ) : (
+                <Pressable
+                  role="button"
+                  testID="campaign-complete"
+                  style={summary.reached ? styles.primary : styles.secondary}
+                  onPress={() => void run(async () => {
+                    await completeCampaign(client.writer, campaign.id);
+                    return 'Kampagne abgeschlossen.';
+                  })}
+                >
+                  <Text style={summary.reached ? styles.primaryText : styles.secondaryText}>Kampagne abschließen</Text>
+                </Pressable>
+              )}
+            </View>
+          </View>
+        )}
 
         {campaign !== null && (
           <View style={styles.section}>
