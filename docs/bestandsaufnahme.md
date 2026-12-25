@@ -2161,11 +2161,11 @@ Pull Request #27 behebt das und prüft jeden Screen in der CI.
 
 | Prüfung | Lokal | GitHub-CI |
 | --- | --- | --- |
-| `pnpm verify` | Grün: Lint, Typen, 64 Testdateien mit 1088 Tests, davon 307 für die App, Verträge und Architekturregeln; dazu die bekannte Warnung zu OpenAPI | Ausstehend |
-| SQL-Prüfungen und Java | Unverändert; dieser Schritt ändert weder Datenbank noch Server | Ausstehend |
-| Browser-Test der Barrierefreiheit | Grün, 6 Schritte und die Prüfung der Konsolen: 139 Prüfungen ohne Verstoß, gegen die Nachbildung der API, in 3 Minuten 40 Sekunden | Ausstehend |
-| Die übrigen vierundzwanzig Browser-Tests | Im ersten Durchgang nach einem Neustart des Aufbaus 23 von 25 grün: `board` las noch `aria-selected` und ist angepasst, danach grün; `adaptations` scheiterte, während daneben ein zweiter Test lief, und war allein grün | Ausstehend |
-| Android-Ablauf | Nicht ausgeführt: Hier gibt es kein Android SDK | Ausstehend |
+| `pnpm verify` | Grün: Lint, Typen, 64 Testdateien mit 1088 Tests, davon 307 für die App, Verträge und Architekturregeln; dazu die bekannte Warnung zu OpenAPI | Grün im Lauf 51841694788: 64 Testdateien mit 1088 Tests |
+| SQL-Prüfungen und Java | Unverändert; dieser Schritt ändert weder Datenbank noch Server | Grün gegen PostgreSQL 17; Java 103 und 34 Tests, dazu die Spring-Anwendung mit 239 |
+| Browser-Test der Barrierefreiheit | Grün, 6 Schritte und die Prüfung der Konsolen: 139 Prüfungen ohne Verstoß, gegen die Nachbildung der API, in 3 Minuten 40 Sekunden | Grün im ersten Versuch gegen die echte API, PostgreSQL 17 und PowerSync 1.31.1: 140 Prüfungen ohne Verstoß in 4 Minuten 7 Sekunden. Der Browser-Job brauchte damit 23 Minuten 36 Sekunden von 30 |
+| Die übrigen vierundzwanzig Browser-Tests | Grün: alle 25 Browser-Tests in einem Durchgang nach einem Neustart des Aufbaus. Im Durchgang davor las `board` noch `aria-selected` (angepasst), und `adaptations` scheiterte, während daneben ein zweiter Test lief | Grün im ersten Versuch |
+| Android-Ablauf | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün im ersten Versuch; der Tipp auf die neue Mission über ihre Kennung trifft. Die zwei Teile dauerten 5 Minuten 12 Sekunden und 4 Minuten 30 Sekunden |
 | iOS | Nicht gebaut | Nicht gebaut |
 
 ### Bestehende Tests, die angepasst wurden
