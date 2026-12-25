@@ -1936,13 +1936,17 @@ Pull Request #23 bringt diesen Teil.
 
 | Prüfung | Lokal | GitHub-CI |
 | --- | --- | --- |
-| `pnpm verify` | Grün: Lint, Typen, 61 Testdateien mit 1052 Tests, davon 274 für die App, Verträge und Architekturregeln; dazu die bekannte Warnung zu OpenAPI | Ausstehend |
-| SQL-Prüfungen V1 bis V9 | Grün, alle elf gegen PostgreSQL 16 | Ausstehend |
-| Java: Domäne und Datenbankzugriff | Grün, 103 und 34 Tests, der Datenbankzugriff mit V9 | Ausstehend, dazu die Spring-Anwendung |
-| Browser-Test der Ziele | Grün, 5 Schritte und die Prüfung der Konsolen, gegen die Nachbildung der API | Ausstehend |
-| Die übrigen zwanzig Browser-Tests | Grün: alle 21 Browser-Tests in einem Durchgang nach einem Neustart des Aufbaus, darunter der Test der Kampagnen mit dem neuen Abschnitt „Ziel“ im Screen | Ausstehend |
-| Android-Ablauf mit Kampagnenziel | Nicht ausgeführt: Hier gibt es kein Android SDK | Ausstehend |
+| `pnpm verify` | Grün: Lint, Typen, 61 Testdateien mit 1052 Tests, davon 274 für die App, Verträge und Architekturregeln; dazu die bekannte Warnung zu OpenAPI | Grün im Lauf 51801161233: 61 Testdateien mit 1052 Tests |
+| SQL-Prüfungen V1 bis V9 | Grün, alle elf gegen PostgreSQL 16 | Grün gegen PostgreSQL 17 |
+| Java: Domäne und Datenbankzugriff | Grün, 103 und 34 Tests, der Datenbankzugriff mit V9 | Grün, 103 und 34 Tests, dazu die Spring-Anwendung mit 239 |
+| Browser-Test der Ziele | Grün, 5 Schritte und die Prüfung der Konsolen, gegen die Nachbildung der API | Grün im ersten Versuch gegen die echte API, PostgreSQL 17 und PowerSync 1.31.1 |
+| Die übrigen zwanzig Browser-Tests | Grün: alle 21 Browser-Tests in einem Durchgang nach einem Neustart des Aufbaus, darunter der Test der Kampagnen mit dem neuen Abschnitt „Ziel“ im Screen | Grün im ersten Versuch |
+| Android-Ablauf mit Kampagnenziel | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün im zweiten Versuch; `run.sh` meldet „Rudern 60 kg“ mit dem Ziel 60 kg Rudern ab 40 kg in PostgreSQL, die Fitness-Lens zeigte „Bestleistung 42,5 kg“. Im ersten Versuch blieb die Sprach-Lens nach dem Tippen auf „Zurück“ offen, während das Testwerkzeug im Emulator abstürzte, lange vor den Kampagnen |
 | iOS | Nicht gebaut | Nicht gebaut |
+
+### Was die CI fand
+
+- Im ersten Lauf von Pull Request #23 scheiterte der Android-Ablauf in der Sprach-Lens: Das Tippen auf „Zurück“ schloss die Details nicht, und im Protokoll des Systems stürzte gleichzeitig die Instrumentierung von Maestro ab. Dieselbe Stelle blieb schon in den Abschnitten 25 und 26 hängen; der Schritt liegt vor allem, was dieser Teil ändert. Die Wiederholung des Jobs war grün.
 
 ### Bestehende Tests, die angepasst wurden
 
