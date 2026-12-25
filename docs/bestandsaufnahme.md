@@ -1642,12 +1642,12 @@ Pull Request #18 bringt Teil 6.
 
 | Prüfung | Lokal | GitHub-CI |
 | --- | --- | --- |
-| `pnpm verify` | Grün: Lint, Typen, 57 Testdateien mit 995 Tests, davon 217 für die App, Verträge und Architekturregeln | Steht aus |
-| Herausforderungen und Combo-Zähler, 7 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Steht aus |
-| Die siebzehn Browser-Tests aus den Schritten 3 bis 8, Teil 5 | Alle grün gegen die Nachbildung der API | Steht aus |
-| Datenbank und Backend | Unverändert, keine Migration | Steht aus |
-| Android-Bau und Emulator | Nicht ausgeführt: Hier gibt es kein Android SDK | Steht aus |
-| CI-Workflow und Skripte | actionlint ohne Befund | Steht aus |
+| `pnpm verify` | Grün: Lint, Typen, 57 Testdateien mit 995 Tests, davon 217 für die App, Verträge und Architekturregeln | Grün, dieselben 995 Tests |
+| Herausforderungen und Combo-Zähler, 7 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Grün im ersten Lauf gegen die echte API |
+| Die siebzehn Browser-Tests aus den Schritten 3 bis 8, Teil 5 | Alle grün gegen die Nachbildung der API | Alle grün gegen die echte API |
+| Datenbank und Backend | Unverändert, keine Migration | Grün: alle SQL-Prüfungen, Domäne 95, Datenbankzugriff 33 und Spring-Anwendung 239 Testfälle |
+| Android-Bau und Emulator | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün im zweiten Versuch mit dem Abschnitt der Herausforderungen in Explore; im ersten Versuch der bekannte Wackler bei `dev-bug-0` (Abschnitt 28), lange vor Explore |
+| CI-Workflow und Skripte | actionlint ohne Befund | Im Lauf 51734249891 alle sechs Jobs grün, der Emulator-Job im zweiten Versuch |
 | iOS | Nicht gebaut | Nicht gebaut |
 
 ### Was beim Bauen auffiel
