@@ -20,6 +20,7 @@ function quest(overrides: Partial<QuestRow> = {}): QuestRow {
     due_tz: null,
     recurrence_rule: null,
     payload: '{"v":1}',
+    mission_id: null,
     created_at: null,
     updated_at: null,
     ...overrides,

@@ -10,12 +10,14 @@ export interface QuestRow {
   readonly due_tz: string | null;
   readonly recurrence_rule: string | null;
   readonly payload: string | null;
+  /** Mission der Quest (ADR 0037); kann ins Leere zeigen, bis der Sync die Löschung bringt. */
+  readonly mission_id: string | null;
   readonly created_at: string | null;
   readonly updated_at: string | null;
 }
 
 export const QUEST_COLUMNS =
-  'id, title, lens, status, priority, due_on, due_at, due_tz, recurrence_rule, payload, created_at, updated_at';
+  'id, title, lens, status, priority, due_on, due_at, due_tz, recurrence_rule, payload, mission_id, created_at, updated_at';
 
 /** Archivierte Quests zeigt die Liste nicht; sie bleiben für Export und Verlauf. */
 export const VISIBLE_QUESTS = `SELECT ${QUEST_COLUMNS} FROM quests WHERE status <> 'archived'`;

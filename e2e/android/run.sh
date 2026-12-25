@@ -157,6 +157,19 @@ if [ "$knowledge" != "1 1" ]; then
   exit 1
 fi
 report "Wissens-Lens auf Android: Quelle mit zehn gelesenen Seiten und eine Erkenntnis mit Tag, Verknüpfung zur Teilfrage und Ereignis liegen in PostgreSQL"
+# Kampagnen (ADR 0037): „Halbmarathon laufen“ für Fitness mit der Mission „Grundlagenausdauer“ und darin die
+# Quest aus der Mission heraus.
+campaign=""
+for _ in $(seq 1 30); do
+  campaign=$(docker exec postgres psql -U shinka -d shinka -tAc "SELECT count(*) FROM quests q JOIN missions m ON m.id = q.mission_id JOIN campaigns c ON c.id = m.campaign_id WHERE c.title = 'Halbmarathon laufen' AND c.stat = 'FIT' AND m.title = 'Grundlagenausdauer' AND m.status = 'active' AND q.title LIKE 'Lauf 5 km%'")
+  [ "$campaign" = "1" ] && break
+  sleep 2
+done
+if [ "$campaign" != "1" ]; then
+  echo "::error::Kampagne, Mission oder die Quest darin fehlen beim Server (gefunden: $campaign)"
+  exit 1
+fi
+report "Kampagnen auf Android: „Halbmarathon laufen“ mit der Mission „Grundlagenausdauer“ und der Quest daraus liegen in PostgreSQL"
 # Home (ADR 0027): der Rasttag von heute als Ereignis ohne fachlichen Schlüssel, für den Tag des Ereignisses.
 # ADR 0028: dazu die Quest, die auf Home abgehakt wurde, erledigt und mit ihrem Ereignis.
 home=""

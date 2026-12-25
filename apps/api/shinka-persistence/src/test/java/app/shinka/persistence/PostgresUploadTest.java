@@ -324,6 +324,55 @@ class PostgresUploadTest {
     }
 
     @Test
+    void speichertVerspaeteteZeilenOhneGeloeschteMissionUndKampagne() throws SQLException {
+        // ADR 0037, Punkt 11: Ohne Netz entstanden, nachdem ein anderes Gerät Mission und Kampagne gelöscht hat.
+        UUID campaign = newId();
+        UUID mission = newId();
+        Map<String, Object> campaignData = new HashMap<>(Map.of("user_id", user.toString(), "title", "100 kg Bankdrücken", "stat", "FIT"));
+        assertEquals(UploadStatus.APPLIED, upload(put("campaigns", campaign, campaignData, stamp(-HOUR, 0, PHONE))).status());
+        Map<String, Object> missionData = new HashMap<>(Map.of("user_id", user.toString(), "campaign_id", campaign.toString(),
+                "title", "Grundkraft", "status", "active"));
+        assertEquals(UploadStatus.APPLIED, upload(put("missions", mission, missionData, stamp(-HOUR, 1, PHONE))).status());
+        UUID kept = newId();
+        Map<String, Object> keptData = quest("In der Mission");
+        keptData.put("mission_id", mission.toString());
+        assertEquals(UploadStatus.APPLIED, upload(put("quests", kept, keptData, stamp(-HOUR, 2, PHONE))).status());
+        assertEquals(mission.toString(), text("SELECT mission_id::text FROM quests WHERE id = ?", kept));
+
+        assertEquals(UploadStatus.APPLIED, upload(new UploadOperation(OpType.DELETE, "missions", mission, Map.of())).status());
+        assertEquals(UploadStatus.APPLIED, upload(new UploadOperation(OpType.DELETE, "campaigns", campaign, Map.of())).status());
+        // Die Datenbank leert die Zuordnung der vorhandenen Quest selbst (ON DELETE SET NULL).
+        assertNull(text("SELECT mission_id::text FROM quests WHERE id = ?", kept));
+
+        UUID late = newId();
+        Map<String, Object> lateData = quest("Ohne Netz in der Mission angelegt");
+        lateData.put("mission_id", mission.toString());
+        UploadResult lateQuest = upload(put("quests", late, lateData, stamp(-MINUTE, 0, LAPTOP)));
+        assertEquals(UploadStatus.APPLIED, lateQuest.status());
+        assertTrue(lateQuest.reason().contains("mission_id"), lateQuest.reason());
+        assertEquals("Ohne Netz in der Mission angelegt", text("SELECT title FROM quests WHERE id = ?", late));
+        assertNull(text("SELECT mission_id::text FROM quests WHERE id = ?", late));
+
+        UUID lateMission = newId();
+        Map<String, Object> lateMissionData = new HashMap<>(Map.of("user_id", user.toString(), "campaign_id", campaign.toString(),
+                "title", "Ohne Netz in der Kampagne angelegt", "status", "active"));
+        assertEquals(UploadStatus.APPLIED, upload(put("missions", lateMission, lateMissionData, stamp(-MINUTE, 1, LAPTOP))).status());
+        assertNull(text("SELECT campaign_id::text FROM missions WHERE id = ?", lateMission));
+
+        // Die Mission eines anderen Kontos zählt wie eine fehlende; die Quest bleibt bei ihrem Konto.
+        UUID other = newId();
+        execute(connection, "INSERT INTO users (id) VALUES (?)", other);
+        UUID foreign = newId();
+        execute(connection, "INSERT INTO missions (id, user_id, title) VALUES (?, ?, 'Fremd')", foreign, other);
+        UUID probe = newId();
+        Map<String, Object> probeData = quest("Verweis auf ein fremdes Konto");
+        probeData.put("mission_id", foreign.toString());
+        assertEquals(UploadStatus.APPLIED, upload(put("quests", probe, probeData, stamp(-MINUTE, 2, LAPTOP))).status());
+        assertNull(text("SELECT mission_id::text FROM quests WHERE id = ?", probe));
+        assertEquals(0, count("SELECT count(*) FROM upload_errors WHERE user_id = ?", user));
+    }
+
+    @Test
     void kenntNurTabellenUndSpaltenDesSchemas() throws SQLException {
         SchemaCatalog catalog = SchemaCatalog.load(connection);
         assertTrue(catalog.hasTable("quests"));

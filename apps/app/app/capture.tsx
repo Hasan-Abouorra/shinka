@@ -1,10 +1,13 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { captureQuest, LENSES, questDraft, SOURCE_TYPE_LABELS, type CaptureResult, type LensId, type QuestDraft, type SourceType } from '@shinka/lenses';
 import { useAccount } from '../src/account/account';
 import { todayIn, useProfile } from '../src/account/profile';
 import { messageOf } from '../src/account/text';
+import { missionOptions } from '../src/campaigns/data';
+import { useCampaignData } from '../src/campaigns/hooks';
+import { MissionChips } from '../src/campaigns/parts';
 import { languageIdFor, type Language } from '../src/languages/data';
 import { useLanguages } from '../src/languages/hooks';
 import { LENS_VIEWS, lensViewOf } from '../src/lens-views';
@@ -31,6 +34,8 @@ const EXAMPLES = [
  */
 export default function CaptureScreen() {
   const account = useAccount();
+  // Aus einer Mission heraus ist sie vorgewählt (ADR 0037, Punkt 7).
+  const { mission } = useLocalSearchParams<{ mission?: string }>();
   if (account.phase !== 'ready' || account.client === null) {
     return (
       <View style={styles.sheet}>
@@ -38,7 +43,7 @@ export default function CaptureScreen() {
       </View>
     );
   }
-  return <Capture client={account.client} />;
+  return <Capture client={account.client} presetMission={typeof mission === 'string' && mission !== '' ? mission : null} />;
 }
 
 function close() {
@@ -49,15 +54,23 @@ function close() {
   }
 }
 
-function Capture({ client }: { client: SyncClient }) {
+function Capture({ client, presetMission }: { client: SyncClient; presetMission: string | null }) {
   const profile = useProfile(client);
   const today = todayIn(profile.timeZone);
   const languages = useLanguages(client);
+  const campaignData = useCampaignData(client);
   const [text, setText] = useState('');
   const [chosen, setChosen] = useState<LensId | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [created, setCreated] = useState<QuestDraft | null>(null);
+  const [created, setCreated] = useState<{ readonly draft: QuestDraft; readonly mission: string | null } | null>(null);
+  const [missionId, setMissionId] = useState<string | null>(presetMission);
+  const missions = useMemo(
+    () => missionOptions(campaignData.missions, campaignData.campaigns, presetMission),
+    [campaignData.missions, campaignData.campaigns, presetMission],
+  );
+  // Eine Mission, die es inzwischen nicht mehr gibt, zählt als keine.
+  const mission = missions.find((option) => option.id === missionId) ?? null;
 
   const hasText = text.trim() !== '';
   const result = useMemo<CaptureResult | null>(
@@ -79,11 +92,11 @@ function Capture({ client }: { client: SyncClient }) {
     setBusy(true);
     setError(null);
     try {
-      await createQuest(client.writer, draft, profile.timeZone);
+      await createQuest(client.writer, draft, profile.timeZone, mission?.id ?? null);
       if (chosen !== null) {
         await learnCorrection(client, profile, text, today, chosen);
       }
-      setCreated(draft);
+      setCreated({ draft, mission: mission?.title ?? null });
       setText('');
       setChosen(null);
     } catch (thrown) {
@@ -94,7 +107,7 @@ function Capture({ client }: { client: SyncClient }) {
   };
 
   if (created !== null) {
-    return <Created draft={created} onAgain={() => setCreated(null)} />;
+    return <Created draft={created.draft} mission={created.mission} onAgain={() => setCreated(null)} />;
   }
 
   const lens = result?.lens ?? null;
@@ -153,6 +166,13 @@ function Capture({ client }: { client: SyncClient }) {
 
         {result !== null && draft !== null && (
           <Detection result={result} draft={draft} chosen={chosen} today={today} languages={languages} onChoose={setChosen} />
+        )}
+
+        {missions.length > 0 && (hasText || mission !== null) && (
+          <View style={styles.field} testID="capture-mission">
+            <Text style={styles.label}>Mission</Text>
+            <MissionChips options={missions} selected={mission?.id ?? null} onPick={setMissionId} testPrefix="capture-mission" />
+          </View>
         )}
 
         {error !== null && (
@@ -359,7 +379,7 @@ function exerciseOf(draft: QuestDraft): string | null {
   return payload !== undefined && typeof payload.name === 'string' ? payload.name : null;
 }
 
-function Created({ draft, onAgain }: { draft: QuestDraft; onAgain: () => void }) {
+function Created({ draft, mission, onAgain }: { draft: QuestDraft; mission: string | null; onAgain: () => void }) {
   const view = lensViewOf(draft.lens);
   return (
     <View style={styles.sheet}>
@@ -371,6 +391,11 @@ function Created({ draft, onAgain }: { draft: QuestDraft; onAgain: () => void })
             „{draft.title}“ liegt jetzt in Quests unter {view.label}.
           </Text>
           {exerciseOf(draft) !== null && <Text style={styles.muted}>Dazu die Übung {exerciseOf(draft)} im Trainingsplan.</Text>}
+          {mission !== null && (
+            <Text style={styles.muted} testID="capture-created-mission">
+              Sie gehört zur Mission „{mission}“.
+            </Text>
+          )}
           <View style={styles.wrap}>
             <Pressable role="button" testID="capture-done" style={styles.primarySmall} onPress={close}>
               <Text style={styles.primaryText}>Fertig</Text>

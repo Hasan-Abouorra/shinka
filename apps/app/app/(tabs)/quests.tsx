@@ -5,6 +5,7 @@ import { LENSES, type BoardStatus, type LensId } from '@shinka/lenses';
 import { useAccount } from '../../src/account/account';
 import { useProfile } from '../../src/account/profile';
 import { RescuePanel } from '../../src/account/rescue-panel';
+import { CampaignRow } from '../../src/campaigns/campaign-row';
 import { messageOf } from '../../src/account/text';
 import { LENS_VIEWS } from '../../src/lens-views';
 import { completeQuestRow, moveQuestRow, reopenQuest } from '../../src/quests/actions';
@@ -36,7 +37,8 @@ const VIEWS: readonly { readonly view: QuestView; readonly label: string }[] = [
 /**
  * Quests (Roadmap-Schritt 4): Liste nach Termin oder Board nach Status, Filter nach Bereich,
  * Abhaken mit XP (ADR 0020). Auf Tablet und Desktop stehen Liste oder Board und die Details
- * nebeneinander; im Browser wechseln J und K die Quest, X hakt ab (ADR 0021).
+ * nebeneinander; im Browser wechseln J und K die Quest, X hakt ab (ADR 0021). Darüber stehen die
+ * Kampagnen (ADR 0037).
  */
 export default function QuestsScreen() {
   const account = useAccount();
@@ -173,6 +175,9 @@ function Quests({ client }: { client: SyncClient }) {
             </View>
 
             {account.rescued !== null && <RescuePanel set={account.rescued} client={client} onDone={account.clearRescued} />}
+
+            {/* Kampagnen über Ansicht und Filter, wie im Prototyp (ADR 0037, Punkt 2). */}
+            <CampaignRow client={client} />
 
             <View style={styles.toggle} accessibilityRole="radiogroup" accessibilityLabel="Ansicht">
               {VIEWS.map((option) => {

@@ -2,6 +2,7 @@ package app.shinka.domain.sync;
 
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,6 +32,8 @@ import java.util.UUID;
  *   <li>Ein gesperrtes Konto oder ein abgemeldetes Gerät darf nichts schreiben. Eine Änderung, deren
  *       Stempel von einem abgemeldeten Gerät stammt, wird auch unter anderer Geräte-ID abgelehnt,
  *       sobald sie etwas ändern würde (E13-Auflage).</li>
+ *   <li>Zeigt die Mission einer Quest oder die Kampagne einer Mission ins Leere, wird die Zeile ohne
+ *       diesen Verweis gespeichert, wie beim Löschen des Ziels (ADR 0037, Punkt 11).</li>
  * </ul>
  */
 public final class UploadProcessor {
@@ -38,6 +41,7 @@ public final class UploadProcessor {
     private enum Mode { UPLOAD, RESTORE }
 
     private static final String CORRECTED_NOTE = "Zeitstempel korrigiert: Geräteuhr geht mehr als 5 Minuten vor";
+    private static final String DETACHED_NOTE = "ohne Verweis gespeichert, das Ziel gibt es nicht mehr: ";
 
     private final UploadPorts ports;
     private final Clock clock;
@@ -210,10 +214,63 @@ public final class UploadProcessor {
         }
         return switch (FieldWrites.of(operation, request.stamps)) {
             case FieldWrites.Invalid invalid -> UploadResult.rejected(id, invalid.reason());
-            case FieldWrites.Valid valid -> withCorrectionNote(valid.writes(), mode == Mode.RESTORE
-                    ? restoreRow(request, operation, valid.writes(), deletedBy.isPresent(), stored.isPresent())
-                    : writeRow(request, operation, valid.writes(), deletedBy.isPresent(), stored));
+            case FieldWrites.Valid valid -> {
+                Detached detached = detachMissing(request.userId, table, valid.writes());
+                UploadResult result = withCorrectionNote(detached.writes(), mode == Mode.RESTORE
+                        ? restoreRow(request, operation, detached.writes(), deletedBy.isPresent(), stored.isPresent())
+                        : writeRow(request, operation, detached.writes(), deletedBy.isPresent(), stored));
+                yield withDetachedNote(detached.columns(), result);
+            }
         };
+    }
+
+    /** Schreibvorgänge nach {@link #detachMissing} und die Spalten, die dabei leer wurden. */
+    private record Detached(List<FieldWrites.Write> writes, List<String> columns) {
+    }
+
+    /**
+     * Leert Verweise, deren Ziel es für das Konto nicht (mehr) gibt (ADR 0037, Punkt 11). Nur die Verweise aus
+     * {@link SyncTables#detachableReferencesOf}; ein Wert, der keine UUID ist, bleibt und scheitert an der Datenbank.
+     */
+    private Detached detachMissing(UUID userId, String table, List<FieldWrites.Write> writes) {
+        Map<String, String> references = SyncTables.detachableReferencesOf(table);
+        if (references.isEmpty()) {
+            return new Detached(writes, List.of());
+        }
+        List<FieldWrites.Write> result = new ArrayList<>(writes.size());
+        List<String> detached = new ArrayList<>();
+        for (FieldWrites.Write write : writes) {
+            Map<String, Object> fields = null;
+            for (Map.Entry<String, String> reference : references.entrySet()) {
+                String column = reference.getKey();
+                Object value = write.fields().get(column);
+                Optional<UUID> target = value == null ? Optional.empty() : uuidOf(value);
+                if (target.isPresent() && !ports.rows().exists(reference.getValue(), target.get(), userId)) {
+                    if (fields == null) {
+                        fields = new LinkedHashMap<>(write.fields());
+                    }
+                    fields.put(column, null);
+                    detached.add(column);
+                }
+            }
+            result.add(fields == null ? write
+                    : new FieldWrites.Write(write.stampKey(), Collections.unmodifiableMap(fields), write.stamp(),
+                            write.corrected()));
+        }
+        return new Detached(List.copyOf(result), List.copyOf(detached));
+    }
+
+    private static Optional<UUID> uuidOf(Object value) {
+        try {
+            return Optional.of(UUID.fromString(value.toString()));
+        } catch (IllegalArgumentException notAUuid) {
+            return Optional.empty();
+        }
+    }
+
+    private static UploadResult withDetachedNote(List<String> columns, UploadResult result) {
+        boolean kept = result.status() == UploadStatus.APPLIED || result.status() == UploadStatus.IGNORED_STALE;
+        return columns.isEmpty() || !kept ? result : result.withNote(DETACHED_NOTE + String.join(", ", columns));
     }
 
     private UploadResult restoreRow(Request request, UploadOperation operation, List<FieldWrites.Write> writes,

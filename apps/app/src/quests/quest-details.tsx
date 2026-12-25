@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { dueOf, dueToColumns } from '@shinka/core';
@@ -6,6 +7,10 @@ import { todayIn, useProfile } from '../account/profile';
 import { useShowsXp } from '../account/preferences';
 import { messageOf } from '../account/text';
 import { AdaptationMarker } from '../adapt/parts';
+import { assignQuest } from '../campaigns/actions';
+import { missionOptions, missionPath } from '../campaigns/data';
+import { useCampaignData } from '../campaigns/hooks';
+import { MissionChips } from '../campaigns/parts';
 import { lensViewOf } from '../lens-views';
 import { FocusPanel } from '../focus/focus-panel';
 import { DAILY_LANGUAGE_OF_QUEST } from '../languages/data';
@@ -56,6 +61,7 @@ export function QuestDetails({
   // Die tägliche Quest einer Sprache hakt sich selbst ab, sobald das Tagespensum geschafft ist (ADR 0024).
   const dailyOf = useRows<{ id: string }>(client.database, DAILY_LANGUAGE_OF_QUEST, [id]);
   const quest = rows[0];
+  const campaignData = useCampaignData(client);
   const [message, setMessage] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -92,6 +98,9 @@ export function QuestDetails({
   const language = quest.lens === 'language';
   const knowledge = quest.lens === 'knowledge';
   const focusPanel = <FocusPanel client={client} quest={quest} timeZone={profile.timeZone} color={colors[view.color]} />;
+  // Kampagne und Mission über dem Titel, die Wahl der Mission weiter unten (ADR 0037, Punkt 8).
+  const path = missionPath(quest.mission_id, campaignData.missions, campaignData.campaigns);
+  const missions = missionOptions(campaignData.missions, campaignData.campaigns, path?.mission.id ?? null);
 
   return (
     <View style={styles.screen}>
@@ -111,6 +120,21 @@ export function QuestDetails({
             </Text>
           </View>
         </View>
+
+        {path !== null && (
+          <Pressable
+            role="link"
+            testID="detail-mission-path"
+            accessibilityLabel={`Mission ${path.mission.title} öffnen`}
+            onPress={() => router.push({ pathname: '/missions/[id]', params: { id: path.mission.id } })}
+            style={styles.path}
+          >
+            <Text style={styles.pathText} numberOfLines={2}>
+              {path.campaign === null ? 'Ohne Kampagne' : path.campaign.title} · Mission {path.mission.title}
+            </Text>
+            <Icon name="chevron" color={colors.muted} size={16} />
+          </Pressable>
+        )}
 
         <TitleField client={client} quest={quest} />
 
@@ -189,6 +213,25 @@ export function QuestDetails({
               );
             })}
           </View>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Mission</Text>
+          {missions.length === 0 ? (
+            <Text style={styles.muted} testID="detail-mission-empty">
+              Noch keine Mission. Missionen legst du in einer Kampagne oben in Quests an.
+            </Text>
+          ) : (
+            <MissionChips
+              options={missions}
+              selected={path?.mission.id ?? null}
+              testPrefix="detail-mission"
+              onPick={(missionId) => void run(async () => {
+                await assignQuest(client.writer, quest.id, missionId);
+                return null;
+              })}
+            />
+          )}
         </View>
 
         {!fitness && !dev && !knowledge && items.length > 0 && <Items items={items} />}
@@ -518,6 +561,19 @@ const styles = StyleSheet.create({
     color: colors.ink,
     fontFamily: fonts.bold,
     fontSize: 15,
+  },
+  path: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    minHeight: 32,
+    alignSelf: 'flex-start',
+  },
+  pathText: {
+    flexShrink: 1,
+    color: colors.muted,
+    fontFamily: fonts.medium,
+    fontSize: 13,
   },
   title: {
     color: colors.ink,

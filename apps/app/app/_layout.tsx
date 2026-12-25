@@ -12,7 +12,7 @@ import { colors, statusBarStyle } from '../src/ui/theme';
 
 /**
  * Wurzel der App: Schriften, Konto, Einstellungen und Stapel der Screens. Tabs für Home, Quests, Progress und Profil, darüber die
- * Schnellerfassung als Sheet und die Details einer Quest; die Sync-Testansicht bleibt unter /sync.
+ * Schnellerfassung als Sheet, die Details einer Quest, Kampagnen und Missionen; die Sync-Testansicht bleibt unter /sync.
  */
 export default function RootLayout() {
   // Bis die Schrift geladen ist oder fehlschlägt, zeigt die App nur ihren Grund, um kein Springen zu zeigen.
@@ -30,6 +30,9 @@ export default function RootLayout() {
             <Stack.Screen name="quest/[id]" />
             <Stack.Screen name="languages/new" options={{ presentation: 'modal' }} />
             <Stack.Screen name="languages/[id]" />
+            <Stack.Screen name="campaigns/new" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="campaigns/[id]" />
+            <Stack.Screen name="missions/[id]" />
             <Stack.Screen name="sign-in" />
             <Stack.Screen name="sync" />
           </Stack>

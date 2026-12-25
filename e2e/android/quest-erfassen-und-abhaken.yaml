@@ -4,7 +4,7 @@
 # 0030): Progress mit Radar und das Profil; dann das Board und der Status in den Details. Schritt 5 (ADR 0022): die Fitness-Lens mit Stepper, Satz abschließen, Pausentimer und
 # Trainingsmodus; ADR 0023: die Dev-Lens. Schritt 6 (ADR 0024): eine Sprache aus der Schnellerfassung
 # und eine bewertete Karte, ADR 0026: dazu die Übungsform Hören; ADR 0025: eine Recherche mit Quelle,
-# Teilfrage und Erkenntnis. Danach zurück
+# Teilfrage und Erkenntnis. Schritt 9, Teil 2 (ADR 0037): eine Kampagne mit Mission und Quest. Danach zurück
 # zur Sync-Testansicht, auf der Teil 2 weiterläuft. Eingaben
 # bleiben ohne Umlaute, weil Maestro sie unter Android nicht sicher tippt.
 appId: app.shinka
@@ -921,6 +921,86 @@ name: Quest erfassen und abhaken
       id: profile-notify-next
       text: "Nächste Erinnerung: „Erinnerung von Android“, morgen 09:00"
     timeout: 20000
+# Schritt 9, Teil 2 (ADR 0037): eine Kampagne über den Quests anlegen, darin eine Mission, und aus der Mission
+# heraus eine Quest erfassen; die Karte zählt danach Mission und Quest. run.sh prüft die Zuordnung in PostgreSQL.
+- tapOn:
+    id: tab-quests
+- scrollUntilVisible:
+    element:
+      id: campaign-new
+    direction: UP
+    timeout: 15000
+- tapOn:
+    id: campaign-new
+- extendedWaitUntil:
+    visible:
+      id: campaign-form-title
+    timeout: 15000
+- tapOn:
+    id: campaign-form-title
+- inputText: Halbmarathon laufen
+- hideKeyboard
+- tapOn:
+    id: campaign-form-area-FIT
+- tapOn:
+    id: campaign-form-submit
+- extendedWaitUntil:
+    visible:
+      id: mission-new-input
+    timeout: 15000
+- tapOn:
+    id: mission-new-input
+- inputText: Grundlagenausdauer
+- hideKeyboard
+- tapOn:
+    id: mission-new-save
+# Die Zeile der Mission trägt „Mission …“ als Beschriftung; so trifft der Tipp nicht das Eingabefeld.
+- extendedWaitUntil:
+    visible: "Mission Grundlagenausdauer"
+    timeout: 15000
+- tapOn:
+    text: "Mission Grundlagenausdauer"
+- extendedWaitUntil:
+    visible:
+      id: mission-add-quest
+    timeout: 15000
+- tapOn:
+    id: mission-add-quest
+- extendedWaitUntil:
+    visible:
+      id: capture-mission
+    timeout: 15000
+- tapOn:
+    id: capture-input
+- inputText: Lauf 5 km morgen
+- hideKeyboard
+- tapOn:
+    id: capture-submit
+- extendedWaitUntil:
+    visible:
+      id: capture-created-mission
+      text: "Sie gehört zur Mission „Grundlagenausdauer“."
+    timeout: 15000
+- tapOn:
+    id: capture-done
+- extendedWaitUntil:
+    visible:
+      id: mission-progress
+      text: "0 von 1 Quest erledigt"
+    timeout: 15000
+- tapOn:
+    id: mission-back
+- extendedWaitUntil:
+    visible:
+      id: campaign-back
+    timeout: 15000
+- tapOn:
+    id: campaign-back
+- extendedWaitUntil:
+    visible: "1 Mission, 1 Quest"
+    timeout: 15000
+- tapOn:
+    id: tab-profile
 # Schritt 8, Teil 7, zweiter Pull Request (ADR 0035, Punkte 8 und 9): Der Schalter für den Timer auf dem
 # Sperrbildschirm steht im Profil. Eine Fokus-Session läuft weiter, während der Ablauf endet; run.sh findet ihren
 # Timer bei den Benachrichtigungen und den Stand des Widgets „Heute“ und prüft, dass beides nach dem Abmelden weg ist.
