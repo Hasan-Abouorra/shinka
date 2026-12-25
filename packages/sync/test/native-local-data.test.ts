@@ -12,6 +12,7 @@ function nativeStorage(calls: string[]): NativeStorage {
     deleteRescueBundle: async () => void calls.push('Rettungspaket'),
     deleteProviderSession: async () => void calls.push('Sitzung beim Anmeldedienst'),
     cancelNotifications: async () => void calls.push('Benachrichtigungen'),
+    clearWidgets: async () => void calls.push('Widgets'),
   };
 }
 
@@ -49,6 +50,7 @@ describe('Löschadapter auf iOS und Android', () => {
       'Sitzung beim Anmeldedienst',
       'Cache',
       'Benachrichtigungen',
+      'Widgets',
       'temporäre Dateien',
       'Rettungspaket',
     ]);

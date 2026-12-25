@@ -22,10 +22,13 @@ function quest(id: string, dueAt: string | null, extra: Partial<ReminderQuest> =
 
 describe('Schalter je Gerät', () => {
   it('beginnt mit beiden an und nimmt gespeicherte Werte, Unlesbares als Standard', () => {
-    expect(DEFAULT_NOTIFY_SETTINGS).toEqual({ reminders: true, weekly: true });
+    expect(DEFAULT_NOTIFY_SETTINGS).toEqual({ reminders: true, weekly: true, timer: true });
     expect(notifySettingsOf(null)).toEqual(DEFAULT_NOTIFY_SETTINGS);
-    expect(notifySettingsOf('{"reminders":false}')).toEqual({ reminders: false, weekly: true });
-    expect(notifySettingsOf('{"weekly":false,"reminders":"ja"}')).toEqual({ reminders: true, weekly: false });
+    expect(notifySettingsOf('{"reminders":false}')).toEqual({ reminders: false, weekly: true, timer: true });
+    expect(notifySettingsOf('{"weekly":false,"reminders":"ja"}')).toEqual({ reminders: true, weekly: false, timer: true });
+    // Schalter aus der Zeit vor dem Timer (Teil 7a) gelten weiter; der Timer ist dann an.
+    expect(notifySettingsOf('{"reminders":true,"weekly":true}')).toEqual(DEFAULT_NOTIFY_SETTINGS);
+    expect(notifySettingsOf('{"timer":false}')).toEqual({ reminders: true, weekly: true, timer: false });
     expect(notifySettingsOf('kaputt')).toEqual(DEFAULT_NOTIFY_SETTINGS);
   });
 });
@@ -79,7 +82,7 @@ describe('Erinnerungen an Quests', () => {
   it('plant höchstens 50 und nichts, wenn der Schalter aus ist oder die Zone unbekannt', () => {
     const many = Array.from({ length: 60 }, (_, index) => quest(`q${String(index).padStart(2, '0')}`, new Date(NOW.getTime() + (index + 1) * 3_600_000 * 2).toISOString()));
     expect(planReminders(many, DEFAULT_NOTIFY_SETTINGS, NOW, ZONE)).toHaveLength(MAX_REMINDERS);
-    expect(planReminders(many, { reminders: false, weekly: true }, NOW, ZONE)).toEqual([]);
+    expect(planReminders(many, { ...DEFAULT_NOTIFY_SETTINGS, reminders: false }, NOW, ZONE)).toEqual([]);
     expect(planReminders(many, DEFAULT_NOTIFY_SETTINGS, NOW, 'Mond/Basis')).toEqual([]);
   });
 
@@ -100,7 +103,7 @@ describe('Wochenreview und Texte', () => {
       title: 'Deine Woche',
       body: 'Schau in Progress, wie sie lief.',
     });
-    expect(weeklyReview({ reminders: true, weekly: false })).toBeNull();
+    expect(weeklyReview({ ...DEFAULT_NOTIFY_SETTINGS, weekly: false })).toBeNull();
   });
 
   it('nennt die nächste Erinnerung mit Tag und Uhrzeit in der Zone', () => {

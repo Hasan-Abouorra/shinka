@@ -252,6 +252,10 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v6
       - run: pnpm install --frozen-lockfile
+      - name: Layouts von Widget und Timer prüfen
+        run: node e2e/android/widget-layouts.mjs
+        env:
+          CI: '1'
       - name: Natives Projekt erzeugen
         working-directory: apps/app
         run: pnpm exec expo prebuild --platform android --no-install

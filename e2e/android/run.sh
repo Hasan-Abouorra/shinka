@@ -211,6 +211,18 @@ if [ "$planned" = "0" ]; then
   exit 1
 fi
 
+# Widget „Heute“ (ADR 0035, Punkt 8): Android kennt den Empfänger, und die App hat ihren Stand mit der Hauptquest
+# abgelegt; expo-widgets hält ihn in den SharedPreferences. Timer auf dem Sperrbildschirm (Punkt 9): Die Fokus-Session
+# vom Ende des Ablaufs läuft noch, ihre Benachrichtigung trägt die Kennung von expo-widgets.
+provider=$(adb shell dumpsys appwidget | tr -d '\r' | grep -c 'HeuteProvider' || true)
+widget=$(adb shell "cat $DATA/shared_prefs/expo.modules.widgets.xml 2>/dev/null" | tr -d '\r' | grep '__expo_widgets_Heute_props' || true)
+timer=$(adb shell dumpsys notification --noredact | tr -d '\r' | grep -c 'expo_widgets_notification:Timer:focus' || true)
+if [ "$provider" = "0" ] || ! grep -q 'Hauptquest' <<< "$widget" || [ "$timer" = "0" ]; then
+  shown=$(grep -q 'Hauptquest' <<< "$widget" && echo "mit Hauptquest" || echo "ohne Hauptquest")
+  echo "::error::Widget oder Timer fehlen: $provider Einträge des Empfängers, Stand des Widgets $shown, $timer Fokus-Timer"
+  exit 1
+fi
+
 node e2e/android/second-device.mjs "$ACCOUNT" "Quest vom zweiten Geraet"
 maestro test --format junit --output "$LOGS/maestro-2.xml" e2e/android/abgleich-und-abmelden.yaml
 report "Quest des zweiten Geräts ist auf dem Android-Gerät angekommen; Abmelden zeigt die Anmeldung"
@@ -230,3 +242,10 @@ if [ "$reminders" != "0" ]; then
   exit 1
 fi
 report "Benachrichtigungen auf Android: vorher $planned geplante Erinnerung, nach dem Abmelden keine geplante Benachrichtigung mehr"
+widget=$(adb shell "cat $DATA/shared_prefs/expo.modules.widgets.xml 2>/dev/null" | tr -d '\r' | grep '__expo_widgets_Heute_props' || true)
+timers=$(adb shell dumpsys notification --noredact | tr -d '\r' | grep -c 'expo_widgets_notification:Timer' || true)
+if grep -q 'Hauptquest' <<< "$widget" || ! grep -q 'Öffne SHINKA' <<< "$widget" || [ "$timers" != "0" ]; then
+  echo "::error::Nach dem Abmelden zeigt das Widget noch das Konto oder der Sperrbildschirm noch $timers Timer"
+  exit 1
+fi
+report "Widget und Timer auf Android: HeuteProvider angemeldet, Stand mit Hauptquest, Fokus-Timer auf dem Sperrbildschirm; nach dem Abmelden Stand ohne Konto und kein Timer"

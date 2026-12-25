@@ -1,6 +1,7 @@
 import { useIsFocused } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Switch, Text, View } from 'react-native';
+import { lockTimersAvailable } from '../lock/notification';
 import { useNow } from '../ui/now';
 import { colors, fonts, scale } from '../ui/theme';
 import { nextReminder, notificationsAvailable, permission, type Permission } from './notifier';
@@ -41,8 +42,9 @@ function Row({
 }
 
 /**
- * „Benachrichtigungen“ im Profil (ADR 0035, Punkt 5): Schalter je Gerät, die Ruhezeit, „Warnungen vor Verlust“, die
- * es bewusst nicht gibt, und die nächste Erinnerung, wie das System sie hält. Im Browser nur ein Hinweis.
+ * „Benachrichtigungen“ im Profil (ADR 0035, Punkt 5): Schalter je Gerät, auf Android auch für den Timer auf dem
+ * Sperrbildschirm (Punkt 9), die Ruhezeit, „Warnungen vor Verlust“, die es bewusst nicht gibt, und die nächste
+ * Erinnerung, wie das System sie hält. Im Browser nur ein Hinweis.
  */
 export function NotificationSection({ timeZone }: { timeZone: string }) {
   const settings = useNotifySettings();
@@ -94,6 +96,15 @@ export function NotificationSection({ timeZone }: { timeZone: string }) {
           onChange={(weekly) => change({ weekly })}
           testID="profile-notify-weekly"
         />
+        {lockTimersAvailable && (
+          <Row
+            label="Timer auf dem Sperrbildschirm"
+            description="Pause zwischen Sätzen und Fokus-Session mit Restzeit, ohne Titel."
+            value={settings.timer}
+            onChange={(timer) => change({ timer })}
+            testID="profile-notify-timer"
+          />
+        )}
         <Row label="Warnungen vor Verlust" description="Gibt es in SHINKA bewusst nicht." value={false} disabled testID="profile-notify-loss" />
       </View>
       {allowed === 'denied' ? (
