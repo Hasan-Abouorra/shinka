@@ -1,6 +1,6 @@
 # Technische Bestandsaufnahme
 
-- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24. und 25. Dezember 2026 (Abschnitte 13 bis 36). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1`, Abschnitt 30 auf `schritt-8-teil-2`, Abschnitt 31 auf `schritt-8-teil-3`, Abschnitt 32 auf `schritt-8-teil-4`, Abschnitt 33 auf `schritt-8-teil-5`, Abschnitt 34 auf `schritt-8-teil-6`, Abschnitt 35 auf `schritt-8-teil-7a` und Abschnitt 36 auf `schritt-8-teil-7b`
+- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24. und 25. Dezember 2026 (Abschnitte 13 bis 37). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1`, Abschnitt 30 auf `schritt-8-teil-2`, Abschnitt 31 auf `schritt-8-teil-3`, Abschnitt 32 auf `schritt-8-teil-4`, Abschnitt 33 auf `schritt-8-teil-5`, Abschnitt 34 auf `schritt-8-teil-6`, Abschnitt 35 auf `schritt-8-teil-7a`, Abschnitt 36 auf `schritt-8-teil-7b` und Abschnitt 37 auf `schritt-9-xp-meldungen`
 - Grundlage: der Code in diesem Repository und die tatsächlich ausgeführten Prüfungen, nicht die Beschreibungen im Konzept
 
 ## 1. Was es gibt
@@ -1800,3 +1800,60 @@ Lokal, einmalig:
 - Das Widget ändert sich nur, wenn die App läuft. Startet sie an einem Tag nicht, zeigt es den Stand des letzten Tages samt dessen Datum; Android kennt keine Zeitleiste wie iOS.
 - Die Restzeit springt in Schritten und kann hinterherhinken, wenn das Gerät schläft. Das Ende als Uhrzeit stimmt immer, und zu diesem Zeitpunkt entfernt das System den Timer selbst.
 - Blendet das Gerät Inhalte auf dem Sperrbildschirm aus, verbirgt Android auch den Text des Timers; Titel enthält er ohnehin nicht.
+
+## 37. Roadmap-Schritt 9, Teil 1: XP in Meldungen
+
+Begonnen am 25. Dezember 2026 nach ADR 0036 (E33). Hasan hat entschieden, dass Meldungen bei „Dezent“ standardmäßig keine XP nennen und ein Schalter sie einblendet. Damit ist der offene Punkt aus ADR 0030, Punkt 8 beantwortet. Die wichtigsten Punkte:
+
+- Nach dem Abhaken lauten die Meldungen bei „Dezent“ „Schritt erledigt.“, „Satz erledigt.“, „Erkenntnis festgehalten.“ und „Erkenntnis gelöscht.“ Die XP zählen weiter und stehen in den Details, auf Home und in Progress.
+- Der Schalter „XP in Meldungen“ steht im Profil unter der Intensität, nur bei „Dezent“. „Voll“ nennt XP in Meldungen immer, „Aus“ nie.
+- Der Schalter gilt für das Konto, in der eigenen Spalte `profiles.xp_toasts` (Migration V8); `NULL` heißt aus.
+
+Pull Request #21 bringt diesen Teil.
+
+### Umgesetzt
+
+| Bereich | Inhalt |
+| --- | --- |
+| Datenbank | `V8__xp_toasts.sql`: Spalte `xp_toasts boolean` in `profiles`; SQL-Prüfung `v8_xp_toasts.sql` |
+| Synchronisierung | `profiles.xp_toasts` als Wahrheitswert in `SYNCED_TABLES`; Sync Streams, API, Export und Kontolöschung nehmen die Spalte ohne Änderung mit |
+| App | `showsXpInMessages` und `xpToastsOf` in `account/profile.ts`, `useShowsXpInMessages` in `account/preferences.tsx`; die Meldungen der Dev-, Fitness- und Wissens-Lens folgen dieser Regel, Hinweise in den Details weiter `useShowsXp`; `XpMessagesSwitch` im Profil; die Beschreibung von „Voll“ nennt XP in jeder Meldung |
+| Tests | Vitest für Lesen und Regel samt Standard; im Browser-Test des Profils ein neuer Schritt; `showXpInMessages` in `e2e/harness.mjs` für die Tests der Dev- und Wissens-Lens |
+
+### Tests und wo sie gelaufen sind
+
+| Prüfung | Lokal | GitHub-CI |
+| --- | --- | --- |
+| `pnpm verify` | Grün: Lint, Typen, 59 Testdateien mit 1014 Tests, davon 236 für die App und 56 für `@shinka/sync`, Verträge und Architekturregeln | Grün im Lauf 51784555216: 59 Testdateien mit 1014 Tests |
+| SQL-Prüfungen V1 bis V8 | Grün | Grün |
+| Java: Domäne und Datenbankzugriff | Grün, 95 und 33 Tests, mit V8 | Grün, dazu die Spring-Anwendung mit 239 Tests |
+| Browser-Tests Profil, Dev-, Wissens- und Fitness-Lens | Grün gegen die Nachbildung der API | Grün gegen die echte API, die Wissens-Lens erst nach der Korrektur unten |
+| Die übrigen fünfzehn Browser-Tests | Grün: alle 19 Browser-Tests in einem Durchgang nach einem Neustart des Aufbaus | Grün; der Test der Herausforderungen scheiterte zweimal an derselben Stelle („b zählt die Bewertung“) und lief im erneuten Versuch grün, siehe unten |
+| Android-Ablauf mit „Schritt erledigt.“ | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün im ersten Versuch, in beiden Läufen |
+| iOS | Nicht gebaut | Nicht gebaut |
+
+### Was die CI fand
+
+- **Wissens-Lens:** Im ersten Lauf (51779184016) scheiterte der Test zweimal an derselben Stelle: Ohne Netz nannte die Meldung auf A keine XP. Ursache war der Test, nicht die App. Beide Geräte schalteten „XP in Meldungen“ ein; B klickte genau dann, als der Wert von A per Sync ankam, und schaltete ihn damit wieder aus. Weil der Schalter direkt nach dem Klick noch den alten Wert zeigt, hielt die Hilfe ihn für an. Lokal kam der Wert von A schneller an, bevor B das Profil öffnete. Seit Commit aa03363 schaltet nur A ein, B wartet, bis der Wert ankommt; die Hilfe prüft nach einem Klick erst nach einer Pause und klickt erneut, falls er dann aus ist.
+- **Herausforderungen:** Der Test scheiterte im ersten Versuch beider Läufe an derselben Stelle: Nach einer Bewertung zählte B sie nicht innerhalb von 5 Sekunden. Der Test und die Sprach-Lens sind in diesem Teil unverändert; im erneuten Versuch lief er grün. Lokal lief er zweimal grün und einmal rot mit einem anderen Fehler, einer anderen Auswahl auf B. Er bleibt beobachtet.
+
+### Bestehende Tests, die angepasst wurden
+
+Keine Prüfung wurde entfernt oder abgeschwächt.
+
+- `e2e/dev.mjs` und `e2e/knowledge.mjs` schalten nach der Anmeldung „XP in Meldungen“ ein und prüfen „+20 XP Development“, „Schritt erledigt; seine XP gab es schon.“, „+15 XP Knowledge“ und „Erkenntnis gelöscht; ihre XP bleiben.“ wie bisher. Im Test der Wissens-Lens schaltet A, B wartet auf den Wert.
+- `e2e/fitness.mjs` erwartet nach einem Satz „Satz erledigt.“ statt „+5 XP Fitness“: Das ist der neue Standard; dass die XP zählen, prüft der Test weiter auf dem anderen Gerät.
+- `e2e/android/quest-erfassen-und-abhaken.yaml` erwartet nach dem Schritt „Schritt erledigt.“ statt „+20 XP Development“; `run.sh` prüft das Ereignis in PostgreSQL wie bisher.
+- `e2e/profile.mjs` hat einen Schritt mehr; `apps/app/test/profile.test.ts` und `home-layout.test.ts` bekommen den Schalter im Profil.
+
+### Aussagekraft
+
+Lokal, einmalig:
+
+- Vitest erkennt alle 5 eingebauten Fehler: „Voll“ ohne XP, „Dezent“ ohne Schalter mit XP, „Aus“ mit Schalter mit XP, ohne Wert eingeschaltet, Spalte fehlt in der Liste für den Sync.
+- Die SQL-Prüfung erkennt eine Spalte als Text statt als Wahrheitswert.
+- Die Browser-Tests erkennen alle 6 eingebauten Fehler: Schalter fehlt, Schalter auch bei „Voll“, Schalter nur lokal gespeichert, Satz mit XP ohne Schalter, Schritt und Erkenntnis ohne XP trotz Schalter.
+
+### Bewusste Grenzen
+
+- Ältere App-Versionen kennen den Schalter nicht und nennen weiter XP wie vor ADR 0036.

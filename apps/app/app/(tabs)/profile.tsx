@@ -20,6 +20,7 @@ import {
   TargetStepper,
   WORLD_VIEWS,
   WorldPicker,
+  XpMessagesSwitch,
 } from '../../src/profile/parts';
 import { sinceLabel, targetLabel } from '../../src/profile/labels';
 import { useToday } from '../../src/quests/today';
@@ -179,6 +180,13 @@ function ProfileView({ client }: { client: SyncClient }) {
 
         <Section title="Gamification">
           <IntensityPicker chosen={profile.intensity} busy={busy} onPick={pickIntensity} />
+          {profile.intensity === 'subtle' && (
+            <XpMessagesSwitch
+              value={profile.xpToasts}
+              busy={busy}
+              onChange={(value) => void save({ xp_toasts: value }, value ? 'XP in Meldungen: an' : 'XP in Meldungen: aus')}
+            />
+          )}
         </Section>
 
         <Section title="Wochenziel">

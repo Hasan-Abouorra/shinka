@@ -7,8 +7,10 @@ import {
   displayNameOf,
   intensityOf,
   saveProfile,
+  showsXpInMessages,
   weeklyTargetOf,
   worldOf,
+  xpToastsOf,
   type Profile,
 } from '../src/account/profile';
 import { DEFAULT_LAYOUT } from '../src/home/layout';
@@ -58,6 +60,26 @@ describe('Einstellungen im Profil', () => {
     expect(weeklyTargetOf(null)).toBe(5);
   });
 
+  it('liest „XP in Meldungen“: SQLite hält 0 oder 1, ohne Wert ist der Schalter aus (ADR 0036)', () => {
+    expect(xpToastsOf(1)).toBe(true);
+    expect(xpToastsOf(true)).toBe(true);
+    expect(xpToastsOf(0)).toBe(false);
+    expect(xpToastsOf(false)).toBe(false);
+    expect(xpToastsOf(null)).toBe(false);
+    expect(xpToastsOf(undefined)).toBe(false);
+  });
+
+  it('nennt XP in Meldungen bei „Voll“ immer, bei „Dezent“ nur mit dem Schalter, bei „Aus“ nie', () => {
+    expect(showsXpInMessages('full', false)).toBe(true);
+    expect(showsXpInMessages('full', true)).toBe(true);
+    expect(showsXpInMessages('subtle', false)).toBe(false);
+    expect(showsXpInMessages('subtle', true)).toBe(true);
+    expect(showsXpInMessages('off', true)).toBe(false);
+    expect(showsXpInMessages('off', false)).toBe(false);
+    // Der Standard eines neuen Profils: „Dezent“ ohne Schalter, also Meldungen ohne XP.
+    expect(showsXpInMessages(intensityOf(null), xpToastsOf(null))).toBe(false);
+  });
+
   it('macht aus einer Eingabe einen Anzeigenamen: ohne Rand, leer heißt keiner, höchstens 80 Zeichen', () => {
     expect(displayNameOf('  Mira   Okafor ')).toBe('Mira Okafor');
     expect(displayNameOf('   ')).toBeNull();
@@ -89,10 +111,12 @@ describe('Einstellungen im Profil', () => {
       intensity: 'subtle',
       weeklyTarget: 5,
       adaptationMode: 'suggest',
+      xpToasts: false,
     });
     await saveProfile(client, profile(true), { intensity: 'off' });
     await saveProfile(client, profile(false), { world: 'asa', weekly_target: 3 });
     await saveProfile(client, profile(true), { adaptation_mode: 'hint' });
+    await saveProfile(client, profile(true), { xp_toasts: true });
     expect(calls).toEqual([
       ['update', 'profiles', 'u1', { intensity: 'off' }],
       [
@@ -102,6 +126,7 @@ describe('Einstellungen im Profil', () => {
         { id: 'u1' },
       ],
       ['update', 'profiles', 'u1', { adaptation_mode: 'hint' }],
+      ['update', 'profiles', 'u1', { xp_toasts: true }],
     ]);
   });
 

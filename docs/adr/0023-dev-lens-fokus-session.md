@@ -34,7 +34,7 @@ Schemas und Ereignisse dafür gibt es seit E5: die Nutzlast `quest.dev.v1`, die 
    - Branch, PR und Umgebung stehen als Chips über den Spalten statt in einer eigenen Spalte, weil die Details auf dem Desktop nur rund 600 Pixel breit sind.
    - Die gemeinsamen Teile Termin, Priorität und Aufräumen bleiben darunter.
 7. **Schritte und Bugs.**
-   - Schritte lassen sich anlegen, abhaken, wieder öffnen und entfernen. Die Rückmeldung lautet „+20 XP Development“ nur, wenn XP dazukamen, sonst „Schritt erledigt; seine XP gab es schon.“
+   - Schritte lassen sich anlegen, abhaken, wieder öffnen und entfernen. Die Rückmeldung lautet „+20 XP Development“ nur, wenn XP dazukamen, sonst „Schritt erledigt; seine XP gab es schon.“ Seit E33 (ADR 0036) nennt sie XP nur bei „Voll“ oder mit „XP in Meldungen“; sonst lautet sie „Schritt erledigt.“
    - Ein Bug braucht einen Titel in einer Zeile; dazu kommen die Schwere P1, P2 oder P3 (vorgewählt P2) und optional Schritte zum Nachstellen bis 4.000 Zeichen. Bugs lassen sich als behoben markieren, wieder öffnen und entfernen.
    - Offene Bugs stehen vor behobenen, P1 vor P3, neuere vor älteren. Der Tab zeigt die Zahl der offenen Bugs.
 8. **Aktivität.** Eine Heatmap über die letzten 16 Wochen zeigt je Tag die DEV-Aktivität des Kontos über alle Dev-Quests: abgehakte Schritte, abgehakte Dev-Quests und Fokus-Sessions an Dev-Quests. Dasselbe Ereignis zählt einmal. Die Stufen sind 1 bis 2, 3 bis 4, 5 bis 6 und ab 7 Aktivitäten; künftige Tage bleiben leer. Eine Anbindung an GitHub gibt es nicht.

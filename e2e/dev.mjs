@@ -15,7 +15,7 @@
  * Den Rahmen samt Umgebungsvariablen beschreibt harness.mjs; das Video liegt standardmäßig unter
  * e2e/out/dev.mp4.
  */
-import { TIMEOUT, eventually, pause, runScenario } from './harness.mjs';
+import { TIMEOUT, eventually, pause, runScenario, showXpInMessages } from './harness.mjs';
 
 const ACCOUNT = `e2e-${Date.now().toString(36)}-dev`;
 const DESKTOP = { width: 1280, height: 800 };
@@ -131,6 +131,8 @@ const passed = await runScenario(
     await step('Beide melden sich an; A erfasst „feature/login-flow mergen“, die Lens zeigt den Branch und oben die Fokus-Aktion', async () => {
       await signInApp(a);
       await signInApp(b);
+      // Bei „Dezent“ nennen Meldungen XP nur mit diesem Schalter (ADR 0036); dieser Test prüft „+20 XP Development“.
+      await showXpInMessages(a);
       await capture(a, TASK);
       await open(a, TASK);
       await expectText(a, 'dev-meta-branch', new RegExp(`^${BRANCH}$`), 'Branch aus der Schnellerfassung');

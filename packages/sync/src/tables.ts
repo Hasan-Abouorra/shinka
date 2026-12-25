@@ -23,6 +23,8 @@ export const SYNCED_TABLES = {
     weekly_target: 'integer',
     // V7 (ADR 0033): wie die App sich anpasst.
     adaptation_mode: 'text',
+    // V8 (ADR 0036): XP in Meldungen bei „Dezent“.
+    xp_toasts: 'boolean',
     field_versions: 'json',
     created_at: 'text',
     updated_at: 'text',

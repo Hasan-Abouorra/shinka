@@ -54,7 +54,7 @@ Das Profil der Datenbank hat `settings` (jsonb) für das Vokabular der Schneller
    - **Voll:** vorerst wie Dezent. Combo-Zähler und Wochen-Arcs kommen mit Explore; die Beschreibung im Profil sagt das.
 
    Aktiv heißt ein Tag in einem Bereich, wenn es an ihm ein Ereignis dieses Bereichs gab: eine erledigte Quest mit seiner Stat, ein Schritt, ein Satz, eine Karte oder eine Erkenntnis.
-8. **Offen für Hasan:** Laut Konzept zeigen erst bei „Voll“ Meldungen XP; bei „Dezent“ sind XP nur in den Details zu sehen. ADR 0023 und 0025 (E20, E22) haben Meldungen wie „+20 XP Development“ aber für alle festgelegt. Dieser Teil ändert das nicht. „Dezent“ zeigt diese Meldungen deshalb weiter. Soll Dezent sie weglassen, ist das eine Änderung an E20 und E22.
+8. **Offen für Hasan:** Laut Konzept zeigen erst bei „Voll“ Meldungen XP; bei „Dezent“ sind XP nur in den Details zu sehen. ADR 0023 und 0025 (E20, E22) haben Meldungen wie „+20 XP Development“ aber für alle festgelegt. Dieser Teil ändert das nicht. „Dezent“ zeigt diese Meldungen deshalb weiter. Soll Dezent sie weglassen, ist das eine Änderung an E20 und E22. Beantwortet am 25. Dezember 2026 mit ADR 0036 (E33): Bei „Dezent“ nennen Meldungen standardmäßig keine XP, der Schalter „XP in Meldungen“ blendet sie ein.
 
 ### Wochenziel und Konto
 

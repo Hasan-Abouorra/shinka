@@ -5,7 +5,7 @@ import { messageOf } from '../../account/text';
 import type { QuestRow } from '../../quests/rows';
 import { useToday } from '../../quests/today';
 import { useRows } from '../../sync/hooks';
-import { useShowsXp } from '../../account/preferences';
+import { useShowsXp, useShowsXpInMessages } from '../../account/preferences';
 import type { SyncClient } from '../../sync/sync-client';
 import { colors, fonts, tint } from '../../ui/theme';
 import {
@@ -50,6 +50,7 @@ export function DevLens({ client, quest, timeZone }: { client: SyncClient; quest
   const today = useToday(timeZone);
   const meta = devMetaOf(quest);
   const showsXp = useShowsXp();
+  const xpInMessages = useShowsXpInMessages();
 
   const [width, setWidth] = useState(0);
   const [tab, setTab] = useState<Tab>('steps');
@@ -86,7 +87,8 @@ export function DevLens({ client, quest, timeZone }: { client: SyncClient; quest
       if (step.done) {
         return 'Schritt wieder offen.';
       }
-      if (!showsXp) {
+      // XP nennt die Meldung nur bei „Voll“ oder mit „XP in Meldungen“ (ADR 0036); die Details zeigen sie trotzdem.
+      if (!xpInMessages) {
         return 'Schritt erledigt.';
       }
       return xp ? '+20 XP Development' : 'Schritt erledigt; seine XP gab es schon.';

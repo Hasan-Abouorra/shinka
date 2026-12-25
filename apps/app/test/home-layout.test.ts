@@ -129,6 +129,7 @@ describe('Raster speichern', () => {
     intensity: 'subtle',
     weeklyTarget: 5,
     adaptationMode: 'suggest',
+    xpToasts: false,
   });
 
   it('schreibt in die eigene Spalte, legt ein fehlendes Profil an und setzt mit null zurück', async () => {

@@ -49,6 +49,8 @@ export interface Profile {
   readonly weeklyTarget: number;
   /** Wie Anpassungen wirken (ADR 0033): vorschlagen, mit Hinweis übernehmen oder aus. */
   readonly adaptationMode: AdaptationMode;
+  /** „XP in Meldungen“ bei „Dezent“ (ADR 0036); standardmäßig aus. */
+  readonly xpToasts: boolean;
 }
 
 interface ProfileRow {
@@ -61,6 +63,7 @@ interface ProfileRow {
   readonly intensity: string | null;
   readonly weekly_target: number | null;
   readonly adaptation_mode: string | null;
+  readonly xp_toasts: number | null;
 }
 
 function parseSettings(raw: string | null): Record<string, unknown> {
@@ -101,10 +104,23 @@ export function weeklyTargetOf(raw: number | null | undefined): number {
   return typeof raw === 'number' && Number.isInteger(raw) && raw >= 1 && raw <= 7 ? raw : DEFAULT_ACTIVE_DAYS_TARGET;
 }
 
+/** SQLite hält Wahrheitswerte als 0 oder 1; ohne Wert gilt der Standard „aus“. */
+export function xpToastsOf(raw: number | boolean | null | undefined): boolean {
+  return raw === 1 || raw === true;
+}
+
+/**
+ * Nennen Meldungen nach dem Abhaken XP, etwa „+20 XP Development“ (ADR 0036)? Bei „Voll“ immer, bei „Dezent“ nur
+ * mit dem Schalter „XP in Meldungen“, bei „Aus“ nie. Die Details zeigen XP davon unabhängig ab „Dezent“.
+ */
+export function showsXpInMessages(intensity: Intensity, xpToasts: boolean): boolean {
+  return intensity === 'full' || (intensity === 'subtle' && xpToasts);
+}
+
 export function useProfile(client: SyncClient): Profile {
   const rows = useRows<ProfileRow>(
     client.database,
-    'SELECT timezone, settings, display_name, created_at, home_layout, world, intensity, weekly_target, adaptation_mode FROM profiles WHERE id = ?',
+    'SELECT timezone, settings, display_name, created_at, home_layout, world, intensity, weekly_target, adaptation_mode, xp_toasts FROM profiles WHERE id = ?',
     [client.session.userId],
   );
   const row = rows[0];
@@ -123,6 +139,7 @@ export function useProfile(client: SyncClient): Profile {
       intensity: intensityOf(row?.intensity),
       weeklyTarget: weeklyTargetOf(row?.weekly_target),
       adaptationMode: adaptationModeOf(row?.adaptation_mode),
+      xpToasts: xpToastsOf(row?.xp_toasts),
     };
   }, [row]);
 }
@@ -174,6 +191,7 @@ export interface ProfileChanges {
   readonly intensity?: Intensity | null;
   readonly weekly_target?: number | null;
   readonly adaptation_mode?: AdaptationMode | null;
+  readonly xp_toasts?: boolean | null;
 }
 
 /**
