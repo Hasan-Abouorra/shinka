@@ -5,7 +5,8 @@
 # Trainingsmodus; ADR 0023: die Dev-Lens. Schritt 6 (ADR 0024): eine Sprache aus der Schnellerfassung
 # und eine bewertete Karte, ADR 0026: dazu die Übungsform Hören; ADR 0025: eine Recherche mit Quelle,
 # Teilfrage und Erkenntnis. Schritt 9, Teil 2 (ADR 0037): eine Kampagne mit Mission und Quest; Teil 3 (ADR 0038):
-# eine Kampagne mit Ziel, deren Abschnitt in der Fitness-Lens die Bestleistung zeigt. Danach zurück
+# eine Kampagne mit Ziel, deren Abschnitt in der Fitness-Lens die Bestleistung zeigt; Teil 4 (ADR 0039): der
+# Abschnitt „Arc der Woche“ in Explore bei „Voll“. Danach zurück
 # zur Sync-Testansicht, auf der Teil 2 weiterläuft. Eingaben
 # bleiben ohne Umlaute, weil Maestro sie unter Android nicht sicher tippt.
 appId: app.shinka
@@ -187,6 +188,17 @@ name: Quest erfassen und abhaken
     direction: DOWN
     centerElement: true
     timeout: 20000
+# Schritt 9, Teil 4 (ADR 0039): Bei „Voll“ steht in Explore der Abschnitt „Arc der Woche“. Noch gibt es keine
+# Kampagne, also nennt er, wann der erste Arc kommt. Danach wieder „Dezent“, damit die Meldungen bleiben, wie
+# der Ablauf sie erwartet.
+- scrollUntilVisible:
+    element:
+      id: profile-intensity-full
+    direction: UP
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    id: profile-intensity-full
 # Schritt 8, Teil 4 (ADR 0032): Explore mit der Fitness-Quest „Kniebeugen“ als hellstem Stern, abgehakt am
 # Anfang des Ablaufs; die allgemeinen Quests sind keine Themen.
 - tapOn:
@@ -199,6 +211,14 @@ name: Quest erfassen und abhaken
 - assertVisible:
     id: explore-topic-days
     text: "An einem Tag dran, zuletzt heute\\."
+# Schritt 9, Teil 4 (ADR 0039): „Arc der Woche“ über den Herausforderungen.
+- scrollUntilVisible:
+    element:
+      id: explore-arc-none
+      text: "Noch keine Kampagne\\..*"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
 # Schritt 8, Teil 6 (ADR 0034): der Abschnitt „Neue Herausforderungen“ in Explore, unter den Lernpfaden.
 - scrollUntilVisible:
     element:
@@ -206,6 +226,16 @@ name: Quest erfassen und abhaken
     direction: DOWN
     centerElement: true
     timeout: 15000
+- tapOn:
+    id: tab-profile
+- scrollUntilVisible:
+    element:
+      id: profile-intensity-subtle
+    direction: UP
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    id: profile-intensity-subtle
 - tapOn:
     id: tab-quests
 - tapOn:
