@@ -1434,14 +1434,14 @@ Pull Request #15 bringt Teil 3. Der Server bleibt unverändert.
 
 | Prüfung | Lokal | GitHub-CI |
 | --- | --- | --- |
-| `pnpm verify` | Grün: Lint, Typen, 53 Testdateien mit 937 Tests, davon 159 für die App und 56 für `@shinka/sync`, Verträge und Architekturregeln | Ausstehend |
-| Konto und Daten, 7 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Ausstehend |
-| Die vierzehn Browser-Tests aus den Schritten 3 bis 8, Teil 2 | Alle grün gegen die Nachbildung der API, auch mit dem längeren Warten in `signIn` | Ausstehend |
-| Android-Bau und Emulator | Nicht ausgeführt: Hier gibt es kein Android SDK | Ausstehend |
-| CI-Workflow und Skripte | actionlint und shellcheck ohne Befund | Ausstehend |
+| `pnpm verify` | Grün: Lint, Typen, 53 Testdateien mit 937 Tests, davon 159 für die App und 56 für `@shinka/sync`, Verträge und Architekturregeln | Grün, dieselben 937 Tests |
+| Konto und Daten, 7 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Grün gegen die echte API und den Test-Anmeldedienst: Export, Entfernen und Kontolöschung wie lokal |
+| Die vierzehn Browser-Tests aus den Schritten 3 bis 8, Teil 2 | Alle grün gegen die Nachbildung der API, auch mit dem längeren Warten in `signIn` | Alle grün gegen die echte API |
+| Android-Bau und Emulator | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün im ersten Lauf: Stand des Abgleichs und „Android · dieses Gerät“ im Profil, die Zeile mit `android` in `devices` beim Server |
+| CI-Workflow und Skripte | actionlint und shellcheck ohne Befund | Im Lauf 51698334281 alle sechs Jobs im ersten Lauf grün; Backend unverändert mit 95, 33 und 239 Testfällen |
 | iOS | Nicht gebaut | Nicht gebaut |
 
-Die Nachbildung der API löscht lokal ein Konto wie die echte: alle Zeilen weg, alle Geräte abgemeldet, danach `401` für das alte Zugangstoken. Ob die echte API und der Anmeldedienst das so tun, zeigt die CI.
+Die Nachbildung der API löscht lokal ein Konto wie die echte: alle Zeilen weg, alle Geräte abgemeldet, danach `401` für das alte Zugangstoken. In der CI taten die echte API und der Test-Anmeldedienst dasselbe.
 
 ### Bestehende Tests, die angepasst wurden
 
