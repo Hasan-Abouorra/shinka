@@ -106,7 +106,8 @@ jobs:
     name: Ende zu Ende im Browser, zwei Geräte, Abmelden, Rettungspaket und E-Mail-Code
     needs: java
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # Die Tests brauchen gut 20 Minuten; dazu kann die Installation von ffmpeg dauern, für Pull Request #28 9 Minuten.
+    timeout-minutes: 45
     defaults:
       run:
         shell: bash

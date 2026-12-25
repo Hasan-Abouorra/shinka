@@ -2208,6 +2208,11 @@ Pull Request #28 bringt diesen Teil.
 | Android mit Schriftgröße 1,3 | Nicht ausgeführt: Hier gibt es kein Android SDK | Ausstehend |
 | Übrige CI-Jobs | Unverändert; dieser Teil ändert die App nicht | Ausstehend |
 
+### Was die CI fand
+
+- Im ersten Lauf für Pull Request #28 brach GitHub den Browser-Job nach 30 Minuten ab, Sekunden nach dem letzten grünen Test: Allein die Installation von ffmpeg für die Videos dauerte 9 Minuten statt 20 Sekunden. Die Zeitgrenze des Jobs steigt deshalb auf 45 Minuten; die Tests selbst brauchen gut 20.
+- Im selben Lauf scheiterte der Emulator-Job noch vor dem neuen Teil: Im Ablauf „Sprache, Wissen und Kampagnen“ blieb ein Tippen auf „Zurück“ in der Sprach-Lens ohne Wirkung, während das Testwerkzeug abstürzte, wie in den Abschnitten 25, 26 und 39.
+
 ### Bewusste Grenzen
 
 - Ob Text abgeschnitten ist, prüft kein Skript; das zeigen nur die Fotos.
