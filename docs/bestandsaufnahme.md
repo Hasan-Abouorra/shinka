@@ -2038,7 +2038,7 @@ Pull Request #25 bringt diesen Teil. Damit ist Schritt 9 abgeschlossen.
 | Sync und Server | Die zwei Spalten in der Tabelle `profiles` des Clients; Server, Sync Streams und Export bleiben unverändert |
 | Sprach-Lens | `useLanguageData` meldet „geladen“ erst mit Karten und Bewertungen (siehe „Was die CI fand“) |
 | App | `src/campaigns/rewards.ts` mit Emblemen, freigeschalteten Titeln und Lichtern und der Wahl mit Rückfall auf den Standard; `steadyUnlocked` in `progress.ts` mit der Regel des Erfolgs „Der Beständige“; in Progress der Abschnitt „Embleme“ und der gewählte Titel im Statusfenster; im Profil der Abschnitt „Belohnungen“ (`src/profile/rewards-parts.tsx`); auf Home das Lichtmotiv (`src/home/light-motif.tsx`) |
-| Tests | Vitest in `test/rewards.test.ts`; SQL-Prüfung `v10_rewards.sql`; Browser-Test `e2e/rewards.mjs`; im Android-Ablauf die Embleme in Progress |
+| Tests | Vitest in `test/rewards.test.ts`; SQL-Prüfung `v10_rewards.sql`; Browser-Test `e2e/rewards.mjs`; im Android-Ablauf die Embleme in Progress; der Android-Ablauf geteilt in `quest-erfassen-und-abhaken.yaml` und `sprache-wissen-kampagnen.yaml` |
 
 ### Tests und wo sie gelaufen sind
 
@@ -2057,6 +2057,7 @@ Pull Request #25 bringt diesen Teil. Damit ist Schritt 9 abgeschlossen.
 Keine Prüfung wurde entfernt oder abgeschwächt.
 
 - Die Vorlagen für `Profile` in `test/profile.test.ts` und `test/home-layout.test.ts` bekommen `titleKey` und `lightKey`.
+- Der Android-Ablauf nach der Anmeldung steht in zwei Dateien statt einer (siehe „Was die CI fand“); die Schritte und Prüfungen sind dieselben.
 
 ### Aussagekraft
 
@@ -2069,6 +2070,7 @@ Lokal, einmalig:
 ### Was die CI fand
 
 - Nach dem Zusammenführen von Pull Request #24 scheiterte auf main der Test der Herausforderungen an „b zählt die Bewertung“, wie schon zweimal bei Pull Request #21 (Abschnitt 37). Die Ursache liegt in der App, nicht im Test: Die Sprach-Lens galt als geladen, sobald die Sprache da war, Karten und Bewertungen kamen erst danach. In dieser Zeit zeigte der Ring „0 von 3“, und schon wiederholte Karten galten als neu. Las der Test den Stand in diesem Moment, stimmte die Zählung danach nicht. Jetzt wartet `useLanguageData`, bis auch Karten und Bewertungen geladen sind; der Test bleibt, wie er ist.
+- Auf main scheiterte nach #24 auch der Emulator-Job, zweimal an derselben Stelle: Maestro verlor seinen Treiber im Emulator („Device server died“, „device 'emulator-5554' not found“), jeweils gut zehn Minuten nach Beginn des Ablaufs „Quest erfassen und abhaken“ (Verbindung 613 und 616 Sekunden alt). Mit den Schritten aus den Teilen 3 und 4 dauerte der Ablauf erstmals länger als zehn Minuten; für Pull Request #24 lief er noch in 9 Minuten 38 Sekunden durch. Der Ablauf ist jetzt geteilt: `quest-erfassen-und-abhaken.yaml` endet nach der Dev-Lens in der Quest-Liste, `sprache-wissen-kampagnen.yaml` macht dort mit der Sprach-Lens weiter, und `run.sh` ruft beide nacheinander auf.
 
 ### Was beim Testen auffiel
 
