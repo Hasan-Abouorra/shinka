@@ -143,9 +143,9 @@ const passed = await runScenario(
       await signInApp(a);
       await signInApp(b);
       // Bei „Dezent“ nennen Meldungen XP nur mit diesem Schalter (ADR 0036); dieser Test prüft „+15 XP Knowledge“ auf
-      // beiden Geräten, auch ohne Netz, deshalb schalten beide.
+      // beiden Geräten, auch ohne Netz. Der Schalter gilt für das Konto: A schaltet ihn ein, B wartet, bis er ankommt.
       await showXpInMessages(a);
-      await showXpInMessages(b);
+      await showXpInMessages(b, { click: false });
       await capture(a, TASK);
       await open(a, TASK);
       await expectText(a, 'knowledge-question', exact(TASK), 'Forschungsfrage aus dem Titel');

@@ -173,16 +173,24 @@ export class Device {
  * Schaltet im Profil „XP in Meldungen“ ein (ADR 0036) und kehrt zu den Quests zurück. Bei „Dezent“, dem Standard,
  * nennen Meldungen nach dem Abhaken sonst keine XP; Tests, die „+20 XP Development“ und Ähnliches prüfen, rufen
  * das nach der Anmeldung auf.
+ *
+ * Der Schalter gilt für das Konto. Hat ihn schon ein anderes Gerät eingeschaltet, wartet `{ click: false }` nur, bis
+ * das per Sync ankommt; ein Klick genau dann, wenn der Wert eintrifft, schaltete ihn sonst wieder aus. Nach einem
+ * Klick zeigt der Schalter kurz den alten Wert, bis das Schreiben fertig ist; deshalb prüft die Schleife erst nach
+ * einer Pause und klickt erneut, falls er dann aus ist.
  */
-export async function showXpInMessages(device) {
+export async function showXpInMessages(device, { click = true } = {}) {
   await device.page.getByTestId('tab-profile').click({ timeout: TIMEOUT });
   const toggle = device.page.getByTestId('profile-xp-toasts');
   await toggle.waitFor({ timeout: TIMEOUT });
   const on = () => toggle.locator('input').isChecked({ timeout: 2_000 }).catch(() => false);
-  if (!(await on())) {
-    await toggle.click();
-  }
-  await eventually(`${device.id}: XP in Meldungen ist an`, on);
+  await eventually(`${device.id}: XP in Meldungen ist an`, async () => {
+    if (click && !(await on())) {
+      await toggle.click();
+    }
+    await pause(800);
+    return on();
+  });
   await device.page.getByTestId('tab-quests').click({ timeout: TIMEOUT });
 }
 
