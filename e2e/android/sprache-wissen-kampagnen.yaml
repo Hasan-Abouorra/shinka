@@ -426,12 +426,14 @@ name: Sprache, Wissen und Kampagnen
 - hideKeyboard
 - tapOn:
     id: mission-new-save
-# Die Zeile der Mission trägt „Mission …“ als Beschriftung; so trifft der Tipp nicht das Eingabefeld.
+# Die neue Kampagne hat genau eine Mission; der Tipp geht über die Kennung ihrer Zeile, nicht über den Text, damit
+# er nicht das Eingabefeld trifft. Die Kennung der Zeile endet auf die UUID, die ihrer Unterzeile auf „-line“.
 - extendedWaitUntil:
-    visible: "Mission Grundlagenausdauer"
+    visible:
+      id: "mission-row-[0-9a-f-]+"
     timeout: 15000
 - tapOn:
-    text: "Mission Grundlagenausdauer"
+    id: "mission-row-[0-9a-f-]+"
 - extendedWaitUntil:
     visible:
       id: mission-add-quest

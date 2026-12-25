@@ -101,13 +101,12 @@ export function WorldPicker({ chosen, onPick, busy, idPrefix = 'profile' }: { ch
             key={world}
             role="button"
             aria-pressed={active}
-            accessibilityLabel={`${view.name}: ${view.description}`}
             disabled={busy}
             onPress={() => onPick(world)}
             style={({ pressed }) => [styles.world, active && styles.worldActive, pressed && styles.pressed]}
             testID={`${idPrefix}-world-${world}`}
           >
-            <View style={[styles.swatch, { backgroundColor: palette.bg, borderColor: palette.line }]}>
+            <View style={[styles.swatch, { backgroundColor: palette.bg, borderColor: palette.line }]} aria-hidden>
               <Text style={[styles.swatchKanji, { color: palette.ink }]}>{view.kanji}</Text>
               <View style={styles.dots}>
                 {[palette.dev, palette.fit, palette.lng].map((color, index) => (

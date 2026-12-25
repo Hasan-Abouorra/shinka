@@ -125,7 +125,6 @@ export function QuestDetails({
           <Pressable
             role="link"
             testID="detail-mission-path"
-            accessibilityLabel={`Mission ${path.mission.title} öffnen`}
             onPress={() => router.push({ pathname: '/missions/[id]', params: { id: path.mission.id } })}
             style={styles.path}
           >

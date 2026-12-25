@@ -1,6 +1,6 @@
 # Technische Bestandsaufnahme
 
-- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24. und 25. Dezember 2026 (Abschnitte 13 bis 42). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1`, Abschnitt 30 auf `schritt-8-teil-2`, Abschnitt 31 auf `schritt-8-teil-3`, Abschnitt 32 auf `schritt-8-teil-4`, Abschnitt 33 auf `schritt-8-teil-5`, Abschnitt 34 auf `schritt-8-teil-6`, Abschnitt 35 auf `schritt-8-teil-7a`, Abschnitt 36 auf `schritt-8-teil-7b`, Abschnitt 37 auf `schritt-9-xp-meldungen`, Abschnitt 38 auf `schritt-9-kampagnen`, Abschnitt 39 auf `schritt-9-ziele`, Abschnitt 40 auf `schritt-9-arcs`, Abschnitt 41 auf `schritt-9-belohnungen` und Abschnitt 42 auf `schritt-10-kaltstart`
+- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24. und 25. Dezember 2026 (Abschnitte 13 bis 43). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1`, Abschnitt 30 auf `schritt-8-teil-2`, Abschnitt 31 auf `schritt-8-teil-3`, Abschnitt 32 auf `schritt-8-teil-4`, Abschnitt 33 auf `schritt-8-teil-5`, Abschnitt 34 auf `schritt-8-teil-6`, Abschnitt 35 auf `schritt-8-teil-7a`, Abschnitt 36 auf `schritt-8-teil-7b`, Abschnitt 37 auf `schritt-9-xp-meldungen`, Abschnitt 38 auf `schritt-9-kampagnen`, Abschnitt 39 auf `schritt-9-ziele`, Abschnitt 40 auf `schritt-9-arcs`, Abschnitt 41 auf `schritt-9-belohnungen`, Abschnitt 42 auf `schritt-10-kaltstart` und Abschnitt 43 auf `schritt-11-barrierefreiheit`
 - Grundlage: der Code in diesem Repository und die tatsächlich ausgeführten Prüfungen, nicht die Beschreibungen im Konzept
 
 ## 1. Was es gibt
@@ -2133,3 +2133,58 @@ Lokal, einmalig:
 - Die Interessen werden nicht gespeichert; sie wählen nur die Vorschläge. Explore und die Herausforderungen kennen sie deshalb nicht.
 - Wer „Später“ gewählt hat, findet das Einrichten nicht wieder; alles darin geht auch im Profil und mit der Schnellerfassung.
 - Auf iOS und Android gilt eine im Kaltstart gewählte Welt wie im Profil erst ab dem nächsten Start der App.
+
+## 43. Roadmap-Schritt 11: Barrierefreiheit im Browser
+
+Begonnen am 25. Dezember 2026 nach ADR 0042 (E39), entschieden nach Hasans Anweisung, ohne Rückfrage jeweils die empfohlene Möglichkeit zu nehmen. Nach Schritt 10 fehlte vom Konzept, was ohne Hasans Konten und offene Fragen geht, nur die Prüfung der Qualitätsziele. Kontrast von Text und Grund rechnete schon ein Vitest-Test nach; Namen für Screenreader, Rollen und den Kontrast auf den echten Screens prüfte nichts. Eine erste Prüfung mit axe-core fand auf fast jedem Screen Verstöße:
+
+- Knöpfe mit eigenem Namen, der vom sichtbaren Text abweicht (WCAG 2.5.3), etwa die Hauptquest auf Home, die Welten, die Karten des Boards und der Kampagnen, die Erfolge, die Zeilen der Missionen und die Karteikarte, deren Name „Karte umdrehen“ das Wort verbarg.
+- Rollen ohne passende Umgebung: Reiter der Seitenleiste ohne Liste, Spalten des Boards als Liste mit Überschrift, `aria-selected` an Knöpfen der Befehlspalette.
+- Kontrast: offene Erfolge und abgeschlossene Kampagnen über die Deckkraft abgeschwächt, Text in Bereichsfarbe auf getönter Fläche und in Asa die Bereichsfarben selbst (Fitness 4,28:1 auf Weiß, Wissen 3,47:1).
+- Sterne der Wissenskarte mit überlappenden Flächen und Explore ohne Inhalt per Tastatur nicht erreichbar.
+
+Pull Request #27 behebt das und prüft jeden Screen in der CI.
+
+### Umgesetzt
+
+| Bereich | Inhalt |
+| --- | --- |
+| Test | `e2e/accessibility.mjs` mit axe-core 4.14.1 (MPL-2.0, nur im Test) nach WCAG 2.0, 2.1 und 2.2, Stufe A und AA; Selbstprobe; ein neues Konto mit Kaltstart und ein Konto mit Daten, auf Smartphone und Desktop, in Yoru, Asa und Sumi; jede Verletzung nennt Screen, Regel, Test-ID und Element |
+| Namen | Ohne eigenen Namen, der Name kommt aus dem Text: Hauptquest, Nebenquests und Termine auf Home, „Neue Kampagne“, Karten der Kampagnen, Zeilen der Missionen, der Weg zur Mission in den Details, Karten des Boards, Fokus-Start, Stats und Erfolge in Progress, Welten, Lernpfade und Arc in Explore, Karteikarte; „Quest erstellen“ mit Text nur ohne eigenen Namen; „Esc, Befehlspalette schließen“; Siegel, Kanji der Welten und Balken in Karten für Screenreader ausgeblendet; der Balken hat sonst den Namen „Fortschritt“ |
+| Rollen | Seitenleiste mit `tablist`; Spalte des Boards als Gruppe mit Namen, Karten in einer Liste aus Einträgen; Befehlspalette mit `aria-current`; die Fläche hinter der Palette ohne Namen, für Screenreader und Tastatur unsichtbar |
+| Kontrast | Erfolge und abgeschlossene Kampagnen nur im Zeichen und im Balken blasser; „Bildschirm bleibt an“ und „liest du gerade“ in Tinte; Bereichsfarben von Asa dunkler: #097282, #B83D1A, #7150D3, #88600B, #14755C |
+| Bedienung | Flächen der Sterne höchstens 44 Pixel und ohne Überlappung (`starHitSizes`); Explore im Browser fokussierbar |
+| CI | Der Browser-Job führt den neuen Test nach dem Kaltstart aus |
+| Tests | Vitest für die Flächen der Sterne; Vitest für die Bereichsfarben jeder Welt als Text und hinter Knopftext |
+
+### Tests und wo sie gelaufen sind
+
+| Prüfung | Lokal | GitHub-CI |
+| --- | --- | --- |
+| `pnpm verify` | Grün: Lint, Typen, 64 Testdateien mit 1088 Tests, davon 307 für die App, Verträge und Architekturregeln; dazu die bekannte Warnung zu OpenAPI | Grün im Lauf 51841694788: 64 Testdateien mit 1088 Tests |
+| SQL-Prüfungen und Java | Unverändert; dieser Schritt ändert weder Datenbank noch Server | Grün gegen PostgreSQL 17; Java 103 und 34 Tests, dazu die Spring-Anwendung mit 239 |
+| Browser-Test der Barrierefreiheit | Grün, 6 Schritte und die Prüfung der Konsolen: 139 Prüfungen ohne Verstoß, gegen die Nachbildung der API, in 3 Minuten 40 Sekunden | Grün im ersten Versuch gegen die echte API, PostgreSQL 17 und PowerSync 1.31.1: 140 Prüfungen ohne Verstoß in 4 Minuten 7 Sekunden. Der Browser-Job brauchte damit 23 Minuten 36 Sekunden von 30 |
+| Die übrigen vierundzwanzig Browser-Tests | Grün: alle 25 Browser-Tests in einem Durchgang nach einem Neustart des Aufbaus. Im Durchgang davor las `board` noch `aria-selected` (angepasst), und `adaptations` scheiterte, während daneben ein zweiter Test lief | Grün im ersten Versuch |
+| Android-Ablauf | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün im ersten Versuch; der Tipp auf die neue Mission über ihre Kennung trifft. Die zwei Teile dauerten 5 Minuten 12 Sekunden und 4 Minuten 30 Sekunden |
+| iOS | Nicht gebaut | Nicht gebaut |
+
+### Bestehende Tests, die angepasst wurden
+
+Keine Prüfung wurde entfernt oder abgeschwächt.
+
+- `e2e/board.mjs` liest den gewählten Eintrag der Befehlspalette an `aria-current` statt an `aria-selected`.
+- `e2e/goals.mjs` liest die Titel der Kampagnen aus ihrem Text (`campaign-name-…`) statt aus dem Namen für Screenreader, den die Karten nicht mehr selbst setzen.
+- Der Android-Ablauf tippt die Zeile der neuen Mission über ihre Kennung statt über den Namen „Mission …“; die Kampagne hat dort genau eine Mission.
+
+### Aussagekraft
+
+Lokal, einmalig:
+
+- Vitest erkennt alle 6 eingebauten Fehler: Flächen der Sterne ohne die Teilung durch √2, ohne das Höchstmaß von 44 Pixeln und ohne den Maßstab der Karte; in Asa Fitness und Wissen mit den alten Farben; in Yoru ein Knopftext, der auf den Bereichsfarben zu hell ist.
+- Der Browser-Test erkennt alle 6 eingebauten Fehler und nennt jeweils Screen, Regel und Element: einen eigenen Namen an den Karten des Boards, die Seitenleiste ohne Liste der Reiter (schon beim neuen Konto), `aria-selected` in der Befehlspalette, Fitness in Asa mit der alten Farbe (4,28:1 auf Home), Explore ohne Fokus (neues Konto) und blasse Texte offener Erfolge in Progress.
+
+### Bewusste Grenzen
+
+- Schriftgrößen und Screenreader auf iOS und Android prüft dieser Schritt nicht; das bleibt für einen Teil im Emulator.
+- axe-core findet nicht alles: Reihenfolge beim Vorlesen, verständliche Texte und die Bedienung mit einem echten Screenreader bleiben ungeprüft.
+- Bei sehr vielen Themen nah beieinander werden die Flächen der Sterne kleiner als 24 Pixel.

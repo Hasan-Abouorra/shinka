@@ -26,6 +26,16 @@ describe('Design-Tokens', () => {
     }
   });
 
+  it.each(WORLDS)('lassen in %s die Bereichsfarben als Text und als Fläche hinter Knopftext lesbar (ADR 0042)', (world) => {
+    const colors = COLORS[world];
+    for (const stat of [colors.dev, colors.fit, colors.lng, colors.knw, colors.grw]) {
+      for (const background of [colors.bg, colors.surface]) {
+        expect(contrastRatio(stat, background)).toBeGreaterThanOrEqual(4.5);
+      }
+      expect(contrastRatio(colors.buttonText, stat)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it('berechnet bekannte Kontraste korrekt', () => {
     expect(contrastRatio('#000000', '#FFFFFF')).toBeCloseTo(21, 5);
     expect(contrastRatio('#FFFFFF', '#FFFFFF')).toBeCloseTo(1, 5);

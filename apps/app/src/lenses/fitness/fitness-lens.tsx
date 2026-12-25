@@ -591,7 +591,8 @@ const styles = StyleSheet.create({
   },
   awake: {
     alignSelf: 'flex-start',
-    color: colors.fit,
+    // Text in Tinte auf der getönten Fläche: die Bereichsfarbe erreicht dort keine 4,5:1 (ADR 0042).
+    color: colors.ink,
     fontFamily: fonts.medium,
     fontSize: 12,
     paddingHorizontal: 10,

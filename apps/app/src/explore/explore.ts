@@ -283,6 +283,23 @@ export function starMapOf(topics: readonly Topic[]): StarMap {
   return { stars, links, hidden: topics.length - shown.length };
 }
 
+/**
+ * Seitenlänge der tippbaren Fläche je Stern in Pixeln (ADR 0042): höchstens `max`, aber so klein, dass sich keine
+ * zwei Flächen überlappen. Quadrate mit dem Abstand zum nächsten Stern geteilt durch √2 berühren sich höchstens,
+ * auch schräg. Sonst nähme ein Stern dem anderen die Mitte weg, und WCAG 2.5.8 verlangt freie Flächen.
+ */
+export function starHitSizes(stars: readonly Pick<Star, 'x' | 'y'>[], factor: number, max: number): number[] {
+  return stars.map((star, index) => {
+    let nearest = Number.POSITIVE_INFINITY;
+    stars.forEach((other, otherIndex) => {
+      if (otherIndex !== index) {
+        nearest = Math.min(nearest, Math.hypot(star.x - other.x, star.y - other.y));
+      }
+    });
+    return Math.min(max, (nearest * factor) / Math.SQRT2);
+  });
+}
+
 export interface PathView {
   readonly questId: string;
   readonly title: string;

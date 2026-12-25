@@ -143,7 +143,6 @@ export function MainQuest({
         <Pressable
           role="button"
           aria-current={selected ? 'true' : undefined}
-          accessibilityLabel={`Hauptquest öffnen: ${quest.title}`}
           style={({ pressed }) => [styles.mainOpen, pressed && styles.pressed]}
           onPress={() => onOpen(quest)}
           testID="home-main-quest"
@@ -248,7 +247,6 @@ export function SideQuests({
               <Pressable
                 role="button"
                 aria-current={selected ? 'true' : undefined}
-                accessibilityLabel={`Quest öffnen: ${quest.title}`}
                 style={({ pressed }) => [styles.sideOpen, pressed && styles.pressed]}
                 onPress={() => onOpen(quest)}
                 testID={`home-side-row-${quest.id}`}
@@ -477,7 +475,6 @@ export function UpcomingCard({ quests, today, onOpen }: { quests: readonly Quest
             <Pressable
               key={quest.id}
               role="button"
-              accessibilityLabel={`Quest öffnen: ${quest.title}, ${mark.relative}`}
               style={({ pressed }) => [styles.upcomingRow, pressed && styles.pressed]}
               onPress={() => onOpen(quest)}
               testID={`home-upcoming-row-${quest.id}`}

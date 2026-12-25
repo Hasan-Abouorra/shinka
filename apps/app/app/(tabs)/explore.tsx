@@ -1,6 +1,6 @@
 import { useIsFocused } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { useAccount } from '../../src/account/account';
 import { useProfile } from '../../src/account/profile';
 import { groupAdaptations, isChallengeRule, type AdaptationRow } from '../../src/adapt/adapt';
@@ -154,7 +154,14 @@ function Explore({ client }: { client: SyncClient }) {
   );
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={[styles.page, { maxWidth: MAX_WIDTH }]} onLayout={onLayout} testID="explore">
+    // Im Browser per Tastatur erreichbar, auch wenn noch nichts darin fokussierbar ist (ADR 0042).
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[styles.page, { maxWidth: MAX_WIDTH }]}
+      onLayout={onLayout}
+      focusable={Platform.OS === 'web'}
+      testID="explore"
+    >
       <View style={styles.title}>
         <Text style={styles.heading} role="heading" aria-level={1}>
           Explore

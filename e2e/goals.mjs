@@ -306,7 +306,7 @@ const passed = await runScenario(
       await eventually('A ohne Abschnitt der Kampagne in der Lens', async () => (await lensGoal(a).count()) === 0);
       await backTo(a, 'campaigns');
       await expectCard(a, BENCH, 'Abgeschlossen · Ziel erreicht · Bestleistung 100 kg', 100);
-      const titles = await a.page.locator(CARD).evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label').split(',')[0]));
+      const titles = await a.page.locator(CARD).evaluateAll((nodes) => nodes.map((node) => node.querySelector('[data-testid^="campaign-name-"]')?.textContent ?? null));
       if (titles.at(-1) !== BENCH) {
         throw new Error(`Die abgeschlossene Kampagne steht hinten: ${JSON.stringify(titles)}`);
       }

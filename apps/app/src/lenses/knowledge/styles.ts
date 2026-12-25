@@ -208,7 +208,8 @@ export const styles = StyleSheet.create({
     borderRadius: 999,
     overflow: 'hidden',
     backgroundColor: tint(colors.knw, 0.2),
-    color: colors.knw,
+    // Tinte auf der getönten Fläche: die Bereichsfarbe erreicht dort keine 4,5:1 (ADR 0042).
+    color: colors.ink,
     fontFamily: fonts.bold,
     fontSize: 12,
   },

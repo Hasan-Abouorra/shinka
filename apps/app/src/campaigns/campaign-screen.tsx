@@ -220,7 +220,6 @@ export function CampaignScreen({ client, id }: { client: SyncClient; id: string 
                     key={mission.id}
                     role="button"
                     testID={`mission-row-${mission.id}`}
-                    accessibilityLabel={`Mission ${mission.title}`}
                     onPress={() => router.push({ pathname: '/missions/[id]', params: { id: mission.id } })}
                     style={[styles.listRow, index === missions.length - 1 && styles.listRowLast]}
                   >

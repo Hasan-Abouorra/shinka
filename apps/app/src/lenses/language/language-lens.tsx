@@ -541,7 +541,6 @@ function Practice({
             <Pressable
               role="button"
               testID="language-card"
-              accessibilityLabel={showBack ? 'Rückseite der Karte' : 'Karte umdrehen'}
               disabled={showBack}
               onPress={() => setFlipped(true)}
               style={styles.card}

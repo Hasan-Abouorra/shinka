@@ -53,7 +53,10 @@ export const COLORS: { readonly [K in World]: ColorTokens } = {
     caution: '#F2B35B',
     calm: '#8FD3FF',
   },
-  /** 朝 kühles Morgenlicht; Bereichsfarben dunkler gesetzt. */
+  /**
+   * 朝 kühles Morgenlicht; Bereichsfarben dunkler gesetzt, so dass sie als Text auf jeder Fläche 4,5:1 erreichen
+   * (ADR 0042; vorher #0B8FA3, #D9481F, #7B5CD6, #B5800E und #17866A).
+   */
   asa: {
     bg: '#F3F5FA',
     surface: '#FFFFFF',
@@ -61,11 +64,11 @@ export const COLORS: { readonly [K in World]: ColorTokens } = {
     line: 'rgba(15,27,61,.12)',
     ink: '#0F1B3D',
     muted: '#56607F',
-    dev: '#0B8FA3',
-    fit: '#D9481F',
-    lng: '#7B5CD6',
-    knw: '#B5800E',
-    grw: '#17866A',
+    dev: '#097282',
+    fit: '#B83D1A',
+    lng: '#7150D3',
+    knw: '#88600B',
+    grw: '#14755C',
     system: '#3557C9',
     button: '#0F1B3D',
     buttonText: '#FFFFFF',

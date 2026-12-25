@@ -142,7 +142,8 @@ const passed = await runScenario(
       await palette(a, 'token', entry.replace('palette-item-', ''));
       // Erster Eintrag ist „Als … anlegen“; die Pfeiltaste wählt die gefundene Quest.
       await a.page.keyboard.press('ArrowDown');
-      await eventually('A hebt die gefundene Quest hervor', async () => (await a.page.getByTestId(entry).getAttribute('aria-selected')) === 'true', 5_000);
+      // Der gewählte Eintrag trägt `aria-current`; `aria-selected` ist an Knöpfen nicht erlaubt (ADR 0042).
+      await eventually('A hebt die gefundene Quest hervor', async () => (await a.page.getByTestId(entry).getAttribute('aria-current')) === 'true', 5_000);
       await a.page.keyboard.press('Enter');
       await eventually('A zeigt den Bug rechts', async () => (await a.page.getByTestId('detail-title').inputValue()) === 'Bug: Token-Refresh offline');
       await a.page.getByTestId('details-pane').click({ position: { x: 5, y: 5 } });
