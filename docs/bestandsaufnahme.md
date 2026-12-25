@@ -1824,19 +1824,24 @@ Pull Request #21 bringt diesen Teil.
 
 | Prüfung | Lokal | GitHub-CI |
 | --- | --- | --- |
-| `pnpm verify` | Grün: Lint, Typen, 59 Testdateien mit 1014 Tests, davon 236 für die App und 56 für `@shinka/sync`, Verträge und Architekturregeln | Steht aus |
-| SQL-Prüfungen V1 bis V8 | Grün | Steht aus |
-| Java: Domäne und Datenbankzugriff | Grün, 95 und 33 Tests, mit V8 | Steht aus |
-| Browser-Tests Profil, Dev-, Wissens- und Fitness-Lens | Grün gegen die Nachbildung der API | Steht aus |
-| Die übrigen fünfzehn Browser-Tests | Nicht erneut ausgeführt; sie berühren keine Meldung mit XP | Steht aus |
-| Android-Ablauf mit „Schritt erledigt.“ | Nicht ausgeführt: Hier gibt es kein Android SDK | Steht aus |
+| `pnpm verify` | Grün: Lint, Typen, 59 Testdateien mit 1014 Tests, davon 236 für die App und 56 für `@shinka/sync`, Verträge und Architekturregeln | Grün im Lauf 51784555216: 59 Testdateien mit 1014 Tests |
+| SQL-Prüfungen V1 bis V8 | Grün | Grün |
+| Java: Domäne und Datenbankzugriff | Grün, 95 und 33 Tests, mit V8 | Grün, dazu die Spring-Anwendung mit 239 Tests |
+| Browser-Tests Profil, Dev-, Wissens- und Fitness-Lens | Grün gegen die Nachbildung der API | Grün gegen die echte API, die Wissens-Lens erst nach der Korrektur unten |
+| Die übrigen fünfzehn Browser-Tests | Grün: alle 19 Browser-Tests in einem Durchgang nach einem Neustart des Aufbaus | Grün; der Test der Herausforderungen scheiterte zweimal an derselben Stelle („b zählt die Bewertung“) und lief im erneuten Versuch grün, siehe unten |
+| Android-Ablauf mit „Schritt erledigt.“ | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün im ersten Versuch, in beiden Läufen |
 | iOS | Nicht gebaut | Nicht gebaut |
+
+### Was die CI fand
+
+- **Wissens-Lens:** Im ersten Lauf (51779184016) scheiterte der Test zweimal an derselben Stelle: Ohne Netz nannte die Meldung auf A keine XP. Ursache war der Test, nicht die App. Beide Geräte schalteten „XP in Meldungen“ ein; B klickte genau dann, als der Wert von A per Sync ankam, und schaltete ihn damit wieder aus. Weil der Schalter direkt nach dem Klick noch den alten Wert zeigt, hielt die Hilfe ihn für an. Lokal kam der Wert von A schneller an, bevor B das Profil öffnete. Seit Commit aa03363 schaltet nur A ein, B wartet, bis der Wert ankommt; die Hilfe prüft nach einem Klick erst nach einer Pause und klickt erneut, falls er dann aus ist.
+- **Herausforderungen:** Der Test scheiterte im ersten Versuch beider Läufe an derselben Stelle: Nach einer Bewertung zählte B sie nicht innerhalb von 5 Sekunden. Der Test und die Sprach-Lens sind in diesem Teil unverändert; im erneuten Versuch lief er grün. Lokal lief er zweimal grün und einmal rot mit einem anderen Fehler, einer anderen Auswahl auf B. Er bleibt beobachtet.
 
 ### Bestehende Tests, die angepasst wurden
 
 Keine Prüfung wurde entfernt oder abgeschwächt.
 
-- `e2e/dev.mjs` und `e2e/knowledge.mjs` schalten nach der Anmeldung „XP in Meldungen“ ein und prüfen „+20 XP Development“, „Schritt erledigt; seine XP gab es schon.“, „+15 XP Knowledge“ und „Erkenntnis gelöscht; ihre XP bleiben.“ wie bisher.
+- `e2e/dev.mjs` und `e2e/knowledge.mjs` schalten nach der Anmeldung „XP in Meldungen“ ein und prüfen „+20 XP Development“, „Schritt erledigt; seine XP gab es schon.“, „+15 XP Knowledge“ und „Erkenntnis gelöscht; ihre XP bleiben.“ wie bisher. Im Test der Wissens-Lens schaltet A, B wartet auf den Wert.
 - `e2e/fitness.mjs` erwartet nach einem Satz „Satz erledigt.“ statt „+5 XP Fitness“: Das ist der neue Standard; dass die XP zählen, prüft der Test weiter auf dem anderen Gerät.
 - `e2e/android/quest-erfassen-und-abhaken.yaml` erwartet nach dem Schritt „Schritt erledigt.“ statt „+20 XP Development“; `run.sh` prüft das Ereignis in PostgreSQL wie bisher.
 - `e2e/profile.mjs` hat einen Schritt mehr; `apps/app/test/profile.test.ts` und `home-layout.test.ts` bekommen den Schalter im Profil.
