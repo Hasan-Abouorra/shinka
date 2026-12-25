@@ -5,6 +5,7 @@ import { BOARD_STATUSES, MAX_TITLE_LENGTH, parseWhen, type BoardStatus } from '@
 import { todayIn, useProfile } from '../account/profile';
 import { useShowsXp } from '../account/preferences';
 import { messageOf } from '../account/text';
+import { AdaptationMarker } from '../adapt/parts';
 import { lensViewOf } from '../lens-views';
 import { FocusPanel } from '../focus/focus-panel';
 import { DAILY_LANGUAGE_OF_QUEST } from '../languages/data';
@@ -342,6 +343,8 @@ function DueField({ client, quest, today, timeZone }: { client: SyncClient; ques
         {current === null ? 'Ohne Termin' : current}
         {recurrence === null ? '' : ` · ${recurrence}`}
       </Text>
+      {/* Wiederholung und Termin kann eine Anpassung ändern; hier steht, warum (ADR 0033, Punkt 11). */}
+      <AdaptationMarker client={client} target={quest.id} timeZone={timeZone} />
       <View style={styles.formRow}>
         <TextInput
           testID="detail-due-input"

@@ -3,6 +3,7 @@ import { Tabs } from 'expo-router/js-tabs';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAccount } from '../../src/account/account';
+import { AdaptationRunner } from '../../src/adapt/runner';
 import { EventDataProvider } from '../../src/home/event-data';
 import { SideNav } from '../../src/nav/side-nav';
 import { CommandPalette } from '../../src/quests/command-palette';
@@ -17,7 +18,8 @@ import { colors, fonts, scale } from '../../src/ui/theme';
 /**
  * Hauptnavigation (Konzept: „UX auf Mobile, Tablet und Desktop“): auf dem Smartphone die Tab-Leiste
  * unten, auf dem Tablet eine schmale Leiste und auf dem Desktop eine Seitenleiste links (ADR 0021).
- * Seit Schritt 8 gibt es Progress (ADR 0029), das Profil (ADR 0030) und Explore (ADR 0032) zwischen beiden.
+ * Seit Schritt 8 gibt es Progress (ADR 0029), das Profil (ADR 0030) und Explore (ADR 0032) zwischen beiden;
+ * die Regeln der Anpassungen (ADR 0033) laufen hier, solange ein Konto angemeldet ist.
  * Im Browser öffnet Strg+K bzw. ⌘K überall die Befehlspalette.
  */
 export default function TabsLayout() {
@@ -45,6 +47,7 @@ export default function TabsLayout() {
     <WorkspaceProvider>
       <QuestDataProvider client={account.client}>
         <EventDataProvider client={account.client}>
+          <AdaptationRunner client={account.client} />
           <Workspace client={account.client} layout={layout} bottomInset={insets.bottom} />
         </EventDataProvider>
       </QuestDataProvider>

@@ -18,6 +18,7 @@ import {
 } from '@shinka/srs';
 import { useShowsXp } from '../../account/preferences';
 import { messageOf } from '../../account/text';
+import { AdaptationMarker } from '../../adapt/parts';
 import { cardViewOf, entryMatches, entrySummary, type CardFace } from '../../languages/cards';
 import {
   addEntry,
@@ -501,6 +502,9 @@ function Practice({
           )}
         </View>
       </View>
+
+      {/* Neue Karten pro Tag kann eine Anpassung senken; hier steht, warum (ADR 0033, Punkt 11). */}
+      <AdaptationMarker client={client} target={language.id} timeZone={timeZone} />
 
       {message !== null && (
         <Text style={styles.message} testID="language-message" role="status">

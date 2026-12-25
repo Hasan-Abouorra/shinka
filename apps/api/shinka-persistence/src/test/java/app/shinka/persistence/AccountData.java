@@ -42,6 +42,10 @@ final class AccountData {
         execute(connection, "SELECT touch_device(?, ?, 0)", user, device);
         execute(connection, "INSERT INTO stamp_corrections (user_id, original_stamp, table_name, row_id, device_id, "
                 + "corrected_stamp) VALUES (?, 'vorher', 'quests', ?, ?, 'nachher')", user, quest, device);
+        // Anpassungs-Log (V7, ADR 0033).
+        execute(connection, "INSERT INTO adaptations (id, user_id, rule, target, title, reason, change) VALUES (?, ?, "
+                + "'quest.recurring_pattern', ?, 'Jede Woche', 'In drei von vier Wochen neu angelegt.', '{\"table\": \"quests\"}')",
+                ids.get(), user, quest);
         fillLanguageTables(connection, user, ids);
         fillKnowledgeTables(connection, user, ids);
     }

@@ -149,6 +149,27 @@ name: Quest erfassen und abhaken
 - assertVisible:
     id: profile-target-value
     text: "5 aktive Tage pro Woche"
+# Schritt 8, Teil 5 (ADR 0033): „Anpassung durch die App“ auf „Automatisch mit Hinweis“; run.sh prüft die Spalte
+# beim Server. Das Log ist leer, weil das Konto noch keine 14 Tage Daten hat.
+- scrollUntilVisible:
+    element:
+      id: profile-adapt-mode-hint
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    id: profile-adapt-mode-hint
+- extendedWaitUntil:
+    visible:
+      id: profile-toast
+      text: "Anpassung durch die App: Automatisch mit Hinweis"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: profile-adapt-empty
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
 # Schritt 8, Teil 3 (ADR 0031): Stand des Abgleichs und dieses Gerät mit seiner Plattform in der Geräteliste.
 - scrollUntilVisible:
     element:
