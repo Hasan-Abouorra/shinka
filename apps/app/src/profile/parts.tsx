@@ -88,7 +88,8 @@ export function NameForm({ current, placeholder, busy, onSave }: { current: stri
 }
 
 /** Drei Welten aus dem Prototyp; die gewählte trägt einen Rahmen in der Farbe der Systemfenster. */
-export function WorldPicker({ chosen, onPick, busy }: { chosen: World; onPick: (world: World) => void; busy: boolean }) {
+/** `idPrefix` trennt die Kennungen, wenn dieselbe Auswahl auch im Kaltstart steht (ADR 0041). */
+export function WorldPicker({ chosen, onPick, busy, idPrefix = 'profile' }: { chosen: World; onPick: (world: World) => void; busy: boolean; idPrefix?: string }) {
   return (
     <View style={styles.worlds}>
       {WORLDS.map((world) => {
@@ -104,7 +105,7 @@ export function WorldPicker({ chosen, onPick, busy }: { chosen: World; onPick: (
             disabled={busy}
             onPress={() => onPick(world)}
             style={({ pressed }) => [styles.world, active && styles.worldActive, pressed && styles.pressed]}
-            testID={`profile-world-${world}`}
+            testID={`${idPrefix}-world-${world}`}
           >
             <View style={[styles.swatch, { backgroundColor: palette.bg, borderColor: palette.line }]}>
               <Text style={[styles.swatchKanji, { color: palette.ink }]}>{view.kanji}</Text>
@@ -123,7 +124,17 @@ export function WorldPicker({ chosen, onPick, busy }: { chosen: World; onPick: (
   );
 }
 
-export function IntensityPicker({ chosen, onPick, busy }: { chosen: Intensity; onPick: (intensity: Intensity) => void; busy: boolean }) {
+export function IntensityPicker({
+  chosen,
+  onPick,
+  busy,
+  idPrefix = 'profile',
+}: {
+  chosen: Intensity;
+  onPick: (intensity: Intensity) => void;
+  busy: boolean;
+  idPrefix?: string;
+}) {
   return (
     <View style={styles.stack}>
       <View style={styles.segments} role="radiogroup" accessibilityLabel="Intensität der Gamification">
@@ -137,14 +148,14 @@ export function IntensityPicker({ chosen, onPick, busy }: { chosen: Intensity; o
               disabled={busy}
               onPress={() => onPick(intensity)}
               style={({ pressed }) => [styles.segment, active && styles.segmentActive, pressed && styles.pressed]}
-              testID={`profile-intensity-${intensity}`}
+              testID={`${idPrefix}-intensity-${intensity}`}
             >
               <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{INTENSITY_VIEWS[intensity].label}</Text>
             </Pressable>
           );
         })}
       </View>
-      <Text style={styles.body} testID="profile-intensity-text">
+      <Text style={styles.body} testID={`${idPrefix}-intensity-text`}>
         {INTENSITY_VIEWS[chosen].description}
       </Text>
     </View>
@@ -174,7 +185,17 @@ export function XpMessagesSwitch({ value, onChange, busy }: { value: boolean; on
   );
 }
 
-export function TargetStepper({ target, onChange, busy }: { target: number; onChange: (target: number) => void; busy: boolean }) {
+export function TargetStepper({
+  target,
+  onChange,
+  busy,
+  idPrefix = 'profile',
+}: {
+  target: number;
+  onChange: (target: number) => void;
+  busy: boolean;
+  idPrefix?: string;
+}) {
   return (
     <View style={styles.stack}>
       <View style={styles.row}>
@@ -184,11 +205,11 @@ export function TargetStepper({ target, onChange, busy }: { target: number; onCh
           disabled={busy || target <= 1}
           onPress={() => onChange(target - 1)}
           style={({ pressed }) => [styles.stepper, (busy || target <= 1) && styles.disabled, pressed && styles.pressed]}
-          testID="profile-target-minus"
+          testID={`${idPrefix}-target-minus`}
         >
           <Icon name="minus" color={colors.ink} />
         </Pressable>
-        <Text style={styles.targetValue} testID="profile-target-value">
+        <Text style={styles.targetValue} testID={`${idPrefix}-target-value`}>
           {targetLabel(target)}
         </Text>
         <Pressable
@@ -197,7 +218,7 @@ export function TargetStepper({ target, onChange, busy }: { target: number; onCh
           disabled={busy || target >= 7}
           onPress={() => onChange(target + 1)}
           style={({ pressed }) => [styles.stepper, (busy || target >= 7) && styles.disabled, pressed && styles.pressed]}
-          testID="profile-target-plus"
+          testID={`${idPrefix}-target-plus`}
         >
           <Icon name="plus" color={colors.ink} />
         </Pressable>

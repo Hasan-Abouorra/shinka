@@ -56,6 +56,14 @@ export interface Profile {
   readonly titleKey: TitleKey | null;
   /** Gewähltes Lichtmotiv (ADR 0040); `null` heißt keins. */
   readonly lightKey: StatId | null;
+  /** Antwort auf den Kaltstart (ADR 0041): eingerichtet, später oder noch keine. */
+  readonly onboarding: OnboardingAnswer | null;
+}
+
+export type OnboardingAnswer = 'done' | 'later';
+
+export function onboardingOf(raw: string | null | undefined): OnboardingAnswer | null {
+  return raw === 'done' || raw === 'later' ? raw : null;
 }
 
 interface ProfileRow {
@@ -71,6 +79,7 @@ interface ProfileRow {
   readonly xp_toasts: number | null;
   readonly title_key: string | null;
   readonly light_key: string | null;
+  readonly onboarding: string | null;
 }
 
 function parseSettings(raw: string | null): Record<string, unknown> {
@@ -127,7 +136,7 @@ export function showsXpInMessages(intensity: Intensity, xpToasts: boolean): bool
 export function useProfile(client: SyncClient): Profile {
   const rows = useRows<ProfileRow>(
     client.database,
-    'SELECT timezone, settings, display_name, created_at, home_layout, world, intensity, weekly_target, adaptation_mode, xp_toasts, title_key, light_key FROM profiles WHERE id = ?',
+    'SELECT timezone, settings, display_name, created_at, home_layout, world, intensity, weekly_target, adaptation_mode, xp_toasts, title_key, light_key, onboarding FROM profiles WHERE id = ?',
     [client.session.userId],
   );
   const row = rows[0];
@@ -149,6 +158,7 @@ export function useProfile(client: SyncClient): Profile {
       xpToasts: xpToastsOf(row?.xp_toasts),
       titleKey: titleKeyOf(row?.title_key),
       lightKey: lightKeyOf(row?.light_key),
+      onboarding: onboardingOf(row?.onboarding),
     };
   }, [row]);
 }
@@ -203,6 +213,7 @@ export interface ProfileChanges {
   readonly xp_toasts?: boolean | null;
   readonly title_key?: TitleKey | null;
   readonly light_key?: StatId | null;
+  readonly onboarding?: OnboardingAnswer | null;
 }
 
 /**
