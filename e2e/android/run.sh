@@ -312,34 +312,61 @@ for value in "$fitness" "$dev" "$language" "$knowledge" "$campaign" "$mission"; 
   fi
 done
 checked=()
-# Öffnet einen Screen über seinen Link (leer: der Screen ist schon offen), wartet auf seine Kennung und prüft ihn.
-screen() {
-  local name="$1" link="$2" marker="$3" file="$LOGS/schrift-$1.xml" seen=""
-  if [ -n "$link" ]; then
-    adb shell am start -W -a android.intent.action.VIEW -d "$link" -p app.shinka > /dev/null
-  fi
-  for _ in $(seq 1 20); do
+maestro_shown=""
+# Liest den Bildschirm. Zuerst über uiautomator; das liefert nichts, solange sich etwas bewegt, etwa die laufende Uhr
+# einer Einheit in der Fitness-Lens. Dann über `maestro hierarchy`, dessen Treiber danach wieder weichen muss.
+read_screen() {
+  local file="$1" marker="$2"
+  for _ in $(seq 1 5); do
     if timeout 30 adb shell uiautomator dump /sdcard/schrift.xml > /dev/null 2>&1 &&
-      timeout 20 adb pull /sdcard/schrift.xml "$file" > /dev/null 2>&1 &&
-      grep -q "resource-id=\"$marker\"" "$file"; then
-      seen=yes
-      break
+      timeout 20 adb pull /sdcard/schrift.xml "$file.xml" > /dev/null 2>&1 &&
+      grep -qE "resource-id=\"$marker\"" "$file.xml"; then
+      source_of_screen="uiautomator"
+      screen_file="$file.xml"
+      return 0
     fi
     sleep 2
   done
-  if [ -z "$seen" ]; then
-    echo "::error title=Große Schrift::$name zeigt nach dem Öffnen nicht $marker"
+  for _ in $(seq 1 2); do
+    if JAVA_HOME="${JAVA_HOME_17_X64:-${JAVA_HOME:-}}" timeout 120 maestro hierarchy > "$file.json" 2> /dev/null && grep -qE "\"resource-id\" *: *\"$marker\"" "$file.json"; then
+      adb shell am force-stop dev.mobile.maestro > /dev/null 2>&1 || true
+      adb shell am force-stop dev.mobile.maestro.test > /dev/null 2>&1 || true
+      if [ -z "$maestro_shown" ]; then
+        maestro_shown=yes
+        echo "Anfang eines Abbilds von maestro hierarchy:"
+        head -c 1500 "$file.json"
+        echo
+      fi
+      source_of_screen="Maestro"
+      screen_file="$file.json"
+      return 0
+    fi
+    sleep 3
+  done
+  adb shell am force-stop dev.mobile.maestro > /dev/null 2>&1 || true
+  adb shell am force-stop dev.mobile.maestro.test > /dev/null 2>&1 || true
+  return 1
+}
+# Öffnet einen Screen über seinen Link (leer: der Screen ist schon offen), wartet auf seine Kennung und prüft ihn.
+screen() {
+  local name="$1" link="$2" marker="$3" file="$LOGS/schrift-$1"
+  if [ -n "$link" ]; then
+    adb shell am start -W -a android.intent.action.VIEW -d "$link" -p app.shinka > /dev/null
+  fi
+  sleep 2
+  if ! read_screen "$file" "$marker"; then
+    local ids
+    ids=$(cat "$file".xml "$file".json 2> /dev/null | grep -oE 'resource-id"? *[=:] *"[^"]+"' | grep -v systemui | head -25 | tr '\n' ' ' || true)
+    echo "::error title=Große Schrift::$name zeigt nach dem Öffnen nicht $marker; gefunden: $ids"
     exit 1
   fi
-  # Ein zweites Abbild, wenn die Daten geladen sind; das erste kann noch Platzhalter zeigen.
-  sleep 2
-  timeout 30 adb shell uiautomator dump /sdcard/schrift.xml > /dev/null 2>&1 && timeout 20 adb pull /sdcard/schrift.xml "$file" > /dev/null 2>&1 || true
   adb exec-out screencap -p > "$LOGS/schrift-$name.png" || true
   local result
-  if ! result=$(node e2e/android/namen-pruefen.mjs "$file" "$name"); then
-    echo "::error title=TalkBack::$result"
+  if ! result=$(node e2e/android/namen-pruefen.mjs "$screen_file" "$name"); then
+    echo "::error title=TalkBack::$result (gelesen über $source_of_screen)"
     exit 1
   fi
+  report "$result (gelesen über $source_of_screen)"
   checked+=("$result")
 }
 screen Home "" home

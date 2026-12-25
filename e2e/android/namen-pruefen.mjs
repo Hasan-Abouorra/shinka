@@ -5,7 +5,10 @@
  * (`content-desc`) oder Text in einem seiner Kinder, den TalkBack dann vorliest. Elemente anderer Pakete, etwa der
  * Systemleiste, zählen nicht.
  *
- * Aufruf: node e2e/android/namen-pruefen.mjs <dump.xml> <Name des Screens>
+ * Liest das XML von `uiautomator dump` oder das JSON von `maestro hierarchy`. uiautomator liefert nichts, solange sich
+ * auf dem Bildschirm etwas bewegt, etwa eine laufende Uhr in der Fitness-Lens; Maestro liest den Baum trotzdem.
+ *
+ * Aufruf: node e2e/android/namen-pruefen.mjs <abbild.xml|abbild.json> <Name des Screens>
  *         node e2e/android/namen-pruefen.mjs --selbstprobe
  * Exit 0, wenn alles einen Namen hat; sonst 1 mit einer Zeile je Element ohne Namen.
  */
@@ -43,6 +46,44 @@ export function parseDump(xml) {
   return root;
 }
 
+/**
+ * Liest das JSON von `maestro hierarchy` in dieselbe Form: Attribute als Text, `accessibilityText` als Beschreibung.
+ * Teilbäume der Systemleisten fallen weg; was bleibt, zählt als App, weil das JSON kein Paket nennt.
+ */
+export function parseMaestro(json) {
+  const convert = (node) => {
+    const raw = node.attributes ?? {};
+    const resourceId = raw['resource-id'] ?? '';
+    if (resourceId.startsWith('com.android.systemui:') || /^android:id\/(statusBarBackground|navigationBarBackground)$/.test(resourceId)) {
+      return null;
+    }
+    const flag = (name) => String(node[name] ?? raw[name] ?? '');
+    return {
+      attributes: {
+        text: raw.text ?? '',
+        'content-desc': raw.accessibilityText ?? raw['content-desc'] ?? '',
+        'resource-id': resourceId,
+        class: raw.class ?? raw.className ?? '',
+        bounds: raw.bounds ?? '',
+        package: raw.package ?? PACKAGE,
+        clickable: flag('clickable'),
+        enabled: flag('enabled') === '' ? 'true' : flag('enabled'),
+      },
+      children: (node.children ?? []).map(convert).filter((child) => child !== null),
+    };
+  };
+  return { attributes: {}, children: [convert(json)].filter((node) => node !== null) };
+}
+
+/** Erkennt das Format am ersten Zeichen; `maestro hierarchy` schreibt vor das JSON manchmal Meldungen. */
+export function parseAny(text) {
+  const start = text.search(/[<{]/);
+  if (start >= 0 && text[start] === '{') {
+    return parseMaestro(JSON.parse(text.slice(start)));
+  }
+  return parseDump(text);
+}
+
 const ownName = (node) => `${node.attributes.text ?? ''}${node.attributes['content-desc'] ?? ''}`.trim();
 
 function hasName(node) {
@@ -77,16 +118,37 @@ const SELF_TEST = `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hier
 <node index="1" text="" resource-id="com.android.systemui:id/back" class="android.widget.ImageView" package="com.android.systemui" content-desc="" clickable="true" enabled="true" bounds="[0,2200][300,2340]" />
 </hierarchy>`;
 
+/** Dieselbe Probe im Format von `maestro hierarchy`, mit Systemleiste, die nicht zählt. */
+const SELF_TEST_MAESTRO = {
+  attributes: {},
+  children: [
+    {
+      attributes: { 'resource-id': 'mit-text', bounds: '[0,0][540,200]' },
+      clickable: true,
+      enabled: true,
+      children: [{ attributes: { text: 'Speichern' }, children: [] }],
+    },
+    { attributes: { 'resource-id': 'mit-beschreibung', accessibilityText: 'Schließen' }, clickable: true, enabled: true, children: [] },
+    { attributes: { 'resource-id': 'ohne-namen', bounds: '[0,200][200,400]' }, clickable: true, enabled: true, children: [{ attributes: {}, children: [] }] },
+    { attributes: { 'resource-id': 'gesperrt' }, clickable: true, enabled: false, children: [] },
+    { attributes: { 'resource-id': 'com.android.systemui:id/nav_buttons' }, children: [{ attributes: { 'resource-id': 'com.android.systemui:id/back' }, clickable: true, children: [] }] },
+  ],
+};
+
 function main(argv) {
   if (argv[0] === '--selbstprobe') {
-    const { checked, found } = unnamed(parseDump(SELF_TEST));
-    const ok = checked === 3 && found.length === 1 && found[0].includes('ohne-namen');
-    console.log(ok ? 'Selbstprobe: 3 Elemente geprüft, das ohne Namen erkannt' : `Selbstprobe gescheitert: ${checked} geprüft, gefunden ${JSON.stringify(found)}`);
+    const xml = unnamed(parseAny(SELF_TEST));
+    const json = unnamed(parseAny(`Verbunden\n${JSON.stringify(SELF_TEST_MAESTRO)}`));
+    const ok = [xml, json].every(({ checked, found }) => checked === 3 && found.length === 1 && found[0].includes('ohne-namen'));
+    console.log(
+      ok
+        ? 'Selbstprobe: in beiden Formaten 3 Elemente geprüft, das ohne Namen erkannt'
+        : `Selbstprobe gescheitert: ${JSON.stringify({ xml, json })}`,
+    );
     return ok ? 0 : 1;
   }
   const [file, screen = file] = argv;
-  const xml = readFileSync(file, 'utf8');
-  const { checked, found } = unnamed(parseDump(xml));
+  const { checked, found } = unnamed(parseAny(readFileSync(file, 'utf8')));
   if (checked === 0) {
     console.log(`${screen}: keine anklickbaren Elemente der App gefunden; der Bildschirm zeigt die App wohl nicht`);
     return 1;
