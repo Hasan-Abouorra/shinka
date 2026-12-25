@@ -7,7 +7,9 @@
 # Fitness-, Dev-, Sprach- und Wissens-Lens müssen ihre Zeilen und Ereignisse ebenfalls beim Server abliefern,
 # Home den Rasttag (ADR 0027) und eine dort abgehakte Quest (ADR 0028).
 # Ein zweites Gerät lädt über die API eine Quest hoch, die auf dem Android-Gerät erscheint. Nach dem Abmelden liegt keine Datenbankdatei und kein
-# Wert der App mehr auf dem Gerät. Erwartet APK, LOGS und das Maestro-Programm im PATH.
+# Wert der App mehr auf dem Gerät. Zum Schluss meldet sich die App mit der größten Schrift wieder an; die wichtigsten
+# Screens und alle Lenses müssen öffnen, und jedes anklickbare Element braucht einen Namen für TalkBack (ADR 0043).
+# Erwartet APK, LOGS und das Maestro-Programm im PATH.
 set -Eeuo pipefail
 ACCOUNT="android-$(date +%s)"
 DATA=/data/data/app.shinka
@@ -278,3 +280,81 @@ if grep -q 'Hauptquest' <<< "$widget" || ! grep -q 'Öffne SHINKA' <<< "$widget"
   exit 1
 fi
 report "Widget und Timer auf Android: HeuteProvider angemeldet, Stand mit Hauptquest, Fokus-Timer auf dem Sperrbildschirm; nach dem Abmelden Stand ohne Konto und kein Timer"
+
+# Schritt 11, Teil 2 (ADR 0043): mit der größten Schrift von Android (1,3) wieder anmelden und die wichtigsten
+# Screens samt aller vier Lenses öffnen. Jeder Screen muss sein Erkennungszeichen zeigen, und jedes anklickbare
+# Element der App braucht einen Namen für TalkBack (namen-pruefen.mjs). Fotos und Abbilder der Screens liegen unter
+# LOGS; die CI lädt sie als Artefakt hoch.
+probe=$(node e2e/android/namen-pruefen.mjs --selbstprobe)
+report "$probe"
+adb shell settings put system font_scale 1.3
+scale=$(adb shell settings get system font_scale | tr -d '\r')
+if [ "$scale" != "1.3" ]; then
+  echo "::error::Die Schriftgröße des Systems steht auf $scale statt 1.3"
+  exit 1
+fi
+adb shell am force-stop app.shinka
+maestro test -e ACCOUNT="$ACCOUNT" --format junit --output "$LOGS/maestro-schrift.xml" e2e/android/grosse-schrift-anmelden.yaml
+# uiautomator braucht die Automatisierung von Android für sich; der Treiber von Maestro hielte sie sonst noch fest.
+adb shell am force-stop dev.mobile.maestro > /dev/null 2>&1 || true
+adb shell am force-stop dev.mobile.maestro.test > /dev/null 2>&1 || true
+id_of() { docker exec postgres psql -U shinka -d shinka -tAc "$1" | tr -d '[:space:]'; }
+fitness=$(id_of "SELECT id FROM quests WHERE title = 'Rudern' AND lens = 'fitness' LIMIT 1")
+dev=$(id_of "SELECT id FROM quests WHERE title = 'feature/android-login mergen' AND lens = 'dev' LIMIT 1")
+language=$(id_of "SELECT id FROM quests WHERE lens = 'language' LIMIT 1")
+knowledge=$(id_of "SELECT id FROM quests WHERE title = 'Buch Clean Code lesen 300 Seiten' AND lens = 'knowledge' LIMIT 1")
+campaign=$(id_of "SELECT id FROM campaigns WHERE title = 'Halbmarathon laufen' LIMIT 1")
+mission=$(id_of "SELECT id FROM missions WHERE title = 'Grundlagenausdauer' LIMIT 1")
+for value in "$fitness" "$dev" "$language" "$knowledge" "$campaign" "$mission"; do
+  if [ -z "$value" ]; then
+    echo "::error::Für die Prüfung mit großer Schrift fehlt eine Quest, Kampagne oder Mission beim Server"
+    exit 1
+  fi
+done
+checked=()
+# Öffnet einen Screen über seinen Link (leer: der Screen ist schon offen), wartet auf seine Kennung und prüft ihn.
+screen() {
+  local name="$1" link="$2" marker="$3" file="$LOGS/schrift-$1.xml" seen=""
+  if [ -n "$link" ]; then
+    adb shell am start -W -a android.intent.action.VIEW -d "$link" -p app.shinka > /dev/null
+  fi
+  for _ in $(seq 1 20); do
+    if timeout 30 adb shell uiautomator dump /sdcard/schrift.xml > /dev/null 2>&1 &&
+      timeout 20 adb pull /sdcard/schrift.xml "$file" > /dev/null 2>&1 &&
+      grep -q "resource-id=\"$marker\"" "$file"; then
+      seen=yes
+      break
+    fi
+    sleep 2
+  done
+  if [ -z "$seen" ]; then
+    echo "::error title=Große Schrift::$name zeigt nach dem Öffnen nicht $marker"
+    exit 1
+  fi
+  # Ein zweites Abbild, wenn die Daten geladen sind; das erste kann noch Platzhalter zeigen.
+  sleep 2
+  timeout 30 adb shell uiautomator dump /sdcard/schrift.xml > /dev/null 2>&1 && timeout 20 adb pull /sdcard/schrift.xml "$file" > /dev/null 2>&1 || true
+  adb exec-out screencap -p > "$LOGS/schrift-$name.png" || true
+  local result
+  if ! result=$(node e2e/android/namen-pruefen.mjs "$file" "$name"); then
+    echo "::error title=TalkBack::$result"
+    exit 1
+  fi
+  checked+=("$result")
+}
+screen Home "" home
+screen Quests "shinka://quests" capture-open
+screen Progress "shinka://progress" progress
+screen Explore "shinka://explore" explore
+screen Profil "shinka://profile" profile
+# Lenses, Kampagne und Mission liegen über den Tabs; nach jedem geht es mit „Zurück“ wieder hinunter.
+for target in "Fitness-Lens|shinka://quest/$fitness|fitness-lens" "Dev-Lens|shinka://quest/$dev|dev-lens" \
+  "Sprach-Lens|shinka://quest/$language|language-lens" "Wissens-Lens|shinka://quest/$knowledge|knowledge-lens" \
+  "Kampagne|shinka://campaigns/$campaign|campaign-title" "Mission|shinka://missions/$mission|mission-title"; do
+  IFS='|' read -r name link marker <<< "$target"
+  screen "$name" "$link" "$marker"
+  adb shell input keyevent KEYCODE_BACK
+  sleep 2
+done
+adb shell settings put system font_scale 1.0
+report "Mit Schriftgröße 1,3 alle ${#checked[@]} Screens geöffnet; $(IFS='; '; echo "${checked[*]}")"

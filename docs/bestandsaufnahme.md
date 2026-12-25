@@ -1,6 +1,6 @@
 # Technische Bestandsaufnahme
 
-- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24. und 25. Dezember 2026 (Abschnitte 13 bis 43). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1`, Abschnitt 30 auf `schritt-8-teil-2`, Abschnitt 31 auf `schritt-8-teil-3`, Abschnitt 32 auf `schritt-8-teil-4`, Abschnitt 33 auf `schritt-8-teil-5`, Abschnitt 34 auf `schritt-8-teil-6`, Abschnitt 35 auf `schritt-8-teil-7a`, Abschnitt 36 auf `schritt-8-teil-7b`, Abschnitt 37 auf `schritt-9-xp-meldungen`, Abschnitt 38 auf `schritt-9-kampagnen`, Abschnitt 39 auf `schritt-9-ziele`, Abschnitt 40 auf `schritt-9-arcs`, Abschnitt 41 auf `schritt-9-belohnungen`, Abschnitt 42 auf `schritt-10-kaltstart` und Abschnitt 43 auf `schritt-11-barrierefreiheit`
+- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24. und 25. Dezember 2026 (Abschnitte 13 bis 44). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1`, Abschnitt 30 auf `schritt-8-teil-2`, Abschnitt 31 auf `schritt-8-teil-3`, Abschnitt 32 auf `schritt-8-teil-4`, Abschnitt 33 auf `schritt-8-teil-5`, Abschnitt 34 auf `schritt-8-teil-6`, Abschnitt 35 auf `schritt-8-teil-7a`, Abschnitt 36 auf `schritt-8-teil-7b`, Abschnitt 37 auf `schritt-9-xp-meldungen`, Abschnitt 38 auf `schritt-9-kampagnen`, Abschnitt 39 auf `schritt-9-ziele`, Abschnitt 40 auf `schritt-9-arcs`, Abschnitt 41 auf `schritt-9-belohnungen`, Abschnitt 42 auf `schritt-10-kaltstart`, Abschnitt 43 auf `schritt-11-barrierefreiheit` und Abschnitt 44 auf `schritt-11-android-schrift`
 - Grundlage: der Code in diesem Repository und die tatsächlich ausgeführten Prüfungen, nicht die Beschreibungen im Konzept
 
 ## 1. Was es gibt
@@ -2188,3 +2188,27 @@ Lokal, einmalig:
 - Schriftgrößen und Screenreader auf iOS und Android prüft dieser Schritt nicht; das bleibt für einen Teil im Emulator.
 - axe-core findet nicht alles: Reihenfolge beim Vorlesen, verständliche Texte und die Bedienung mit einem echten Screenreader bleiben ungeprüft.
 - Bei sehr vielen Themen nah beieinander werden die Flächen der Sterne kleiner als 24 Pixel.
+
+## 44. Roadmap-Schritt 11, Teil 2: Android mit großer Schrift und Namen für TalkBack
+
+Begonnen am 25. Dezember 2026 nach ADR 0043 (E40), entschieden nach Hasans Anweisung, ohne Rückfrage jeweils die empfohlene Möglichkeit zu nehmen. Teil 1 prüft den Browser; auf Android prüfte bisher nichts, ob die App mit großer Schrift bedienbar bleibt und ob TalkBack für jedes anklickbare Element einen Namen hat.
+
+- Nach dem Abmelden stellt `run.sh` die Schriftgröße des Systems auf 1,3, die größte Stufe von Android 11, startet die App neu und meldet sie mit demselben Konto wieder an (`grosse-schrift-anmelden.yaml`). Der Abgleich bringt die Daten zurück; alle bisherigen Prüfungen bleiben, wie sie waren.
+- Danach öffnet `run.sh` über ihre Links Home, Quests, Progress, Explore, Profil, die vier Lenses, eine Kampagne und eine Mission. Jeder Screen muss seine Kennung zeigen.
+- `namen-pruefen.mjs` liest das Abbild jedes Screens aus `uiautomator dump`. Jedes anklickbare, aktive Element der App braucht eigenen Text, eine Beschreibung oder Text in einem Kind. Eine Selbstprobe zu Beginn verlangt, dass das Skript ein Element ohne Namen erkennt.
+- Fotos und Abbilder jedes Screens liegen im Artefakt `android-e2e`.
+
+Pull Request #28 bringt diesen Teil.
+
+### Tests und wo sie gelaufen sind
+
+| Prüfung | Lokal | GitHub-CI |
+| --- | --- | --- |
+| `namen-pruefen.mjs` | Selbstprobe grün; an kleinen Abbildern von Hand: mit Namen grün, ohne Namen und ohne Elemente der App rot | Ausstehend |
+| Android mit Schriftgröße 1,3 | Nicht ausgeführt: Hier gibt es kein Android SDK | Ausstehend |
+| Übrige CI-Jobs | Unverändert; dieser Teil ändert die App nicht | Ausstehend |
+
+### Bewusste Grenzen
+
+- Ob Text abgeschnitten ist, prüft kein Skript; das zeigen nur die Fotos.
+- Geprüft wird ein Gerät, ein Pixel mit Android 11; iOS bleibt ungeprüft, bis es gebaut wird.
