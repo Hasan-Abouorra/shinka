@@ -15,7 +15,7 @@ import {
   type SetValues,
   type WorkoutState,
 } from '@shinka/lenses';
-import { useShowsXp } from '../../account/preferences';
+import { useShowsXpInMessages } from '../../account/preferences';
 import { messageOf } from '../../account/text';
 import { completeQuestRow } from '../../quests/actions';
 import { dayLabel } from '../../quests/labels';
@@ -44,7 +44,8 @@ function isPresent<T>(value: T | null): value is T {
 export function FitnessLens({ client, quest, timeZone }: { client: SyncClient; quest: QuestRow; timeZone: string }) {
   const planRows = useRows<FitnessItemRow>(client.database, PLAN_OF_QUEST, [quest.id]);
   const setRows = useRows<FitnessItemRow>(client.database, ALL_SETS);
-  const showsXp = useShowsXp();
+  // XP nennt die Meldung nur bei „Voll“ oder mit „XP in Meldungen“ (ADR 0036).
+  const xpInMessages = useShowsXpInMessages();
   const plan = useMemo(() => planRows.map(plannedExerciseOf).filter(isPresent), [planRows]);
   const sets = useMemo(() => setRows.map(loggedSetOf).filter(isPresent), [setRows]);
   const today = useToday(timeZone);
@@ -118,7 +119,7 @@ export function FitnessLens({ client, quest, timeZone }: { client: SyncClient; q
         const name = workout.exercises.find((entry) => entry.exercise.id === upcoming.exerciseId)?.exercise.name ?? '';
         restStore.start(quest.id, restSecondsOf(state.exercise), `${name}, Satz ${upcoming.number}`);
       }
-      return record ? `Neue Bestleistung: ${setLabel(values)}` : showsXp ? '+5 XP Fitness' : 'Satz erledigt.';
+      return record ? `Neue Bestleistung: ${setLabel(values)}` : xpInMessages ? '+5 XP Fitness' : 'Satz erledigt.';
     });
 
   const finish = () =>

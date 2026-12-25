@@ -7,6 +7,8 @@
  *   statt auf Home.
  * - Name und Wochenziel gelten nach dem Abgleich auf dem anderen Gerät und beim Server.
  * - „Aus“ blendet XP und Stufen auf Home und in Progress aus und zeigt aktive Tage; „Dezent“ holt sie zurück.
+ * - „XP in Meldungen“ steht nur bei „Dezent“ und ist zuerst aus (ADR 0036); eingeschaltet gilt es auf dem anderen
+ *   Gerät und beim Server.
  * - Eine Welt gilt auf dem wählenden Gerät sofort, auf dem anderen nach „Jetzt wechseln“.
  * - Nach dem Abmelden bleibt keine Welt im Browser, und die Anmeldung erscheint in Yoru.
  * Den Rahmen samt Umgebungsvariablen beschreibt harness.mjs; das Video liegt standardmäßig unter
@@ -88,6 +90,14 @@ async function serverProfile(device) {
   return tables.profiles?.[0] ?? null;
 }
 
+/** Stellung des Schalters „XP in Meldungen“; `null`, solange er nicht zu sehen ist. */
+async function xpToastsOn(device) {
+  if (!(await visible(device, 'profile-xp-toasts'))) {
+    return null;
+  }
+  return device.page.getByTestId('profile-xp-toasts').locator('input').isChecked({ timeout: 2_000 }).catch(() => null);
+}
+
 async function openTab(device, tab) {
   await device.page.getByTestId(`tab-${tab}`).click({ timeout: TIMEOUT });
 }
@@ -97,7 +107,7 @@ const passed = await runScenario(
     name: 'profile',
     title: 'Profil',
     intro: 'Gerät A ist ein Desktop-Browser, Gerät B ein Smartphone, beide mit demselben Konto',
-    steps: 6,
+    steps: 7,
     path: '/',
     viewports: { a: DESKTOP },
   },
@@ -179,6 +189,21 @@ const passed = await runScenario(
       await expectText(b, 'home-week-FIT', /^10 XP$/, 'Balance wieder in XP');
       await b.page.getByTestId('home-widget-levels').waitFor({ timeout: 5_000 });
       await b.page.getByTestId('home-episode-title').waitFor({ timeout: 5_000 });
+    });
+
+    await step('„XP in Meldungen“ steht bei „Dezent“ und ist aus; A schaltet es ein: B zeigt es an, der Server hat die Spalte; bei „Voll“ und „Aus“ fehlt der Schalter', async () => {
+      await eventually('A: Schalter steht da und ist aus', async () => (await xpToastsOn(a)) === false);
+      await a.page.getByTestId('profile-xp-toasts').click();
+      await expectText(a, 'profile-toast', /^XP in Meldungen: an$/, 'Meldung');
+      await openTab(b, 'profile');
+      await eventually('B: Schalter ist an', async () => (await xpToastsOn(b)) === true, TIMEOUT);
+      await eventually('Der Server hat xp_toasts', async () => (await serverProfile(a))?.xp_toasts === true);
+      await a.page.getByTestId('profile-intensity-full').click();
+      await expectGone(a, 'profile-xp-toasts', 'Bei „Voll“ kein Schalter');
+      await a.page.getByTestId('profile-intensity-off').click();
+      await expectGone(a, 'profile-xp-toasts', 'Bei „Aus“ kein Schalter');
+      await a.page.getByTestId('profile-intensity-subtle').click();
+      await eventually('A: Bei „Dezent“ ist der Schalter wieder da und an', async () => (await xpToastsOn(a)) === true);
     });
 
     await step('A wählt Asa und lädt neu; B bleibt in Yoru mit Hinweis und wechselt mit „Jetzt wechseln“', async () => {

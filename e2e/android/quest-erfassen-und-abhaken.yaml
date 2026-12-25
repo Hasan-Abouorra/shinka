@@ -448,9 +448,11 @@ name: Quest erfassen und abhaken
     direction: UP
     centerElement: true
     timeout: 15000
+# Bei „Dezent“, dem Standard, nennt die Meldung ohne „XP in Meldungen“ keine XP (ADR 0036); run.sh prüft das
+# Ereignis des Schritts in PostgreSQL.
 - assertVisible:
     id: dev-message
-    text: "\\+20 XP Development"
+    text: "Schritt erledigt\\."
 - assertVisible:
     id: dev-progress
     text: "1 von 1 Schritten"

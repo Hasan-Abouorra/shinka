@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { COLORS, WORLDS, type World } from '@shinka/ui';
 import type { Intensity } from '../account/profile';
 import { Icon } from '../ui/icons';
@@ -13,7 +13,10 @@ export const WORLD_VIEWS: Readonly<Record<World, { readonly name: string; readon
 };
 
 export const INTENSITY_VIEWS: Readonly<Record<Intensity, { readonly label: string; readonly description: string }>> = {
-  full: { label: 'Voll', description: 'Wie Dezent, dazu ein Combo-Zähler beim Üben von Karten. Wochen-Arcs kommen mit den Kampagnen.' },
+  full: {
+    label: 'Voll',
+    description: 'Wie Dezent, dazu XP in jeder Meldung und ein Combo-Zähler beim Üben von Karten. Wochen-Arcs kommen mit den Kampagnen.',
+  },
   subtle: { label: 'Dezent', description: 'XP, Stufen und der Episodentitel des Tages sind sichtbar.' },
   off: {
     label: 'Aus',
@@ -148,6 +151,29 @@ export function IntensityPicker({ chosen, onPick, busy }: { chosen: Intensity; o
   );
 }
 
+/**
+ * „XP in Meldungen“ (ADR 0036), nur bei „Dezent“: Standardmäßig nennen Meldungen nach dem Abhaken keine XP, wie es
+ * das Konzept vorsieht. „Voll“ nennt sie immer, „Aus“ nie; dort steht der Schalter deshalb nicht.
+ */
+export function XpMessagesSwitch({ value, onChange, busy }: { value: boolean; onChange: (value: boolean) => void; busy: boolean }) {
+  return (
+    <View style={styles.switchRow}>
+      <View style={styles.switchText}>
+        <Text style={styles.switchLabel}>XP in Meldungen</Text>
+        <Text style={styles.small}>Nennt nach dem Abhaken, wie viele XP es gab, etwa „+20 XP Development“.</Text>
+      </View>
+      <Switch
+        value={value}
+        disabled={busy}
+        onValueChange={onChange}
+        accessibilityLabel="XP in Meldungen"
+        trackColor={{ false: colors.surface2, true: colors.positive }}
+        testID="profile-xp-toasts"
+      />
+    </View>
+  );
+}
+
 export function TargetStepper({ target, onChange, busy }: { target: number; onChange: (target: number) => void; busy: boolean }) {
   return (
     <View style={styles.stack}>
@@ -244,6 +270,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+  },
+  switchText: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  switchLabel: {
+    color: colors.ink,
+    fontFamily: fonts.bold,
+    fontSize: scale[1],
   },
   input: {
     flex: 1,

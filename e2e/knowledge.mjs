@@ -14,7 +14,7 @@
  * Den Rahmen samt Umgebungsvariablen beschreibt harness.mjs; das Video liegt standardmäßig unter
  * e2e/out/knowledge.mp4.
  */
-import { TIMEOUT, api, eventually, pause, runScenario } from './harness.mjs';
+import { TIMEOUT, api, eventually, pause, runScenario, showXpInMessages } from './harness.mjs';
 
 const ACCOUNT = `e2e-${Date.now().toString(36)}-knw`;
 const DESKTOP = { width: 1280, height: 800 };
@@ -142,6 +142,10 @@ const passed = await runScenario(
     await step('Beide melden sich an; A erfasst „Buch Weimar 1918–1933 lesen 600 Seiten“ als Wissen samt Quelle; auf dem Smartphone sind die Bereiche Tabs', async () => {
       await signInApp(a);
       await signInApp(b);
+      // Bei „Dezent“ nennen Meldungen XP nur mit diesem Schalter (ADR 0036); dieser Test prüft „+15 XP Knowledge“ auf
+      // beiden Geräten, auch ohne Netz, deshalb schalten beide.
+      await showXpInMessages(a);
+      await showXpInMessages(b);
       await capture(a, TASK);
       await open(a, TASK);
       await expectText(a, 'knowledge-question', exact(TASK), 'Forschungsfrage aus dem Titel');

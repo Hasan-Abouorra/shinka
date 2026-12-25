@@ -6,7 +6,8 @@
  * - Die Schnellerfassung legt eine Übung im Plan an; in der Lens kommen Übungen hinzu und ändern sich.
  * - Ohne Netz: Sätze abschließen, Stepper, Pause mit „+15 s“ und „Weiter“, eine Pause läuft bis „Pause
  *   vorbei“ herunter; nach dem letzten geplanten Satz erscheint „Training abschließen“.
- * - Wieder mit Netz kommen Sätze und XP (5 FIT je Satz) auf B an.
+ * - Wieder mit Netz kommen Sätze und XP (5 FIT je Satz) auf B an. Die Meldung zum Satz nennt bei „Dezent“, dem
+ *   Standard, keine XP (ADR 0036); die XP zählen trotzdem.
  * - „Training abschließen“ hakt das wiederkehrende Training ab; die nächste Einheit beginnt leer und
  *   zeigt „Letztes Mal“ und das Volumen der letzten Einheit.
  * - Eine neue Bestleistung meldet die Lens vor und nach dem Satz; B zeigt sie in der geteilten Ansicht.
@@ -135,7 +136,8 @@ const passed = await runScenario(
       await a.page.getByTestId('fitness-weight-up').click();
       await expectText(a, 'fitness-weight', /^82,5 kg$/, 'Gewicht nach dem Stepper');
       await logSet(a, 1);
-      await expectText(a, 'fitness-message', /\+5 XP Fitness/, 'Rückmeldung zum Satz');
+      // Bei „Dezent“ ohne „XP in Meldungen“ nennt die Meldung keine XP (ADR 0036); dass sie zählen, prüft „Wieder mit Netz“.
+      await expectText(a, 'fitness-message', /^Satz erledigt\.$/, 'Rückmeldung zum Satz ohne XP');
       await a.page.getByTestId('rest-bar').waitFor({ timeout: 2_000 });
       await expectText(a, 'rest-next', /^Pause, danach Bankdrücken, Satz 2$/, 'Was nach der Pause kommt');
       const before = await restSeconds(a);

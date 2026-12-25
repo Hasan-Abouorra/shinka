@@ -38,7 +38,7 @@ Der Prototyp zeigt oben die Forschungsfrage und die Teilfragen, darunter Erkennt
 9. **Kopf.** Die Forschungsfrage steht als Titel in einer Serifenschrift des Systems; antippen ändert sie. Darunter die Teilfragen mit „x von y beantwortet · z % gelesen“ und einem Balken aus Segmenten. Jede Teilfrage lässt sich abhaken (ohne XP), ändern und entfernen und zeigt, wie viele Erkenntnisse sie stützen. Eine entfernte Teilfrage nimmt ihre Verknüpfungen mit.
 10. **Erkenntnisse.**
     - Festhalten mit Text, Quelle oder „Eigene These“, Stelle, Tags, gestützten Teilfragen, verknüpften Erkenntnissen und Einträgen der Zeitleiste. Vorgeschlagen ist die Quelle, die du gerade liest; wer eine wählt, behält sie für die nächste Erkenntnis.
-    - Die Notiz entsteht vor ihren Verknüpfungen und dem Ereignis, damit der Server sie in dieser Reihenfolge bekommt. Danach „+15 XP Knowledge“; der Dedup-Schlüssel je Notiz verhindert doppelte XP.
+    - Die Notiz entsteht vor ihren Verknüpfungen und dem Ereignis, damit der Server sie in dieser Reihenfolge bekommt. Danach „+15 XP Knowledge“; der Dedup-Schlüssel je Notiz verhindert doppelte XP. Seit E33 (ADR 0036) nennt die Meldung XP nur bei „Voll“ oder mit „XP in Meldungen“; sonst lautet sie „Erkenntnis festgehalten.“
     - Jede Karte zeigt Quelle und Stelle oder „Eigene These“, Tags, gestützte Teilfragen, Einträge der Zeitleiste und, aufklappbar, verknüpfte Erkenntnisse in beide Richtungen.
     - Bearbeiten gleicht die Verknüpfungen ab: Neue kommen dazu, abgewählte verschwinden in beide Richtungen. Löschen fragt nach und nimmt die Verknüpfungen mit; die XP bleiben.
     - Die neueste steht oben, sortiert nach der UUIDv7 der Notiz, damit die Reihenfolge auf allen Geräten gleich ist.

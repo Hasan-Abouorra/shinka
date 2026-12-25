@@ -170,6 +170,23 @@ export class Device {
 }
 
 /** Ruft die API mit dem Zugangstoken eines Geräts auf, etwa um Geräte zu prüfen oder zu entfernen. */
+/**
+ * Schaltet im Profil „XP in Meldungen“ ein (ADR 0036) und kehrt zu den Quests zurück. Bei „Dezent“, dem Standard,
+ * nennen Meldungen nach dem Abhaken sonst keine XP; Tests, die „+20 XP Development“ und Ähnliches prüfen, rufen
+ * das nach der Anmeldung auf.
+ */
+export async function showXpInMessages(device) {
+  await device.page.getByTestId('tab-profile').click({ timeout: TIMEOUT });
+  const toggle = device.page.getByTestId('profile-xp-toasts');
+  await toggle.waitFor({ timeout: TIMEOUT });
+  const on = () => toggle.locator('input').isChecked({ timeout: 2_000 }).catch(() => false);
+  if (!(await on())) {
+    await toggle.click();
+  }
+  await eventually(`${device.id}: XP in Meldungen ist an`, on);
+  await device.page.getByTestId('tab-quests').click({ timeout: TIMEOUT });
+}
+
 export async function api(device, method, path) {
   const { session } = await device.session();
   const response = await fetch(`${API_URL}${path}`, {
