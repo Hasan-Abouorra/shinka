@@ -1,0 +1,42 @@
+# Android, Schritt 11, Teil 2 (ADR 0043): Nach dem Abmelden meldet sich die App mit der größten Schrift von Android
+# wieder an. run.sh hat die Schriftgröße des Systems auf 1,3 gestellt und die App beendet; der Abgleich bringt die
+# Daten des Kontos zurück. Der Ablauf endet auf Home, das run.sh als ersten Screen prüft.
+appId: app.shinka
+name: Mit großer Schrift wieder anmelden
+---
+- launchApp
+- extendedWaitUntil:
+    visible: SHINKA
+    timeout: 90000
+- openLink: shinka://sync
+- extendedWaitUntil:
+    visible:
+      id: login-name
+    timeout: 90000
+- tapOn:
+    id: login-name
+- inputText: ${ACCOUNT}
+- hideKeyboard
+- tapOn:
+    id: login-submit
+- extendedWaitUntil:
+    visible: Verbunden
+    timeout: 90000
+- openLink: shinka://quests
+- extendedWaitUntil:
+    visible:
+      id: capture-open
+    timeout: 60000
+# Die Quest des zweiten Geräts kam als letzte; ist sie da, ist der Abgleich durch.
+- scrollUntilVisible:
+    element:
+      text: Quest vom zweiten Geraet
+    direction: DOWN
+    centerElement: true
+    timeout: 90000
+- tapOn:
+    id: tab-home
+- extendedWaitUntil:
+    visible:
+      id: home
+    timeout: 30000

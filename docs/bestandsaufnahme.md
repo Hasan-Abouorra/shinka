@@ -1,6 +1,6 @@
 # Technische Bestandsaufnahme
 
-- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24. und 25. Dezember 2026 (Abschnitte 13 bis 43). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1`, Abschnitt 30 auf `schritt-8-teil-2`, Abschnitt 31 auf `schritt-8-teil-3`, Abschnitt 32 auf `schritt-8-teil-4`, Abschnitt 33 auf `schritt-8-teil-5`, Abschnitt 34 auf `schritt-8-teil-6`, Abschnitt 35 auf `schritt-8-teil-7a`, Abschnitt 36 auf `schritt-8-teil-7b`, Abschnitt 37 auf `schritt-9-xp-meldungen`, Abschnitt 38 auf `schritt-9-kampagnen`, Abschnitt 39 auf `schritt-9-ziele`, Abschnitt 40 auf `schritt-9-arcs`, Abschnitt 41 auf `schritt-9-belohnungen`, Abschnitt 42 auf `schritt-10-kaltstart` und Abschnitt 43 auf `schritt-11-barrierefreiheit`
+- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24. und 25. Dezember 2026 (Abschnitte 13 bis 44). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1`, Abschnitt 30 auf `schritt-8-teil-2`, Abschnitt 31 auf `schritt-8-teil-3`, Abschnitt 32 auf `schritt-8-teil-4`, Abschnitt 33 auf `schritt-8-teil-5`, Abschnitt 34 auf `schritt-8-teil-6`, Abschnitt 35 auf `schritt-8-teil-7a`, Abschnitt 36 auf `schritt-8-teil-7b`, Abschnitt 37 auf `schritt-9-xp-meldungen`, Abschnitt 38 auf `schritt-9-kampagnen`, Abschnitt 39 auf `schritt-9-ziele`, Abschnitt 40 auf `schritt-9-arcs`, Abschnitt 41 auf `schritt-9-belohnungen`, Abschnitt 42 auf `schritt-10-kaltstart`, Abschnitt 43 auf `schritt-11-barrierefreiheit` und Abschnitt 44 auf `schritt-11-android-schrift`
 - Grundlage: der Code in diesem Repository und die tatsächlich ausgeführten Prüfungen, nicht die Beschreibungen im Konzept
 
 ## 1. Was es gibt
@@ -2188,3 +2188,33 @@ Lokal, einmalig:
 - Schriftgrößen und Screenreader auf iOS und Android prüft dieser Schritt nicht; das bleibt für einen Teil im Emulator.
 - axe-core findet nicht alles: Reihenfolge beim Vorlesen, verständliche Texte und die Bedienung mit einem echten Screenreader bleiben ungeprüft.
 - Bei sehr vielen Themen nah beieinander werden die Flächen der Sterne kleiner als 24 Pixel.
+
+## 44. Roadmap-Schritt 11, Teil 2: Android mit großer Schrift und Namen für TalkBack
+
+Begonnen am 25. Dezember 2026 nach ADR 0043 (E40), entschieden nach Hasans Anweisung, ohne Rückfrage jeweils die empfohlene Möglichkeit zu nehmen. Teil 1 prüft den Browser; auf Android prüfte bisher nichts, ob die App mit großer Schrift bedienbar bleibt und ob TalkBack für jedes anklickbare Element einen Namen hat.
+
+- Nach dem Abmelden stellt `run.sh` die Schriftgröße des Systems auf 1,3, die größte Stufe von Android 11, startet die App neu und meldet sie mit demselben Konto wieder an (`grosse-schrift-anmelden.yaml`). Der Abgleich bringt die Daten zurück; alle bisherigen Prüfungen bleiben, wie sie waren.
+- Danach öffnet `run.sh` über ihre Links Home, Quests, Progress, Explore, Profil, die vier Lenses, eine Kampagne und eine Mission. Jeder Screen muss seine Kennung zeigen.
+- `namen-pruefen.mjs` liest das Abbild jedes Screens aus `uiautomator dump`. Jedes anklickbare, aktive Element der App braucht eigenen Text, eine Beschreibung oder Text in einem Kind. Eine Selbstprobe zu Beginn verlangt, dass das Skript ein Element ohne Namen erkennt.
+- Fotos und Abbilder jedes Screens liegen im Artefakt `android-e2e`.
+
+Pull Request #28 bringt diesen Teil.
+
+### Tests und wo sie gelaufen sind
+
+| Prüfung | Lokal | GitHub-CI |
+| --- | --- | --- |
+| `namen-pruefen.mjs` | Selbstprobe grün in beiden Formaten; an kleinen Abbildern von Hand: mit Namen grün, ohne Namen und ohne Elemente der App rot | Selbstprobe grün in beiden Formaten; auf 11 Screens 108 anklickbare Elemente geprüft, alle mit Namen für TalkBack |
+| Android mit Schriftgröße 1,3 | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün im dritten Lauf (51858327490): die Anmeldung mit großer Schrift in 30 Sekunden, danach Home, Quests, Progress, Explore, Profil, die vier Lenses, Kampagne und Mission mit ihrer Kennung, zehn über uiautomator gelesen, die Fitness-Lens über Maestro; der neue Teil dauerte knapp 3 Minuten, der Emulator-Job 18 Minuten 32 Sekunden |
+| Übrige CI-Jobs | Unverändert; dieser Teil ändert die App nicht | Grün im dritten Lauf: 64 Testdateien mit 1088 Tests, Datenbank und Java wie zuvor, alle fünfundzwanzig Browser-Tests; der Browser-Job brauchte 22 Minuten 17 Sekunden |
+
+### Was die CI fand
+
+- Im ersten Lauf für Pull Request #28 brach GitHub den Browser-Job nach 30 Minuten ab, Sekunden nach dem letzten grünen Test: Allein die Installation von ffmpeg für die Videos dauerte 9 Minuten statt 20 Sekunden. Die Zeitgrenze des Jobs steigt deshalb auf 45 Minuten; die Tests selbst brauchen gut 20.
+- Im selben Lauf scheiterte der Emulator-Job noch vor dem neuen Teil: Im Ablauf „Sprache, Wissen und Kampagnen“ blieb ein Tippen auf „Zurück“ in der Sprach-Lens ohne Wirkung, während das Testwerkzeug abstürzte, wie in den Abschnitten 25, 26 und 39.
+- Im zweiten Lauf kamen Anmeldung mit großer Schrift, Home, Quests, Progress, Explore und Profil durch; die Fitness-Lens zeigte ihre Kennung nicht. uiautomator liefert kein Abbild, solange sich auf dem Bildschirm etwas bewegt, und in der Fitness-Lens läuft die Uhr der offenen Einheit. Jetzt liest `run.sh` den Bildschirm in diesem Fall über `maestro hierarchy`; `namen-pruefen.mjs` versteht beide Formate, die Selbstprobe prüft beide.
+
+### Bewusste Grenzen
+
+- Ob Text abgeschnitten ist, prüft kein Skript; das zeigen nur die Fotos.
+- Geprüft wird ein Gerät, ein Pixel mit Android 11; iOS bleibt ungeprüft, bis es gebaut wird.
