@@ -2044,12 +2044,12 @@ Pull Request #25 bringt diesen Teil. Damit ist Schritt 9 abgeschlossen.
 
 | Prüfung | Lokal | GitHub-CI |
 | --- | --- | --- |
-| `pnpm verify` | Grün: Lint, Typen, 63 Testdateien mit 1076 Tests, davon 298 für die App, Verträge und Architekturregeln; dazu die bekannte Warnung zu OpenAPI | Ausstehend |
-| SQL-Prüfungen V1 bis V10 | Grün, alle zwölf gegen PostgreSQL 16 | Ausstehend |
-| Java: Domäne und Datenbankzugriff | Grün, 103 und 34 Tests, der Datenbankzugriff mit V10 | Ausstehend, dazu die Spring-Anwendung |
-| Browser-Test der Belohnungen | Grün, 5 Schritte und die Prüfung der Konsolen, gegen die Nachbildung der API | Ausstehend |
-| Die übrigen zweiundzwanzig Browser-Tests | Grün: alle 23 Browser-Tests in einem Durchgang nach einem Neustart des Aufbaus, mit der geänderten Sprach-Lens | Ausstehend |
-| Android-Ablauf mit den Emblemen in Progress | Nicht ausgeführt: Hier gibt es kein Android SDK | Ausstehend |
+| `pnpm verify` | Grün: Lint, Typen, 63 Testdateien mit 1076 Tests, davon 298 für die App, Verträge und Architekturregeln; dazu die bekannte Warnung zu OpenAPI | Grün im Lauf 51818283430: 63 Testdateien mit 1076 Tests |
+| SQL-Prüfungen V1 bis V10 | Grün, alle zwölf gegen PostgreSQL 16 | Grün gegen PostgreSQL 17 |
+| Java: Domäne und Datenbankzugriff | Grün, 103 und 34 Tests, der Datenbankzugriff mit V10 | Grün, 103 und 34 Tests, dazu die Spring-Anwendung mit 239 |
+| Browser-Test der Belohnungen | Grün, 5 Schritte und die Prüfung der Konsolen, gegen die Nachbildung der API | Grün im ersten Versuch gegen die echte API, PostgreSQL 17 und PowerSync 1.31.1 |
+| Die übrigen zweiundzwanzig Browser-Tests | Grün: alle 23 Browser-Tests in einem Durchgang nach einem Neustart des Aufbaus, mit der geänderten Sprach-Lens | Grün im ersten Versuch, darunter der Test der Herausforderungen |
+| Android-Ablauf mit den Emblemen in Progress | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün im ersten Versuch; die zwei Teile des Ablaufs dauerten 5 Minuten 5 Sekunden und 4 Minuten 20 Sekunden |
 | iOS | Nicht gebaut | Nicht gebaut |
 
 ### Bestehende Tests, die angepasst wurden
