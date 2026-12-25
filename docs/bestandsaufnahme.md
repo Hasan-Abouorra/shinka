@@ -1883,12 +1883,12 @@ Pull Request #22 bringt diesen Teil.
 
 | Prüfung | Lokal | GitHub-CI |
 | --- | --- | --- |
-| `pnpm verify` | Grün: Lint, Typen, 60 Testdateien mit 1034 Tests, davon 256 für die App, Verträge und Architekturregeln | Steht aus |
-| SQL-Prüfungen V1 bis V8 | Unverändert grün; dieser Teil hat keine Migration | Steht aus |
-| Java: Domäne und Datenbankzugriff | Grün, 103 und 34 Tests, der Datenbankzugriff gegen PostgreSQL 16 | Steht aus |
-| Browser-Test der Kampagnen | Grün, 9 Schritte, gegen die Nachbildung der API, die die Regel aus ADR 0037, Punkt 11 nachbildet | Steht aus |
-| Die übrigen neunzehn Browser-Tests | Grün: alle 20 Browser-Tests in einem Durchgang nach einem Neustart des Aufbaus | Steht aus |
-| Android-Ablauf mit Kampagne, Mission und Quest | Nicht ausgeführt: Hier gibt es kein Android SDK | Steht aus |
+| `pnpm verify` | Grün: Lint, Typen, 60 Testdateien mit 1034 Tests, davon 256 für die App, Verträge und Architekturregeln | Grün im Lauf 51791607959: 60 Testdateien mit 1034 Tests |
+| SQL-Prüfungen V1 bis V8 | Unverändert grün; dieser Teil hat keine Migration | Grün |
+| Java: Domäne und Datenbankzugriff | Grün, 103 und 34 Tests, der Datenbankzugriff gegen PostgreSQL 16 | Grün, 103 und 34 Tests, dazu die Spring-Anwendung mit 239 |
+| Browser-Test der Kampagnen | Grün, 9 Schritte, gegen die Nachbildung der API, die die Regel aus ADR 0037, Punkt 11 nachbildet | Grün im ersten Versuch gegen die echte API, PostgreSQL 17 und PowerSync 1.31.1, samt der Quest und der Mission ohne Netz |
+| Die übrigen neunzehn Browser-Tests | Grün: alle 20 Browser-Tests in einem Durchgang nach einem Neustart des Aufbaus | Grün im ersten Versuch |
+| Android-Ablauf mit Kampagne, Mission und Quest | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün im ersten Versuch; `run.sh` meldet „Halbmarathon laufen“ mit der Mission „Grundlagenausdauer“ und der Quest daraus in PostgreSQL |
 | iOS | Nicht gebaut | Nicht gebaut |
 
 ### Bestehende Tests, die angepasst wurden
