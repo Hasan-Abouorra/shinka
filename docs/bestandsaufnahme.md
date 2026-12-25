@@ -2204,9 +2204,9 @@ Pull Request #28 bringt diesen Teil.
 
 | Prüfung | Lokal | GitHub-CI |
 | --- | --- | --- |
-| `namen-pruefen.mjs` | Selbstprobe grün; an kleinen Abbildern von Hand: mit Namen grün, ohne Namen und ohne Elemente der App rot | Ausstehend |
-| Android mit Schriftgröße 1,3 | Nicht ausgeführt: Hier gibt es kein Android SDK | Ausstehend |
-| Übrige CI-Jobs | Unverändert; dieser Teil ändert die App nicht | Ausstehend |
+| `namen-pruefen.mjs` | Selbstprobe grün in beiden Formaten; an kleinen Abbildern von Hand: mit Namen grün, ohne Namen und ohne Elemente der App rot | Selbstprobe grün in beiden Formaten; auf 11 Screens 108 anklickbare Elemente geprüft, alle mit Namen für TalkBack |
+| Android mit Schriftgröße 1,3 | Nicht ausgeführt: Hier gibt es kein Android SDK | Grün im dritten Lauf (51858327490): die Anmeldung mit großer Schrift in 30 Sekunden, danach Home, Quests, Progress, Explore, Profil, die vier Lenses, Kampagne und Mission mit ihrer Kennung, zehn über uiautomator gelesen, die Fitness-Lens über Maestro; der neue Teil dauerte knapp 3 Minuten, der Emulator-Job 18 Minuten 32 Sekunden |
+| Übrige CI-Jobs | Unverändert; dieser Teil ändert die App nicht | Grün im dritten Lauf: 64 Testdateien mit 1088 Tests, Datenbank und Java wie zuvor, alle fünfundzwanzig Browser-Tests; der Browser-Job brauchte 22 Minuten 17 Sekunden |
 
 ### Was die CI fand
 
