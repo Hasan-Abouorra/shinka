@@ -13,7 +13,7 @@ export const WORLD_VIEWS: Readonly<Record<World, { readonly name: string; readon
 };
 
 export const INTENSITY_VIEWS: Readonly<Record<Intensity, { readonly label: string; readonly description: string }>> = {
-  full: { label: 'Voll', description: 'Wie Dezent. Combo-Zähler und Wochen-Arcs kommen mit Explore dazu.' },
+  full: { label: 'Voll', description: 'Wie Dezent. Combo-Zähler und Wochen-Arcs kommen mit den Herausforderungen dazu.' },
   subtle: { label: 'Dezent', description: 'XP, Stufen und der Episodentitel des Tages sind sichtbar.' },
   off: {
     label: 'Aus',

@@ -1,9 +1,8 @@
 import { useIsFocused } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import type { StatId } from '@shinka/core';
 import type { LoggedSet } from '@shinka/lenses';
-import type { CommonPowerSyncDatabase } from '@powersync/common';
 import { useAccount } from '../../src/account/account';
 import { useShowsXp } from '../../src/account/preferences';
 import { useProfile } from '../../src/account/profile';
@@ -13,6 +12,7 @@ import { sourcesOf, type KnowledgeItemRow } from '../../src/lenses/knowledge/dat
 import { Achievements, ActivityList, HistoryCard, RestNote, StatsList, StatusWindow } from '../../src/progress/parts';
 import { barsOf, historyFinding, identityLine, progressOf, type AchievementId } from '../../src/progress/progress';
 import { useToday } from '../../src/quests/today';
+import { useRowsWhile } from '../../src/sync/hooks';
 import type { SyncClient } from '../../src/sync/sync-client';
 import { colors, fonts, scale, sigilFont } from '../../src/ui/theme';
 
@@ -26,23 +26,6 @@ const TWO_COLUMNS_FROM = 880;
 const MAX_WIDTH = 1120;
 const PADDING = 20;
 const GAP = 18;
-
-/**
- * Wie `useRows`, liest aber nur, solange der Screen vorn ist, und behält dazwischen das letzte Ergebnis.
- * Progress bleibt nach dem ersten Besuch geladen; so liest nicht jede Änderung an `quest_items` mit.
- */
-function useRowsWhile<T>(active: boolean, database: CommonPowerSyncDatabase | null, sql: string): T[] {
-  const [rows, setRows] = useState<T[]>([]);
-  useEffect(() => {
-    if (!active || database === null) {
-      return undefined;
-    }
-    const controller = new AbortController();
-    database.watch(sql, [], { onResult: (result) => setRows((result.rows?._array ?? []) as T[]) }, { signal: controller.signal });
-    return () => controller.abort();
-  }, [active, database, sql]);
-  return rows;
-}
 
 /** Name im Statusfenster: der Anzeigename, sonst der Teil vor dem @ der Anmeldung. */
 function nameOf(displayName: string | null, sessionName: string): string {
