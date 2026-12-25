@@ -165,6 +165,18 @@ name: Quest erfassen und abhaken
     direction: DOWN
     centerElement: true
     timeout: 20000
+# Schritt 8, Teil 4 (ADR 0032): Explore mit der Fitness-Quest „Kniebeugen“ als hellstem Stern, abgehakt am
+# Anfang des Ablaufs; die allgemeinen Quests sind keine Themen.
+- tapOn:
+    id: tab-explore
+- extendedWaitUntil:
+    visible:
+      id: explore-topic-name
+      text: "Kniebeugen"
+    timeout: 15000
+- assertVisible:
+    id: explore-topic-days
+    text: "An einem Tag dran, zuletzt heute\\."
 - tapOn:
     id: tab-quests
 - tapOn:

@@ -15,6 +15,8 @@ const PATHS = {
   chevron: 'M9 6l6 6-6 6',
   /** Fünfeck im Fünfeck wie im Prototyp: die fünf Stats. */
   progress: 'M12 3l8.5 6.2-3.2 10H6.7l-3.2-10z M12 8.5l3.8 2.8-1.4 4.4H9.6l-1.4-4.4z',
+  /** Kompass wie im Prototyp. */
+  explore: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M15.5 8.5l-2 5-5 2 2-5z',
   /** Person wie im Prototyp. */
   profile: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21a8 8 0 0 1 16 0',
   minus: 'M5 12h14',

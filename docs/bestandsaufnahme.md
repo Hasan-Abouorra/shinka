@@ -1,6 +1,6 @@
 # Technische Bestandsaufnahme
 
-- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24. und 25. Dezember 2026 (Abschnitte 13 bis 31). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1`, Abschnitt 30 auf `schritt-8-teil-2` und Abschnitt 31 auf `schritt-8-teil-3`
+- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24. und 25. Dezember 2026 (Abschnitte 13 bis 32). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1`, Abschnitt 30 auf `schritt-8-teil-2`, Abschnitt 31 auf `schritt-8-teil-3` und Abschnitt 32 auf `schritt-8-teil-4`
 - Grundlage: der Code in diesem Repository und die tatsächlich ausgeführten Prüfungen, nicht die Beschreibungen im Konzept
 
 ## 1. Was es gibt
@@ -1468,4 +1468,67 @@ Lokal, einmalig:
 ### Bewusste Grenzen von Teil 3
 
 - Das Teilen-Menü auf iOS und Android prüft kein Test; der Android-Ablauf exportiert nicht.
+- iOS wird weiterhin nicht gebaut.
+
+## 32. Roadmap-Schritt 8, Teil 4: Explore
+
+Begonnen am 25. Dezember 2026, entschieden nach Hasans Anweisung, jeweils die empfohlene Möglichkeit zu nehmen (ADR 0032, E29). Explore liest nur vorhandene Daten und speichert nichts; keine Migration, kein Server. Die wichtigsten Punkte:
+
+- Ein Thema ist eine Quest mit Lens, die auf einen Bereich einzahlt; allgemeine Quests sind Aufgaben und keine Themen.
+- Ein Stern leuchtet nach aktiven Tagen, nicht nach XP. So funktioniert die Karte bei jeder Intensität, auch bei „Aus“.
+- Linien entstehen nur aus gemeinsamen Tags, nie erfunden.
+- Herausforderungen, der Vorschlag auf der Karte, Combo-Zähler und Wochen-Arcs kommen mit den Anpassungsvorschlägen in Teil 5.
+
+Pull Request #16 bringt Teil 4.
+
+### Umgesetzt
+
+| Bereich | Inhalt |
+| --- | --- |
+| App | Tab „Explore“ zwischen Progress und Profile mit Wissenskarte (Sterne in fünf Sektoren, Siegel der Bereiche, Linien über gemeinsame Tags, Auswahl mit aktiven Tagen, Fokuszeit, Verbindungen, „Als Nächstes“ und „Öffnen“), Lernpfaden, Leseliste und Sammlungen; auf dem Desktop zwei Spalten |
+| Gemeinsamer Code | `useRowsWhile` zieht aus Progress in `src/sync/hooks.ts`, weil Explore dieselbe Abfrage braucht, die nur liest, solange der Screen vorn ist |
+| Profil | Der Text zu „Voll“ sagt, dass Combo-Zähler und Wochen-Arcs mit den Herausforderungen kommen |
+| Tests | Vitest für Themen, Zuordnung der Ereignisse, Karte, Linien, Lernpfade, Leseliste, Sammlungen und Texte; Browser-Test `e2e/explore.mjs` mit Daten eines dritten Geräts aus `e2e/explore-seed.mjs`; im Android-Ablauf Explore mit „Kniebeugen“ |
+
+### Tests und wo sie gelaufen sind
+
+| Prüfung | Lokal | GitHub-CI |
+| --- | --- | --- |
+| `pnpm verify` | Grün: Lint, Typen, 54 Testdateien mit 946 Tests, davon 168 für die App, Verträge und Architekturregeln | Ausstehend |
+| Explore, 6 Schritte und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Ausstehend |
+| Die fünfzehn Browser-Tests aus den Schritten 3 bis 8, Teil 3 | Alle grün gegen die Nachbildung der API | Ausstehend |
+| Android-Bau und Emulator | Nicht ausgeführt: Hier gibt es kein Android SDK | Ausstehend |
+| CI-Workflow und Skripte | actionlint ohne Befund | Ausstehend |
+| iOS | Nicht gebaut | Nicht gebaut |
+
+### Was beim Bauen auffiel
+
+- Die erste Fassung wählte ohne Antippen den ersten Stern der Karte statt des aktivsten Themas, denn die Karte ordnet nach Sektoren. Der Browser-Test fand das.
+- Welche Schreibweise eines Tags in einer Linie steht, hing von der Reihenfolge der Zeilen in der Datenbank ab. Jetzt liest Explore Quests, Erkenntnisse und Einträge nach ID, also nach Anlegen; auf jedem Gerät gilt dieselbe erste Schreibweise.
+- Nach „am 24.12.“ stand ein doppelter Punkt. Der Punkt des Datums schließt jetzt den Satz; Vitest prüft beides.
+
+### Bestehende Tests, die angepasst wurden
+
+Keine Prüfung wurde entfernt oder abgeschwächt.
+
+- `e2e/android/quest-erfassen-und-abhaken.yaml` öffnet nach dem Profil Explore und prüft „Kniebeugen“ mit einem aktiven Tag.
+- `.github/workflows/ci.yml` führt `e2e/explore.mjs` nach Konto und Daten aus.
+
+### Aussagekraft
+
+Lokal, einmalig:
+
+- Der Browser-Test erkennt alle acht eingebauten Fehler: kein Tab, allgemeine Quest als Stern, Karten ohne Sprache, Auswahl nach Sektor statt nach Aktivität, Tags der Sprache fehlen, „Als Nächstes“ zeigt einen erledigten Schritt, Sammlung öffnet nichts, „Öffnen“ ohne Wirkung.
+- Vitest erkennt vierzehn weitere: Fokus ohne Thema, Karten ohne Sprache, allgemeine Quest als Thema, doppelte Fokuszeit, Tags mit Schreibweise, keine Obergrenze, gleiche Plätze, erledigte Pfade, unsortierte Pfade, „liest du“ fehlt, gelesene vorn, Sammlung ab einem Eintrag, doppelter Punkt, erledigter Schritt als nächster.
+- Dafür bekam der Test eine erledigte Dev-Quest mit Schritten; ohne sie wäre „erledigte Pfade“ unbemerkt geblieben.
+
+### Offene Punkte
+
+- **Herausforderungen und Vorschläge** auf der Karte kommen mit Teil 5.
+- **Viele Ereignisse:** Explore rechnet bei jedem Öffnen aus allen lokalen Ereignissen, wie Progress.
+
+### Bewusste Grenzen von Teil 4
+
+- Die Karte zeigt höchstens 24 Sterne; weitere Themen nennt sie als Zahl.
+- Die Beschriftungen naher Sterne können sich überdecken.
 - iOS wird weiterhin nicht gebaut.

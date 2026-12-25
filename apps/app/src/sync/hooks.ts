@@ -22,6 +22,23 @@ export function useRows<T>(database: CommonPowerSyncDatabase | null, sql: string
 }
 
 /**
+ * Wie `useRows`, liest aber nur, solange der Screen vorn ist, und behält dazwischen das letzte Ergebnis.
+ * Progress und Explore bleiben nach dem ersten Besuch geladen; so liest nicht jede Änderung mit.
+ */
+export function useRowsWhile<T>(active: boolean, database: CommonPowerSyncDatabase | null, sql: string): T[] {
+  const [rows, setRows] = useState<T[]>([]);
+  useEffect(() => {
+    if (!active || database === null) {
+      return undefined;
+    }
+    const controller = new AbortController();
+    database.watch(sql, [], { onResult: (result) => setRows((result.rows?._array ?? []) as T[]) }, { signal: controller.signal });
+    return () => controller.abort();
+  }, [active, database, sql]);
+  return rows;
+}
+
+/**
  * Wie `useRows`, dazu ob das Ergebnis zu dieser Abfrage schon da ist. So zeigt ein Screen beim
  * Wechsel der Parameter weder alte Zeilen noch kurz „nicht gefunden“.
  */
