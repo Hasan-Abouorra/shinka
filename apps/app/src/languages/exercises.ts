@@ -175,6 +175,19 @@ export function matchingRoundOf(input: {
  * XP-Zeile der Lens: 2 LNG je Bewertung, 1 LNG je wiedererkannter Karte (ADR 0024 und 0026). Bei der
  * Intensität „Aus“ ohne XP (ADR 0030).
  */
+/**
+ * Combo-Zähler bei „Voll“ (ADR 0034, Punkt 6): Eine richtige Antwort zählt hoch, eine falsche setzt auf null.
+ * Richtig sind die Bewertungen ab „Schwer“, eine richtige Wahl und ein richtiges Paar.
+ */
+export function comboAfter(combo: number, correct: boolean): number {
+  return correct ? combo + 1 : 0;
+}
+
+/** Ab zwei richtigen Antworten in Folge sichtbar. */
+export function comboLabel(combo: number): string | null {
+  return combo >= 2 ? `Combo ×${combo}` : null;
+}
+
 export function xpLine(reviewed: number, recognized: number, showsXp = true): string {
   const parts: string[] = [];
   if (reviewed > 0) {

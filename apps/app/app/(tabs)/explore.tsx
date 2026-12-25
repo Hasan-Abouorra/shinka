@@ -3,6 +3,10 @@ import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { useAccount } from '../../src/account/account';
 import { useProfile } from '../../src/account/profile';
+import { groupAdaptations, isChallengeRule, type AdaptationRow } from '../../src/adapt/adapt';
+import { ADAPTATIONS } from '../../src/adapt/store';
+import { ChallengesCard } from '../../src/explore/challenge-parts';
+import { dailyChallenges } from '../../src/explore/challenges';
 import {
   collectionsOf,
   pathsOf,
@@ -41,7 +45,8 @@ const GAP = 18;
 
 /**
  * Explore (Roadmap-Schritt 8, Teil 4; ADR 0032): Was will ich als Nächstes lernen? Wissenskarte, Lernpfade,
- * Leseliste und Sammlungen aus vorhandenen Daten. Die Abfragen laufen nur, solange Explore vorn ist.
+ * Leseliste und Sammlungen aus vorhandenen Daten; seit Teil 6 (ADR 0034) dazu die Herausforderungen des Tages.
+ * Die Abfragen laufen nur, solange Explore vorn ist.
  */
 export default function ExploreScreen() {
   const account = useAccount();
@@ -58,10 +63,12 @@ function Explore({ client }: { client: SyncClient }) {
   const notes = useRowsWhile<ExploreNote>(focused, client.database, NOTES);
   const entries = useRowsWhile<ExploreEntry>(focused, client.database, ENTRIES);
   const cards = useRowsWhile<{ id: string; daily_quest_id: string }>(focused, client.database, CARDS);
+  const decisionRows = useRowsWhile<AdaptationRow>(focused, client.database, ADAPTATIONS);
   const [chosen, setChosen] = useState<string | null>(null);
   const [width, setWidth] = useState(0);
 
   const steps = useMemo(() => stepsByQuest(quests, items), [quests, items]);
+  const questOfCard = useMemo(() => new Map(cards.map((card) => [card.id, card.daily_quest_id])), [cards]);
   const topics = useMemo(() => {
     const tagsOfQuest = new Map<string, string[]>();
     const add = (questId: string | null, tags: readonly string[]) => {
@@ -75,14 +82,29 @@ function Explore({ client }: { client: SyncClient }) {
     for (const entry of entries) {
       add(entry.daily_quest_id, tagsOf(entry.tags));
     }
-    const questOfCard = new Map(cards.map((card) => [card.id, card.daily_quest_id]));
     return topicsOf({ quests, events, questOfCard, tagsOfQuest, steps });
-  }, [quests, notes, entries, cards, events, steps]);
+  }, [quests, notes, entries, questOfCard, events, steps]);
   const map = useMemo(() => starMapOf(topics), [topics]);
   const paths = useMemo(() => pathsOf(quests, steps, topics), [quests, steps, topics]);
   const reading = useMemo(() => readingListOf(items), [items]);
   const titles = useMemo(() => new Map(quests.map((quest) => [quest.id, quest.title])), [quests]);
   const collections = useMemo(() => collectionsOf(notes, entries, titles), [notes, entries, titles]);
+  const off = profile.adaptationMode === 'off';
+  const challenges = useMemo(
+    () =>
+      off
+        ? []
+        : dailyChallenges({
+            today,
+            timeZone: profile.timeZone,
+            topics,
+            events,
+            questOfCard,
+            decisions: groupAdaptations(decisionRows).filter((entry) => isChallengeRule(entry.rule)),
+          }),
+    [off, today, profile.timeZone, topics, events, questOfCard, decisionRows],
+  );
+  const questStatus = useMemo(() => new Map(quests.map((quest) => [quest.id, quest.status])), [quests]);
 
   // Ohne Auswahl ist das aktivste Thema gewählt; verschwindet die Auswahl, gilt wieder das aktivste.
   const selected = map.stars.find((star) => star.topic.id === chosen)?.topic ?? topics[0] ?? null;
@@ -119,6 +141,7 @@ function Explore({ client }: { client: SyncClient }) {
   const right = (
     <>
       <PathsCard paths={paths} />
+      <ChallengesCard client={client} challenges={challenges} questStatus={questStatus} off={off} today={today} />
       <ReadingCard items={reading} />
       <CollectionsCard collections={collections} />
     </>

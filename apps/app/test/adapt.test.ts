@@ -214,6 +214,7 @@ function adaptation(over: Partial<Adaptation> & Pick<Adaptation, 'rule' | 'targe
     reason: 'Grund',
     basis: {},
     change: null,
+    details: {},
     pinned: false,
     decidedAt: null,
     createdAt: Date.parse('2026-12-20T09:00:00Z'),
