@@ -1,6 +1,6 @@
 # Technische Bestandsaufnahme
 
-- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24. und 25. Dezember 2026 (Abschnitte 13 bis 34). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1`, Abschnitt 30 auf `schritt-8-teil-2`, Abschnitt 31 auf `schritt-8-teil-3`, Abschnitt 32 auf `schritt-8-teil-4`, Abschnitt 33 auf `schritt-8-teil-5` und Abschnitt 34 auf `schritt-8-teil-6`
+- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24. und 25. Dezember 2026 (Abschnitte 13 bis 35). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1`, Abschnitt 30 auf `schritt-8-teil-2`, Abschnitt 31 auf `schritt-8-teil-3`, Abschnitt 32 auf `schritt-8-teil-4`, Abschnitt 33 auf `schritt-8-teil-5`, Abschnitt 34 auf `schritt-8-teil-6` und Abschnitt 35 auf `schritt-8-teil-7a`
 - Grundlage: der Code in diesem Repository und die tatsächlich ausgeführten Prüfungen, nicht die Beschreibungen im Konzept
 
 ## 1. Was es gibt
@@ -1682,3 +1682,60 @@ Lokal, einmalig:
 - Vier Vorlagen; ein Konto mit nur allgemeinen Quests sieht keine Herausforderungen.
 - Der Combo-Zähler lebt nur in der Sitzung der Sprach-Lens; Wechsel der Quest oder des Screens setzt ihn zurück.
 - iOS wird weiterhin nicht gebaut.
+
+## 35. Roadmap-Schritt 8, Teil 7: Benachrichtigungen
+
+Begonnen am 25. Dezember 2026, entschieden nach Hasans Anweisung, jeweils die empfohlene Möglichkeit zu nehmen (ADR 0035, E32). Teil 7 kommt in zwei Pull Requests; dieser Abschnitt beschreibt den ersten. Die wichtigsten Punkte:
+
+- Benachrichtigungen plant die App lokal mit `expo-notifications`, auf iOS und Android; Push vom Server braucht Konten bei Apple und Google, die es noch nicht gibt. Im Browser gibt es keine.
+- Erinnerungen an Quests mit Uhrzeit, höchstens 50 in den nächsten 14 Tagen; in der Ruhezeit von 22 bis 7 Uhr rücken sie auf 7 Uhr. Das Wochenreview kommt sonntags um 18 Uhr, ohne Zahlen.
+- Die Schalter gelten je Gerät. Beim Abmelden verschwinden alle geplanten und angezeigten Benachrichtigungen samt Schaltern (ADR 0012); bis ein Konto wieder angemeldet ist, plant die App nichts.
+- Das Widget „Heute“ und der Timer auf dem Sperrbildschirm für Android folgen im zweiten Pull Request. Widgets und Live Activities für iOS warten auf ein Konto bei Apple, weil iOS weder hier noch in der CI gebaut wird.
+
+Pull Request #19 bringt den ersten Teil.
+
+### Umgesetzt
+
+| Bereich | Inhalt |
+| --- | --- |
+| App | `src/notify/plan.ts` plant Erinnerungen und Wochenreview, `notifier.ts` übergibt sie dem System, im Browser `notifier.web.ts` ohne Wirkung; `scheduler.tsx` plant beim Start, bei Änderungen an Quests mit Uhrzeit oder an den Schaltern und alle 15 Minuten; Antippen öffnet die Quest oder Progress; im Profil „Benachrichtigungen“ mit Schaltern, Ruhezeit, „Warnungen vor Verlust“ ausgegraut und der nächsten Erinnerung, wie das System sie hält |
+| Synchronisierung | `STORAGE_KEYS.notifications` für die Schalter; das Löschen beim Abmelden entfernt sie und ruft auf iOS und Android `cancelNotifications` auf |
+| Android | `expo-notifications` als Plugin; Kanäle „Erinnerungen an Quests“ und „Wochenreview“ mit Sichtbarkeit „privat“ auf dem gesperrten Bildschirm |
+| Tests | Vitest für Planen, Ruhezeit, Grenzen, Kennungen und Texte (`notify.test.ts`, 8 Tests); Browser-Test `e2e/notifications.mjs`; im Android-Ablauf eine Quest für morgen um 9 Uhr und die nächste Erinnerung im Profil, in `run.sh` die geplante Erinnerung vor und keine geplante Benachrichtigung nach dem Abmelden |
+
+### Tests und wo sie gelaufen sind
+
+| Prüfung | Lokal | GitHub-CI |
+| --- | --- | --- |
+| `pnpm verify` | Grün: Lint, Typen, 58 Testdateien mit 1003 Tests, davon 225 für die App und 56 für `@shinka/sync`, Verträge und Architekturregeln | Steht aus |
+| Benachrichtigungen im Browser und die Prüfung der Konsolen | Grün gegen die Nachbildung der API | Steht aus |
+| Die achtzehn Browser-Tests aus den Schritten 3 bis 8, Teil 6 | Grün im zweiten Lauf. Im ersten scheiterten die Tests nach dem mit zwei Geräten an der eigenen PowerSync, die neue Sync-Ströme mit 429 ablehnte, weil Browser aus abgebrochenen Läufen noch verbunden waren; nach dem Neustart des Stacks alle grün | Steht aus |
+| Android-Bau und Emulator mit Erinnerung und Löschen beim Abmelden | Nicht ausgeführt: Hier gibt es kein Android SDK | Steht aus |
+| CI-Workflow und Skripte | actionlint und shellcheck ohne Befund | Steht aus |
+| iOS | Nicht gebaut | Nicht gebaut |
+
+### Bestehende Tests, die angepasst wurden
+
+Keine Prüfung wurde entfernt oder abgeschwächt.
+
+- `packages/sync/test/native-local-data.test.ts` erwartet beim Abmelden zusätzlich das Löschen der Benachrichtigungen und der Schalter, `web-local-data.test.ts` das Löschen der Schalter.
+- `e2e/android/quest-erfassen-und-abhaken.yaml` legt am Ende, damit sich davor nichts verschiebt, eine Quest für morgen um 9 Uhr an und prüft im Profil die nächste Erinnerung; `run.sh` prüft die geplante Erinnerung vor und keine geplante Benachrichtigung nach dem Abmelden.
+- `.github/workflows/ci.yml` führt `e2e/notifications.mjs` nach den Herausforderungen aus.
+
+### Aussagekraft
+
+Lokal, einmalig:
+
+- Der Browser-Test erkennt den eingebauten Fehler: Zeigt das Profil im Browser die Schalter statt des Hinweises, scheitert Schritt 1.
+- Vitest erkennt alle 15 eingebauten Fehler: ohne Ruhezeit, 7 Uhr schon in der Ruhezeit, späte Erinnerung am selben Morgen, vergangene und erledigte Quests, ohne Grenze von 14 Tagen, mehr als 50, Schalter ohne Wirkung, Wochenreview am Samstag, Kennung ohne lesbaren Zeitpunkt, „morgen“ falsch, Wochenreview nicht im Standard; beim Abmelden bleiben Benachrichtigungen, bleiben die Schalter auf iOS und Android und im Browser.
+
+### Offene Punkte
+
+- **Push vom Server, iOS-Widgets und Live Activities** warten auf die Konten bei Apple und Google.
+- **XP in Meldungen bei „Dezent“** bleibt für Hasan offen (ADR 0030, Punkt 8).
+
+### Bewusste Grenzen
+
+- Erinnerungen kommen nur auf Geräten mit installierter App; jedes Gerät plant für sich.
+- Wird eine Quest auf einem anderen Gerät erledigt, kommt ihre Erinnerung trotzdem, solange die App auf diesem Gerät nicht lief; beim nächsten Start plant sie neu.
+- iOS wird weiterhin nicht gebaut; der Code für iOS ist derselbe wie für Android, aber ungeprüft.

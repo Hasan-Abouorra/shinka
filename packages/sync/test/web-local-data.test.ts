@@ -66,8 +66,10 @@ describe('Löschadapter im Web', () => {
       [STORAGE_KEYS.authProvider]: '{"refresh_token":"…"}',
       [STORAGE_KEYS.localOwner]: USER,
       [STORAGE_KEYS.rescueBundle]: '{}',
-      // Die Welt für den Start der App gehört zum Cache und geht mit (ADR 0030).
+      // Die Welt für den Start der App gehört zum Cache und geht mit (ADR 0030), ebenso die Schalter der
+      // Benachrichtigungen (ADR 0035).
       [STORAGE_KEYS.world]: 'sumi',
+      [STORAGE_KEYS.notifications]: '{"reminders":true,"weekly":false}',
     });
     const { indexedDB } = fakeIndexedDB([databaseFileName(USER)]);
     const cacheNames = ['bilder'];

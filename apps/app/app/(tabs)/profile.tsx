@@ -4,6 +4,7 @@ import type { World } from '@shinka/ui';
 import { useAccount } from '../../src/account/account';
 import type { AdaptationMode } from '../../src/adapt/adapt';
 import { ADAPTATION_MODE_VIEWS, AdaptationLog, AdaptationModePicker } from '../../src/adapt/parts';
+import { NotificationSection } from '../../src/notify/parts';
 import { displayNameOf, saveProfile, useProfile, type Intensity, type ProfileChanges } from '../../src/account/profile';
 import { SignOut } from '../../src/account/sign-out';
 import { DeleteAccount, DevicesSection, ExportSection, SyncStatus } from '../../src/profile/account-sections';
@@ -194,6 +195,10 @@ function ProfileView({ client }: { client: SyncClient }) {
 
         <Section title="Anpassungs-Log">
           <AdaptationLog client={client} today={today} timeZone={profile.timeZone} onMessage={show} />
+        </Section>
+
+        <Section title="Benachrichtigungen" testID="profile-notify">
+          <NotificationSection timeZone={profile.timeZone} />
         </Section>
 
         <Section title="Daten und Sync" testID="profile-sync">

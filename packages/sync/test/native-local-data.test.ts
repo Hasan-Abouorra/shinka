@@ -11,6 +11,7 @@ function nativeStorage(calls: string[]): NativeStorage {
     deleteTempFiles: async () => void calls.push('temporäre Dateien'),
     deleteRescueBundle: async () => void calls.push('Rettungspaket'),
     deleteProviderSession: async () => void calls.push('Sitzung beim Anmeldedienst'),
+    cancelNotifications: async () => void calls.push('Benachrichtigungen'),
   };
 }
 
@@ -31,8 +32,10 @@ describe('Löschadapter auf iOS und Android', () => {
       [STORAGE_KEYS.deviceId]: 'gerät',
       [STORAGE_KEYS.authSession]: '{}',
       [STORAGE_KEYS.localOwner]: 'konto',
-      // Die Welt für den Start der App gehört zum Cache und geht mit (ADR 0030).
+      // Die Welt für den Start der App gehört zum Cache und geht mit (ADR 0030), ebenso die Schalter der
+      // Benachrichtigungen (ADR 0035).
       [STORAGE_KEYS.world]: 'asa',
+      [STORAGE_KEYS.notifications]: '{"reminders":false,"weekly":true}',
     });
     const adapters = createNativeLocalData({ database: () => database, store, native: nativeStorage(calls) });
     const report = await wipeLocalData('sign-out', { adapters, store });
@@ -45,6 +48,7 @@ describe('Löschadapter auf iOS und Android', () => {
       'Datenbankdateien',
       'Sitzung beim Anmeldedienst',
       'Cache',
+      'Benachrichtigungen',
       'temporäre Dateien',
       'Rettungspaket',
     ]);

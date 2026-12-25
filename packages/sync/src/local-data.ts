@@ -26,6 +26,8 @@ export const STORAGE_KEYS = {
   wipePending: 'shinka.wipe-pending',
   /** `app-cache`: die Welt des Profils für den Start der App (ADR 0030); verschwindet beim Abmelden. */
   world: 'shinka.world',
+  /** `app-cache`: die Schalter der Benachrichtigungen dieses Geräts (ADR 0035); verschwinden beim Abmelden. */
+  notifications: 'shinka.notifications',
 } as const;
 
 /** Lokale Datenbank eines Kontos; ein Name je Konto, damit Daten zweier Konten nie zusammenkommen. */

@@ -867,6 +867,53 @@ name: Quest erfassen und abhaken
     timeout: 15000
 - tapOn:
     id: detail-back
+# Schritt 8, Teil 7 (ADR 0035), am Ende, damit die neue Quest keinen Schritt davor verschiebt: eine Quest für morgen
+# um 9 Uhr; das Profil nennt ihre Erinnerung, wie das System sie geplant hat. run.sh prüft, dass nach dem Abmelden
+# keine geplante Benachrichtigung mehr da ist.
+- tapOn:
+    id: tab-home
+- tapOn:
+    id: home-capture
+- extendedWaitUntil:
+    visible:
+      id: capture-input
+    timeout: 30000
+- tapOn:
+    id: capture-input
+- inputText: Erinnerung von Android morgen 9 Uhr
+- extendedWaitUntil:
+    visible:
+      id: capture-lens
+      text: Allgemein
+    timeout: 15000
+- hideKeyboard
+- tapOn:
+    id: capture-submit
+- extendedWaitUntil:
+    visible:
+      id: capture-created
+    timeout: 15000
+- tapOn:
+    id: capture-done
+- tapOn:
+    id: tab-profile
+# Das Profil kann noch bei den Geräten stehen, also erst nach oben zum Namen, dann zu den Benachrichtigungen.
+- scrollUntilVisible:
+    element:
+      id: profile-name
+    direction: UP
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: profile-notify-next
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: profile-notify-next
+      text: "Nächste Erinnerung: „Erinnerung von Android“, morgen 09:00"
+    timeout: 20000
 - openLink: shinka://sync
 - extendedWaitUntil:
     visible:
