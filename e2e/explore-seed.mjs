@@ -144,6 +144,8 @@ export function exploreSeed(today, deviceId) {
     item(weimar.id, 'source', 0, { v: 2, title: 'Weimar 1918 bis 1933', author: 'Heinrich August Winkler', sourceType: 'book', pagesTotal: 200, pagesRead: 80 }, 2),
   ];
   const day = (offset) => addDays(today, offset);
+  // Der Server bildet den fachlichen Schlüssel nach und lehnt ein Ereignis mit anderem Schlüssel ab.
+  const setId = uuidV7();
   const events = [
     event('language.card_reviewed', day(-2), { cardId: card1.id, rating: 3, method: 'flashcard' }),
     event('language.card_reviewed', day(-1), { cardId: card2.id, rating: 3, method: 'flashcard' }),
@@ -154,7 +156,7 @@ export function exploreSeed(today, deviceId) {
     event('dev.step_completed', day(-4), { questId: sync.id, itemId: steps[0].id }, `dev.step_completed:${steps[0].id}`),
     event('focus.session_completed', day(-4), { questId: sync.id, minutes: 50 }),
     event('focus.session_completed', day(-2), { questId: sync.id, minutes: 25 }),
-    event('fitness.set_logged', day(-5), { questId: training.id, itemId: uuidV7(), reps: 5, weightKg: 60 }),
+    event('fitness.set_logged', day(-5), { questId: training.id, itemId: setId, reps: 5, weightKg: 60 }, `fitness.set_logged:${setId}`),
     event('quest.completed', day(-1), { questId: chore.id, occurrence: 'once', stat: 'GRW', effortMinutes: 0 }, `quest.completed:${chore.id}:once`),
   ];
   return {
