@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { ApiProblem, ChangeSet } from '@shinka/sync';
+import { Platform } from 'react-native';
+import type { AccountDeletion, ApiProblem, ChangeSet } from '@shinka/sync';
 import { syncConfig, type SyncConfig } from '../sync/config';
 import { restartToFinishWipe } from '../sync/restart';
 import { SyncClient, prepareStart, type Session } from '../sync/sync-client';
@@ -28,6 +29,13 @@ export interface Account {
   readonly signedIn: (session: Session) => void;
   /** Nach dem Abmelden; `incomplete`, wenn lokal etwas zurückblieb. */
   readonly signedOut: (message: string | null, incomplete: boolean) => void;
+  /** Nach der Kontolöschung beim Server: lokale Daten löschen und zur Anmeldung (ADR 0031, Punkt 9). */
+  readonly deleted: (outcome: AccountDeletion) => Promise<void>;
+}
+
+/** Plattform dieses Geräts für die Tabelle `devices`; was weder iOS noch Android ist, läuft im Browser. */
+function devicePlatform(): 'ios' | 'android' | 'web' {
+  return Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : 'web';
 }
 
 const AccountContext = createContext<Account | null>(null);
@@ -182,6 +190,31 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     }
   }, [problem, client, signedOut]);
 
+  // Nach der Kontolöschung wie bei einem Problem, das die Sitzung beendet: genau einmal je Client.
+  const deleted = useCallback(
+    async (outcome: AccountDeletion) => {
+      if (client === null || ending.current === client) {
+        return;
+      }
+      ending.current = client;
+      const report = await client.wipeAfterDeletion();
+      signedOut(
+        outcome === 'deleted'
+          ? 'Dein Konto und alle Daten sind gelöscht.'
+          : 'Dein Konto ist gesperrt. Die Löschung schließt der Server ab.',
+        report.erase.failed.length > 0,
+      );
+    },
+    [client, signedOut],
+  );
+
+  // Jedes Gerät legt seine Zeile in `devices` an, damit die Geräteliste sagt, was es ist (ADR 0031, Punkt 3).
+  useEffect(() => {
+    if (client !== null) {
+      client.registerDevice(devicePlatform()).catch(() => {});
+    }
+  }, [client]);
+
   // Gerettete Änderungen bietet die App erst nach dem ersten vollständigen Abgleich an.
   useEffect(() => {
     if (client === null) {
@@ -218,8 +251,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
               : 'ready';
 
   const value = useMemo<Account>(
-    () => ({ config, phase, session, client, notice, failure, rejected, rescued, clearRescued, signedIn, signedOut }),
-    [config, phase, session, client, notice, failure, rejected, rescued, clearRescued, signedIn, signedOut],
+    () => ({ config, phase, session, client, notice, failure, rejected, rescued, clearRescued, signedIn, signedOut, deleted }),
+    [config, phase, session, client, notice, failure, rejected, rescued, clearRescued, signedIn, signedOut, deleted],
   );
   return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>;
 }

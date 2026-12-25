@@ -1,7 +1,7 @@
 export { rescueAndWipe, signOutAndWipe, waitForUploads } from './account';
 export type { RevokedDeps, RevokedReport, SignOutDeps, SignOutReport, UploadQueue, WaitOptions } from './account';
 export { ApiClient, ApiProblem } from './api';
-export type { Account, ApiClientOptions, ProblemKind, SyncToken, UploadOperation, UploadResult } from './api';
+export type { Account, AccountDeletion, ApiClientOptions, DeviceStatus, ProblemKind, SyncToken, UploadOperation, UploadResult } from './api';
 export {
   CHANGE_SET_FORMAT,
   applyChangeSet,

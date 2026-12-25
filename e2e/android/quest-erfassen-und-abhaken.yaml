@@ -149,6 +149,22 @@ name: Quest erfassen und abhaken
 - assertVisible:
     id: profile-target-value
     text: "5 aktive Tage pro Woche"
+# Schritt 8, Teil 3 (ADR 0031): Stand des Abgleichs und dieses Gerät mit seiner Plattform in der Geräteliste.
+- scrollUntilVisible:
+    element:
+      id: profile-sync-status
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- assertVisible:
+    id: profile-sync-status
+    text: "Verbunden, zuletzt abgeglichen .*"
+- scrollUntilVisible:
+    element:
+      text: "Android · dieses Gerät"
+    direction: DOWN
+    centerElement: true
+    timeout: 20000
 - tapOn:
     id: tab-quests
 - tapOn:
