@@ -364,8 +364,8 @@ jobs:
           retention-days: 14
 
   ios:
-    # Schritt 12 (ADR 0044): ohne Konto bei Apple für den Simulator bauen, ohne Signatur, und dort starten. Für
-    # öffentliche Repositorys kosten die Mac-Runner von GitHub nichts.
+    # Schritt 12 (ADR 0044): ohne Konto bei Apple für den Simulator bauen und dort starten. Für öffentliche
+    # Repositorys kosten die Mac-Runner von GitHub nichts.
     name: iOS im Simulator bauen und starten
     runs-on: macos-26
     timeout-minutes: 75
@@ -391,6 +391,8 @@ jobs:
         run: |
           mkdir -p "$LOGS"
           echo "::notice title=iOS-Bau::$(xcodebuild -version | tr '\n' ' ')$(pod --version | sed 's/^/, CocoaPods /')"
+      - name: Simulator im Hintergrund hochfahren
+        run: bash e2e/ios/simulator.sh --hochfahren
       - name: Natives Projekt erzeugen
         working-directory: apps/app
         run: pnpm exec expo prebuild --platform ios --no-install
@@ -399,15 +401,16 @@ jobs:
       - name: CocoaPods installieren
         working-directory: apps/app/ios
         run: pod install 2>&1 | tee "$LOGS/pod-install.log"
-      # Nur für arm64, die Architektur der Runner: Für beide Architekturen des Simulators dauerte der Bau im ersten
-      # Lauf 28 Minuten (Bestandsaufnahme, Abschnitt 45).
+      # Signiert wie bei `expo run:ios` lokal, ohne Konto: Ohne Signatur fehlten der App die Berechtigungen für den
+      # Schlüsselbund. Nur für arm64, die Architektur der Runner: Für beide Architekturen des Simulators dauerte der
+      # Bau 28 Minuten (Bestandsaufnahme, Abschnitt 45).
       - name: Für den Simulator bauen
         run: |
           workspace=$(find apps/app/ios -maxdepth 1 -name '*.xcworkspace' | head -1)
           scheme=$(basename "$workspace" .xcworkspace)
           xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO ARCHS=arm64 \
-            build > "$LOGS/xcodebuild.log" 2>&1
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios ARCHS=arm64 \
+            COMPILER_INDEX_STORE_ENABLE=NO build > "$LOGS/xcodebuild.log" 2>&1
           app=$(find build/ios/Build/Products/Release-iphonesimulator -maxdepth 1 -name '*.app' | head -1)
           executable=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Info.plist")
           echo "APP=$app" >> "$GITHUB_ENV"

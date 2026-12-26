@@ -2,9 +2,9 @@
 # iOS im Simulator (ADR 0044): installiert den Bau aus xcodebuild auf dem ersten iPhone der neuesten iOS-Laufzeit,
 # startet die App und prüft, dass sie nach 30 Sekunden noch läuft und kein JavaScript-Fehler sie beendet hat. Ein
 # Bildschirmfoto, das Protokoll der App und bei einem Absturz die Berichte landen in LOGS.
-# Aufruf: bash e2e/ios/simulator.sh <Pfad zur .app>
+# Aufruf: bash e2e/ios/simulator.sh --hochfahren      fährt den Simulator im Hintergrund hoch, etwa neben dem Bau
+#         bash e2e/ios/simulator.sh <Pfad zur .app>   prüft, installiert und startet die App
 set -euo pipefail
-APP="${1:?Pfad zur .app fehlt}"
 LOGS="${LOGS:-/tmp/ios-logs}"
 mkdir -p "$LOGS"
 notice() { echo "::notice title=iOS im Simulator::$1"; }
@@ -15,11 +15,7 @@ fail() {
   exit 1
 }
 
-# SQLCipher steckt im Bau, wenn eine Datei der App seinen Namen trägt (op-sqlite baut es statisch ein).
-hits=$(grep -rlai 'sqlcipher' "$APP" | wc -l | tr -d ' ')
-[ "$hits" != "0" ] || fail "Im Bau steckt kein SQLCipher"
-step "SQLCipher in $hits Dateien des Baus gefunden"
-
+# Beide Aufrufe wählen dasselbe Gerät: das erste iPhone der neuesten iOS-Laufzeit.
 device=$(xcrun simctl list devices available -j | python3 -c '
 import json, sys
 devices = json.load(sys.stdin)["devices"]
@@ -33,14 +29,37 @@ for runtime in sorted((key for key in devices if ".iOS-" in key), key=version, r
 raise SystemExit("Kein iPhone im Simulator verfügbar")
 ')
 IFS='|' read -r udid name runtime <<< "$device"
-step "$name ($runtime) wird hochgefahren"
+
+# Das erste Hochfahren dauerte im zweiten Lauf 9 Minuten; im Hintergrund läuft es neben dem Bau.
+if [ "${1:-}" = "--hochfahren" ]; then
+  nohup xcrun simctl boot "$udid" > "$LOGS/simulator-hochfahren.log" 2>&1 &
+  step "$name ($runtime) fährt im Hintergrund hoch"
+  exit 0
+fi
+
+APP="${1:?Pfad zur .app fehlt}"
+bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")
+executable=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP/Info.plist")
+
+# SQLCipher steckt im Bau, wenn eine Datei der App seinen Namen trägt (op-sqlite baut es statisch ein).
+hits=$(grep -rlai 'sqlcipher' "$APP" | wc -l | tr -d ' ')
+[ "$hits" != "0" ] || fail "Im Bau steckt kein SQLCipher"
+step "SQLCipher in $hits Dateien des Baus gefunden"
+
+# Im Simulator liest der Schlüsselbund die Berechtigungen aus einem Abschnitt der App. Fehlen dort sowohl
+# application-identifier als auch keychain-access-groups, verweigert er jeden Zugriff (errSecMissingEntitlement), und
+# die App kann weder Sitzung noch Schlüssel der Datenbank lesen. So war es, solange der Bau ohne Signatur lief
+# (Bestandsaufnahme, Abschnitt 45).
+keys=$(LC_ALL=C grep -aoE '<key>(application-identifier|keychain-access-groups)</key>' "$APP/$executable" | sort -u | sed -E 's#</?key>##g' | tr '\n' ' ' || true)
+[ -n "$keys" ] || fail "Dem Bau fehlen die Berechtigungen für den Schlüsselbund; ohne Signatur erzeugt Xcode sie nicht"
+step "Berechtigungen für den Schlüsselbund im Bau: $keys"
+
+step "$name ($runtime) wird hochgefahren, falls noch nicht geschehen"
 xcrun simctl boot "$udid" 2> /dev/null || true
 xcrun simctl bootstatus "$udid" -b > /dev/null
 step "$name ist hochgefahren"
 xcrun simctl install "$udid" "$APP"
 step "App installiert"
-bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")
-executable=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP/Info.plist")
 launched=$(xcrun simctl launch "$udid" "$bundle")
 pid="${launched##*: }"
 step "App gestartet als Prozess $pid; 30 Sekunden warten"
@@ -62,4 +81,4 @@ fi
 if grep -qE 'Unhandled JS Exception|RCTFatal|Invariant Violation' "$LOGS/ios-log.txt"; then
   fail "$executable meldet einen Fehler in JavaScript: $(grep -m1 -E 'Unhandled JS Exception|RCTFatal|Invariant Violation' "$LOGS/ios-log.txt" | cut -c1-300)"
 fi
-notice "$executable ($bundle) läuft 30 Sekunden nach dem Start auf $name ($runtime) ohne Fehler in JavaScript; SQLCipher in $hits Dateien des Baus; $(du -sh "$APP" | cut -f1) groß"
+notice "$executable ($bundle) läuft 30 Sekunden nach dem Start auf $name ($runtime) ohne Fehler in JavaScript; SQLCipher in $hits Dateien des Baus; Berechtigungen $keys; $(du -sh "$APP" | cut -f1) groß"
