@@ -250,9 +250,12 @@ const passed = await runScenario(
       await b.page.getByTestId(`why-undo-${mobility}`).click();
       await expectText(b, `why-message-${ids.mobility}`, /^Zurückgenommen\. Was du selbst geändert hattest, bleibt\.$/, 'Meldung');
       await expectText(b, 'detail-due', exact(own.slice(0, -repeat.length)), 'eigener Termin ohne Wiederholung');
-      if ((await b.page.getByTestId(`why-toggle-${ids.mobility}`).count()) !== 0) {
-        throw new Error('B: Eine zurückgenommene Anpassung steht noch als Markierung');
-      }
+      // Die Markierung hängt an einer eigenen Abfrage der Anpassungen und verschwindet manchmal erst einen Augenblick
+      // nach Meldung und Termin; sofort geprüft, scheiterte der Test deshalb gelegentlich (Bestandsaufnahme, Abschnitt 45).
+      await eventually(
+        'B: Die zurückgenommene Anpassung steht nicht mehr als Markierung',
+        async () => (await b.page.getByTestId(`why-toggle-${ids.mobility}`).count()) === 0,
+      );
       await closeQuest(b);
       await expectText(a, `adapt-status-${mobility}`, /^zurückgenommen$/, 'Status auf A');
       await expectText(a, `adapt-kept-${mobility}`, /^Was du selbst geändert hattest, ist geblieben\.$/, 'Hinweis auf A');
