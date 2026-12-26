@@ -17,5 +17,5 @@ Die App für iOS wurde nie gebaut: Hier läuft Linux, und Bauten für iOS brauch
 ## Folgen
 
 - Jeder Pull Request zeigt, ob die App für iOS noch baut und startet.
-- Der Job läuft neben den anderen. Im ersten Lauf brauchte er knapp 44 Minuten, für beide Architekturen des Simulators, und verlängerte die CI um gut 12; deshalb baut er nur für arm64, und der Simulator fährt neben dem Bau hoch (Bestandsaufnahme, Abschnitt 45).
+- Der Job läuft neben den anderen. Im ersten Lauf brauchte er knapp 44 Minuten, für beide Architekturen des Simulators, und verlängerte die CI um gut 12; deshalb baut er nur für arm64, und der Simulator fährt neben dem Bau hoch. Damit war er im dritten Lauf nach gut 31 Minuten fertig (Bestandsaufnahme, Abschnitt 45). Auf einen freien Mac-Runner kann er zusätzlich warten.
 - Was die App auf iOS anders macht als auf Android, prüft dieser Teil nur bis zum Start.
