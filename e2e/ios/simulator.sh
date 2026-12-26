@@ -8,6 +8,8 @@ APP="${1:?Pfad zur .app fehlt}"
 LOGS="${LOGS:-/tmp/ios-logs}"
 mkdir -p "$LOGS"
 notice() { echo "::notice title=iOS im Simulator::$1"; }
+# Zeigt im Lauf, wie lange jeder Teil dauert; im ersten Lauf brauchte das Skript gut 11 Minuten.
+step() { echo "Nach ${SECONDS} s: $1"; }
 fail() {
   echo "::error title=iOS im Simulator::$1"
   exit 1
@@ -16,6 +18,7 @@ fail() {
 # SQLCipher steckt im Bau, wenn eine Datei der App seinen Namen trägt (op-sqlite baut es statisch ein).
 hits=$(grep -rlai 'sqlcipher' "$APP" | wc -l | tr -d ' ')
 [ "$hits" != "0" ] || fail "Im Bau steckt kein SQLCipher"
+step "SQLCipher in $hits Dateien des Baus gefunden"
 
 device=$(xcrun simctl list devices available -j | python3 -c '
 import json, sys
@@ -30,16 +33,28 @@ for runtime in sorted((key for key in devices if ".iOS-" in key), key=version, r
 raise SystemExit("Kein iPhone im Simulator verfügbar")
 ')
 IFS='|' read -r udid name runtime <<< "$device"
+step "$name ($runtime) wird hochgefahren"
 xcrun simctl boot "$udid" 2> /dev/null || true
 xcrun simctl bootstatus "$udid" -b > /dev/null
+step "$name ist hochgefahren"
 xcrun simctl install "$udid" "$APP"
+step "App installiert"
 bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")
 executable=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP/Info.plist")
 launched=$(xcrun simctl launch "$udid" "$bundle")
 pid="${launched##*: }"
+step "App gestartet als Prozess $pid; 30 Sekunden warten"
 sleep 30
 xcrun simctl io "$udid" screenshot "$LOGS/ios-start.png" > /dev/null 2>&1 || true
 xcrun simctl spawn "$udid" log show --style compact --last 2m --predicate "process == \"$executable\"" > "$LOGS/ios-log.txt" 2>&1 || true
+step "Bildschirmfoto und Protokoll gesichert"
+# Das Bildschirmfoto verkleinert als JPEG in Base64 im Lauf: So lässt es sich auch ohne Download des Artefakts ansehen.
+if [ -s "$LOGS/ios-start.png" ] && sips -s format jpeg -s formatOptions 50 -Z 640 "$LOGS/ios-start.png" --out "$LOGS/ios-start-klein.jpg" > /dev/null 2>&1; then
+  echo "::group::Bildschirmfoto nach 30 Sekunden, JPEG in Base64"
+  base64 < "$LOGS/ios-start-klein.jpg" | tr -d '\n' | fold -w 200
+  echo
+  echo "::endgroup::"
+fi
 if ! kill -0 "$pid" 2> /dev/null; then
   cp ~/Library/Logs/DiagnosticReports/"$executable"*.ips "$LOGS/" 2> /dev/null || true
   fail "$executable ($bundle) lief 30 Sekunden nach dem Start auf $name ($runtime) nicht mehr; Berichte und Protokoll unter LOGS"

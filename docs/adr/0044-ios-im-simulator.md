@@ -9,7 +9,7 @@ Die App für iOS wurde nie gebaut: Hier läuft Linux, und Bauten für iOS brauch
 
 ## Entscheidung
 
-1. **Ein CI-Job auf `macos-26`:** natives Projekt mit `expo prebuild` erzeugen, CocoaPods installieren und mit `xcodebuild` im Release für den Simulator bauen, ohne Signatur (`CODE_SIGNING_ALLOWED=NO`).
+1. **Ein CI-Job auf `macos-26`:** natives Projekt mit `expo prebuild` erzeugen, CocoaPods installieren und mit `xcodebuild` im Release für den Simulator bauen, ohne Signatur (`CODE_SIGNING_ALLOWED=NO`) und nur für arm64, die Architektur der Runner.
 2. **SQLCipher** muss im Bau stecken (ADR 0019).
 3. **Start im Simulator** (`e2e/ios/simulator.sh`): auf dem ersten iPhone der neuesten iOS-Laufzeit installieren und starten. Nach 30 Sekunden muss die App noch laufen, und ihr Protokoll darf keinen Fehler in JavaScript zeigen. Bildschirmfoto, Protokoll und bei einem Absturz die Berichte kommen ins Artefakt `ios-simulator`.
 4. **Noch nicht:** Abläufe mit Maestro auf iOS, Bauten für Geräte, Widgets und Live Activities. Geräte und Erweiterungen brauchen das Konto bei Apple; Abläufe im Simulator wären ein eigener Teil.
@@ -17,5 +17,5 @@ Die App für iOS wurde nie gebaut: Hier läuft Linux, und Bauten für iOS brauch
 ## Folgen
 
 - Jeder Pull Request zeigt, ob die App für iOS noch baut und startet.
-- Der Job läuft neben den anderen und verlängert die CI nicht, solange er schneller ist als der Emulator-Job.
+- Der Job läuft neben den anderen. Im ersten Lauf brauchte er knapp 44 Minuten, für beide Architekturen des Simulators, und verlängerte die CI um gut 12; deshalb baut er nur für arm64 (Bestandsaufnahme, Abschnitt 45).
 - Was die App auf iOS anders macht als auf Android, prüft dieser Teil nur bis zum Start.

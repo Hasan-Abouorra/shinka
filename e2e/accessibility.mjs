@@ -142,7 +142,11 @@ function todayOf(device) {
   });
 }
 
-/** Kampagnen aus der Vorwoche: „Website-Relaunch“ abgeschlossen mit Mission, „100 kg Bankdrücken“ aktiv mit Ziel. */
+/**
+ * Kampagnen aus der Vorwoche: „Website-Relaunch“ abgeschlossen mit Mission, „100 kg Bankdrücken“ aktiv mit Ziel. Dazu
+ * „Klimmzüge“, seit gestern überfällig: Ist ihre Lens offen, steht der Termin in Warnfarbe auf der gewählten Zeile der
+ * Liste. Diesen Zustand gab es sonst nur, wenn der Test über Mitternacht lief (Bestandsaufnahme, Abschnitt 45).
+ */
 function campaignSeed(today, deviceId) {
   let counter = 0;
   const now = Date.now();
@@ -156,16 +160,17 @@ function campaignSeed(today, deviceId) {
   const bench = lww('campaigns', { title: BENCH, stat: 'FIT', goal: { v: 1, kind: 'weight', exercise: 'Bankdrücken', start: 60, target: 100 } }, daysAgo(9));
   const mission = lww('missions', { campaign_id: site.id, title: MISSION, status: 'active' });
   const quest = lww('quests', { title: 'Navigation entwerfen', lens: 'general', status: 'open', priority: 1, tags: [], payload: { v: 1 }, payload_version: 1, mission_id: mission.id, due_on: today });
-  return [site, bench, mission, quest];
+  const overdue = lww('quests', { title: 'Klimmzüge', lens: 'fitness', status: 'open', priority: 2, tags: [], payload: { v: 1 }, payload_version: 1, due_on: addDays(today, -1) });
+  return [site, bench, mission, quest, overdue];
 }
 
 /** Öffnet eine Lens über ihre Quest, prüft sie und ihre Reiter und geht zurück. */
-async function auditLens(device, title, lens, findings, world) {
+async function auditLens(device, title, lens, findings, world, note) {
   await openTab(device, 'quests');
   await click(device, 'view-list');
   await click(device, `quest-open-${await questId(device, title)}`);
   await shown(device, `${lens}-lens`).waitFor({ timeout: TIMEOUT });
-  await audit(device, `${world}, ${lens}-Lens`, findings);
+  await audit(device, `${world}, ${lens}-Lens${note ? ` (${note})` : ''}`, findings);
   const tabs = { dev: ['steps', 'bugs', 'activity'], knowledge: ['insights', 'sources', 'timeline'] }[lens] ?? [];
   for (const tab of tabs) {
     if (await isShown(device, `${lens}-tab-${tab}`)) {
@@ -239,6 +244,7 @@ async function tour(device, world, findings) {
   await backToTabs(device);
 
   await auditLens(device, 'Bankdrücken', 'fitness', findings, world);
+  await auditLens(device, 'Klimmzüge', 'fitness', findings, world, 'überfällige Quest gewählt');
   await auditLens(device, 'Sync-Engine bauen', 'dev', findings, world);
   await auditLens(device, 'Weimarer Republik verstehen', 'knowledge', findings, world);
   await auditLens(device, 'Spanisch', 'language', findings, world);

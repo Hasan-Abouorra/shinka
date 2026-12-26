@@ -36,6 +36,15 @@ describe('Design-Tokens', () => {
     }
   });
 
+  it.each(WORLDS)('lassen in %s Warn-, Erfolgs- und Systemfarbe als Text auf jeder Fläche lesbar', (world) => {
+    const colors = COLORS[world];
+    for (const color of [colors.critical, colors.positive, colors.system]) {
+      for (const background of [colors.bg, colors.surface, colors.surface2]) {
+        expect(contrastRatio(color, background)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
   it('berechnet bekannte Kontraste korrekt', () => {
     expect(contrastRatio('#000000', '#FFFFFF')).toBeCloseTo(21, 5);
     expect(contrastRatio('#FFFFFF', '#FFFFFF')).toBeCloseTo(1, 5);

@@ -399,16 +399,19 @@ jobs:
       - name: CocoaPods installieren
         working-directory: apps/app/ios
         run: pod install 2>&1 | tee "$LOGS/pod-install.log"
+      # Nur für arm64, die Architektur der Runner: Für beide Architekturen des Simulators dauerte der Bau im ersten
+      # Lauf 28 Minuten (Bestandsaufnahme, Abschnitt 45).
       - name: Für den Simulator bauen
         run: |
           workspace=$(find apps/app/ios -maxdepth 1 -name '*.xcworkspace' | head -1)
           scheme=$(basename "$workspace" .xcworkspace)
           xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO build \
-            > "$LOGS/xcodebuild.log" 2>&1
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO ARCHS=arm64 \
+            build > "$LOGS/xcodebuild.log" 2>&1
           app=$(find build/ios/Build/Products/Release-iphonesimulator -maxdepth 1 -name '*.app' | head -1)
+          executable=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Info.plist")
           echo "APP=$app" >> "$GITHUB_ENV"
-          echo "::notice title=iOS-Bau::$(basename "$app") gebaut, $(du -sh "$app" | cut -f1)"
+          echo "::notice title=iOS-Bau::$(basename "$app") gebaut, $(du -sh "$app" | cut -f1), Architektur $(lipo -archs "$app/$executable")"
       - name: Fehler aus CocoaPods und xcodebuild als Hinweise zeigen
         if: failure()
         run: |

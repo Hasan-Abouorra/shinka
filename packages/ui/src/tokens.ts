@@ -73,7 +73,8 @@ export const COLORS: { readonly [K in World]: ColorTokens } = {
     button: '#0F1B3D',
     buttonText: '#FFFFFF',
     critical: '#C62828',
-    positive: '#17803D',
+    // Etwas dunkler als #17803D, damit Text auch auf surface2 4,5:1 erreicht (Abschnitt 45 der Bestandsaufnahme).
+    positive: '#157739',
     caution: '#8F5F00',
     calm: '#1F65A8',
   },
@@ -90,10 +91,12 @@ export const COLORS: { readonly [K in World]: ColorTokens } = {
     lng: '#2B2B2B',
     knw: '#2B2B2B',
     grw: '#2B2B2B',
-    system: '#C8322B',
+    // Der rote Stempel, etwas dunkler als #C8322B: Als Text, etwa „gestern“ bei einer überfälligen Quest, erreicht er so
+    // auch auf surface2 4,5:1 (Abschnitt 45 der Bestandsaufnahme).
+    system: '#BE2F29',
     button: '#111111',
     buttonText: '#FFFFFF',
-    critical: '#C8322B',
+    critical: '#BE2F29',
     positive: '#111111',
     caution: '#5A5A5A',
     calm: '#2B2B2B',

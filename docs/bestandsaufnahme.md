@@ -1,6 +1,6 @@
 # Technische Bestandsaufnahme
 
-- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24. und 25. Dezember 2026 (Abschnitte 13 bis 44). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1`, Abschnitt 30 auf `schritt-8-teil-2`, Abschnitt 31 auf `schritt-8-teil-3`, Abschnitt 32 auf `schritt-8-teil-4`, Abschnitt 33 auf `schritt-8-teil-5`, Abschnitt 34 auf `schritt-8-teil-6`, Abschnitt 35 auf `schritt-8-teil-7a`, Abschnitt 36 auf `schritt-8-teil-7b`, Abschnitt 37 auf `schritt-9-xp-meldungen`, Abschnitt 38 auf `schritt-9-kampagnen`, Abschnitt 39 auf `schritt-9-ziele`, Abschnitt 40 auf `schritt-9-arcs`, Abschnitt 41 auf `schritt-9-belohnungen`, Abschnitt 42 auf `schritt-10-kaltstart`, Abschnitt 43 auf `schritt-11-barrierefreiheit` und Abschnitt 44 auf `schritt-11-android-schrift`
+- Stand: 8. Dezember 2026, ergänzt am 11., 13., 15., 18., 19., 20., 22., 24., 25. und 26. Dezember 2026 (Abschnitte 13 bis 45). Abschnitte 1 bis 17 entstanden auf dem Branch `schritt-1-bestandsaufnahme`, Abschnitt 18 auf `schritt-3-powersync`, Abschnitt 19 auf `schritt-3-teil-2`, Abschnitt 20 auf `schritt-4-teil-1`, Abschnitt 21 auf `schritt-4-teil-2`, Abschnitt 22 auf `schritt-5-teil-1`, Abschnitt 23 auf `schritt-5-teil-2`, Abschnitt 24 auf `schritt-6-teil-1`, Abschnitt 25 auf `schritt-6-teil-2`, Abschnitt 26 auf `schritt-6-teil-3`, Abschnitt 27 auf `schritt-7-teil-1`, Abschnitt 28 auf `schritt-7-teil-2`, Abschnitt 29 auf `schritt-8-teil-1`, Abschnitt 30 auf `schritt-8-teil-2`, Abschnitt 31 auf `schritt-8-teil-3`, Abschnitt 32 auf `schritt-8-teil-4`, Abschnitt 33 auf `schritt-8-teil-5`, Abschnitt 34 auf `schritt-8-teil-6`, Abschnitt 35 auf `schritt-8-teil-7a`, Abschnitt 36 auf `schritt-8-teil-7b`, Abschnitt 37 auf `schritt-9-xp-meldungen`, Abschnitt 38 auf `schritt-9-kampagnen`, Abschnitt 39 auf `schritt-9-ziele`, Abschnitt 40 auf `schritt-9-arcs`, Abschnitt 41 auf `schritt-9-belohnungen`, Abschnitt 42 auf `schritt-10-kaltstart`, Abschnitt 43 auf `schritt-11-barrierefreiheit`, Abschnitt 44 auf `schritt-11-android-schrift` und Abschnitt 45 auf `schritt-12-ios-simulator`
 - Grundlage: der Code in diesem Repository und die tatsächlich ausgeführten Prüfungen, nicht die Beschreibungen im Konzept
 
 ## 1. Was es gibt
@@ -2218,3 +2218,45 @@ Pull Request #28 bringt diesen Teil.
 
 - Ob Text abgeschnitten ist, prüft kein Skript; das zeigen nur die Fotos.
 - Geprüft wird ein Gerät, ein Pixel mit Android 11; iOS bleibt ungeprüft, bis es gebaut wird.
+
+## 45. Roadmap-Schritt 12: iOS im Simulator
+
+Begonnen am 26. Dezember 2026 nach ADR 0044 (E41), entschieden nach Hasans Anweisung, ohne Rückfrage jeweils die empfohlene Möglichkeit zu nehmen. Bis hierher wurde die App für iOS nie gebaut: Hier läuft Linux, und Bauten für iOS brauchen einen Mac. Ob das native Projekt mit SQLCipher, den Benachrichtigungen und den übrigen Modulen übersetzt und startet, war offen. Für öffentliche Repositorys stellt GitHub Mac-Runner ohne Kosten bereit.
+
+- Der neue CI-Job „iOS im Simulator bauen und starten“ läuft auf `macos-26` mit Xcode 26.6 und CocoaPods 1.17.0. Er erzeugt das native Projekt mit `expo prebuild`, installiert die Pods und baut mit `xcodebuild` im Release für den Simulator, ohne Signatur und damit ohne Konto bei Apple. Ab dem zweiten Lauf baut er nur für arm64, die Architektur der Runner.
+- `e2e/ios/simulator.sh` prüft, dass SQLCipher im Bau steckt, fährt das erste iPhone der neuesten iOS-Laufzeit hoch, installiert die App und startet sie. Nach 30 Sekunden muss sie noch laufen, und ihr Protokoll darf weder `Unhandled JS Exception` noch `RCTFatal` oder `Invariant Violation` enthalten. Das Skript meldet, wie lange jeder Teil dauert, und schreibt das Bildschirmfoto verkleinert in den Lauf.
+- Scheitert der Bau, zeigt ein eigener Schritt die Fehler aus CocoaPods und xcodebuild als Hinweise im Lauf. Bildschirmfoto, Protokoll der App, die Ausgaben von CocoaPods und xcodebuild und bei einem Absturz die Berichte liegen im Artefakt `ios-simulator`.
+- Der Browser-Job fand in diesem Pull Request zu wenig Kontrast (siehe „Was die CI fand“). Das Rot für Warnungen und Systemmeldungen in Sumi ist jetzt `#BE2F29` statt `#C8322B`, das Grün für Erfolge in Asa `#157739` statt `#17803D`. Ein neuer Test der Tokens verlangt für jede Welt, dass Warn-, Erfolgs- und Systemfarbe als Text auf Hintergrund, Fläche und zweiter Fläche 4,5:1 erreichen.
+- Der Test der Barrierefreiheit legt dazu eine seit gestern überfällige Quest „Klimmzüge“ an und prüft die Fitness-Lens zusätzlich mit ihr: Auf dem Desktop steht ihr Termin dann in Warnfarbe auf der gewählten Zeile der Liste. Die Prüfung mit „Bankdrücken“ bleibt, wie sie war.
+
+Pull Request #29 bringt diesen Teil.
+
+| Kontrast als Text | Hintergrund | Fläche | Zweite Fläche |
+| --- | --- | --- | --- |
+| Sumi, Rot bisher `#C8322B` | 5,32 | 4,84 | 4,26 |
+| Sumi, Rot jetzt `#BE2F29` | 5,79 | 5,26 | 4,64 |
+| Asa, Grün bisher `#17803D` | 4,59 | 5,01 | 4,16 |
+| Asa, Grün jetzt `#157739` | 5,16 | 5,63 | 4,68 |
+
+### Tests und wo sie gelaufen sind
+
+| Prüfung | Lokal | GitHub-CI |
+| --- | --- | --- |
+| Bau für den iOS-Simulator | Nicht ausgeführt: Hier gibt es keinen Mac | Erster Lauf (51865563738) grün: `SHINKA.app` mit 125 MB, für beide Architekturen des Simulators in 28 Minuten gebaut; zweiter Lauf nur für arm64: Ausstehend |
+| Start im Simulator | Nicht ausgeführt; `simulator.sh` mit `bash -n` und shellcheck geprüft | Erster Lauf grün: Die App läuft 30 Sekunden nach dem Start auf einem iPhone 17 Pro mit iOS 26.5 ohne Fehler in JavaScript, SQLCipher steckt in 2 Dateien des Baus; das Skript brauchte gut 11 Minuten, der ganze Job knapp 44. Zweiter Lauf: Ausstehend |
+| Test der Tokens | Grün; mit dem alten Rot von Sumi oder dem alten Grün von Asa scheitert er | Ausstehend |
+| `pnpm -s verify` | Grün: Lint, Typen, 64 Testdateien mit 1091 Tests (drei mehr als zuvor), Verträge, OpenAPI, Architekturregeln und ihre Selbstprobe | Ausstehend |
+| Test der Barrierefreiheit | Grün mit 150 Prüfungen, sechs mehr als zuvor. Mit dem alten Rot von Sumi rot, genau an der neuen Stelle: „B Sumi, fitness-Lens (überfällige Quest gewählt)“, zu wenig Kontrast für „gestern“ | Erster Lauf rot (siehe unten); zweiter Lauf: Ausstehend |
+| Übrige Browser-Tests, Android, Datenbank, Java | Nicht erneut ausgeführt: Die App ändert sich nur in zwei Farben, und kein anderer Test prüft sie | Erster Lauf grün, der Emulator-Job im ersten Versuch; zweiter Lauf: Ausstehend |
+
+### Was die CI fand
+
+- Im ersten Lauf für Pull Request #29 baute und startete der neue Job die App für iOS im ersten Versuch.
+- Im selben Lauf scheiterte der Test der Barrierefreiheit in Sumi auf dem Desktop: Auf der gewählten Zeile der Sprach-Lens stand „gestern“ in Rot mit 4,26:1 statt mindestens 4,5:1, in der Lens und mit umgedrehter Karteikarte. Der Test lief über Mitternacht (UTC), und die tägliche Quest „Spanisch“, am Vortag mit Termin „heute“ angelegt, war plötzlich überfällig. Diesen Zustand erzeugten die Testdaten bisher nicht. Jetzt ist das Rot dunkler, eine überfällige Quest gehört zu den Testdaten, und der Test der Tokens deckt die drei Statusfarben auf allen Flächen ab. Dabei fiel auf, dass auch das Grün von Asa auf der zweiten Fläche unter 4,5:1 lag.
+- Der Job für iOS war mit knapp 44 Minuten der langsamste. Ohne ihn endete die CI mit dem Emulator-Job nach gut 31 Minuten; mit ihm dauerte sie gut 12 Minuten länger. Deshalb baut er ab dem zweiten Lauf nur für arm64, und `simulator.sh` meldet die Dauer jedes Teils.
+
+### Bewusste Grenzen
+
+- Auf iOS laufen noch keine Abläufe wie mit Maestro auf Android. Geprüft wird nur, dass die App startet und 30 Sekunden ohne Fehler in JavaScript läuft; Anmeldung, Abgleich und die Lenses bleiben auf iOS ungeprüft.
+- Gebaut wird nur für den Simulator. Bauten für Geräte, Widgets und Live Activities brauchen das Konto bei Apple (ADR 0035, ADR 0044).
+- Ob der Bildschirm nach dem Start richtig aussieht, prüft kein Skript; das zeigt nur das Bildschirmfoto.
